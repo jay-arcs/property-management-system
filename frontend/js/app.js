@@ -1,0 +1,203 @@
+import { get, post, setCsrf } from './api.js';
+import { h, toast, announce, loading, errorState, emptyState, pageHeader } from './ui.js';
+import { icon } from './icons.js';
+import { register, match, parseHash, go, canAccess, allRoutes } from './router.js';
+import { renderLogin } from './pages/login.js';
+import { routes as dashboardRoutes } from './pages/dashboard.js';
+import { routes as propertyRoutes } from './pages/properties.js';
+import { routes as applicationRoutes } from './pages/applications.js';
+import { routes as leaseRoutes } from './pages/leases.js';
+import { routes as noticeRoutes } from './pages/notices.js';
+import { routes as accountRoutes } from './pages/account.js';
+
+register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...noticeRoutes, ...accountRoutes]);
+
+const app = document.getElementById('app');
+const state = { user: null, mustChange: false, unread: 0, returnTo: null,
+  clearMustChange() { state.mustChange = false; renderNav(); } };
+let shell = null, renderToken = 0, unreadTimer = null;
+const mobile = window.matchMedia('(max-width: 899px)');
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
+
+// ---------------- login / logout ----------------
+function showLogin(message) {
+  stopUnreadPolling();
+  shell = null;
+  document.title = 'Sign in · Haven';
+  app.replaceChildren(renderLogin({ message, onSuccess: onLoggedIn }));
+  app.querySelector('input')?.focus();
+}
+function onLoggedIn(data) {
+  state.user = data.user; state.mustChange = !!data.mustChangePassword;
+  const target = state.mustChange ? '/account' : (state.returnTo && state.returnTo !== '/login' ? state.returnTo : '/dashboard');
+  state.returnTo = null;
+  const before = location.hash;
+  location.hash = '#' + target;
+  if (location.hash === before) renderRoute();
+}
+async function logout() {
+  try { await post('/api/auth/logout'); } catch { /* already signed out */ }
+  setCsrf(null); state.user = null; state.mustChange = false;
+  history.replaceState(null, '', location.pathname);
+  showLogin('You have been signed out.');
+}
+window.addEventListener('session-expired', () => {
+  if (!state.user) return;
+  state.returnTo = parseHash().path; state.user = null; setCsrf(null);
+  showLogin('Your session has expired. Please sign in again.');
+});
+
+// ---------------- shell ----------------
+function initials(name) { return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join(''); }
+
+function buildShell() {
+  const nav = h('ul', { class: 'nav' });
+  const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' },
+    h('div', { class: 'sidebar-head' },
+      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 20 })), h('span', { class: 'brand-text' }, 'Haven')),
+      h('button', { type: 'button', class: 'icon-btn sidebar-close', 'aria-label': 'Close navigation', onClick: () => setDrawer(false) }, icon('x'))),
+    h('nav', { 'aria-label': 'Main' }, nav),
+    h('p', { class: 'sidebar-foot' }, 'Property Rental & Management'));
+
+  const toggle = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Toggle navigation', 'aria-controls': 'sidebar', 'aria-expanded': 'true', onClick: onToggle }, icon('menu'));
+  const bellBadge = h('span', { class: 'badge-count', hidden: true });
+  const bell = h('a', { class: 'icon-btn', href: '#/notices', 'aria-label': 'Notifications' }, icon('bell'), bellBadge);
+
+  const userBtn = h('button', { type: 'button', class: 'user-btn', 'aria-expanded': 'false', 'aria-controls': 'user-panel', 'aria-label': `Account menu for ${state.user.name}` },
+    h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(state.user.name)),
+    h('span', { class: 'user-meta' }, state.user.name, h('small', null, state.user.role)), icon('chevronDown', { size: 16 }));
+  const panel = h('div', { class: 'user-panel', id: 'user-panel', hidden: true },
+    h('div', { class: 'who' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email)),
+    h('a', { href: '#/account' }, icon('user', { size: 18 }), 'Account and password'),
+    h('button', { type: 'button', onClick: logout }, icon('logout', { size: 18 }), 'Sign out'));
+  const menu = h('div', { class: 'user-menu' }, userBtn, panel);
+  const closeMenu = (refocus) => { panel.hidden = true; userBtn.setAttribute('aria-expanded', 'false'); if (refocus) userBtn.focus(); };
+  userBtn.addEventListener('click', () => { const open = panel.hidden; panel.hidden = !open; userBtn.setAttribute('aria-expanded', String(open)); });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(false); });
+  panel.addEventListener('click', (e) => { if (e.target.closest('a,button')) closeMenu(false); });
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); closeMenu(true); } });
+
+  const main = h('main', { id: 'main', tabindex: '-1' });
+  const root = h('div', { class: 'shell', id: 'shell', 'data-collapsed': store.get('haven.collapsed') === 'true' ? 'true' : 'false', 'data-nav-open': 'false' },
+    sidebar, h('div', { class: 'scrim', onClick: () => setDrawer(false) }),
+    h('div', { class: 'main-col' }, h('header', { class: 'topbar' }, toggle, h('div', { class: 'topbar-spacer' }), bell, menu), main));
+  app.replaceChildren(root);
+  shell = { root, nav, main, toggle, bell, bellBadge };
+  syncToggle();
+  mobile.addEventListener('change', syncToggle);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shell && shell.root.dataset.navOpen === 'true') { setDrawer(false); shell.toggle.focus(); } });
+  renderNav();
+  startUnreadPolling();
+}
+
+function renderNav() {
+  if (!shell) return;
+  const items = state.mustChange ? [] : allRoutes().filter((r) => r.nav && canAccess(r.path, state.user));
+  shell.nav.replaceChildren(...items.map((r) => h('li', null,
+    h('a', { href: '#' + r.path, title: r.nav.label, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label)))));
+  markCurrent();
+}
+function markCurrent() {
+  if (!shell) return;
+  const { path } = parseHash();
+  shell.nav.querySelectorAll('a').forEach((a) => {
+    const p = a.dataset.path;
+    if (path === p || path.startsWith(p + '/')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+function setDrawer(open) {
+  if (!shell) return;
+  shell.root.dataset.navOpen = String(open);
+  shell.toggle.setAttribute('aria-expanded', String(open));
+  if (open) setTimeout(() => shell && shell.nav.querySelector('a')?.focus(), 60);   // after the drawer becomes visible
+}
+function syncToggle() {
+  if (!shell) return;
+  if (mobile.matches) { shell.root.dataset.navOpen = 'false'; shell.toggle.setAttribute('aria-expanded', 'false'); }
+  else shell.toggle.setAttribute('aria-expanded', String(shell.root.dataset.collapsed !== 'true'));
+}
+function onToggle() {
+  if (mobile.matches) setDrawer(shell.root.dataset.navOpen !== 'true');
+  else {
+    const collapsed = shell.root.dataset.collapsed !== 'true';
+    shell.root.dataset.collapsed = String(collapsed);
+    store.set('haven.collapsed', String(collapsed));
+    shell.toggle.setAttribute('aria-expanded', String(!collapsed));
+  }
+}
+
+// ---------------- unread badge ----------------
+async function refreshUnread() {
+  if (!state.user || !shell) return;
+  try {
+    const { unread } = await get('/api/notices/unread-count');
+    shell.bellBadge.hidden = unread === 0;
+    shell.bellBadge.textContent = unread > 99 ? '99+' : String(unread);
+    shell.bell.setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
+  } catch { /* the badge is a convenience; ignore failures */ }
+}
+function startUnreadPolling() { stopUnreadPolling(); refreshUnread(); unreadTimer = setInterval(refreshUnread, 60000); }
+function stopUnreadPolling() { if (unreadTimer) clearInterval(unreadTimer); unreadTimer = null; }
+window.addEventListener('notices-changed', refreshUnread);
+
+// ---------------- routing ----------------
+const infoPage = (title, text) => h('div', null, pageHeader({ title }), emptyState({ title, text, action: h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Go to dashboard') }));
+
+async function renderRoute(opts = {}) {
+  if (!state.user) { showLogin(); return; }
+  if (!shell) buildShell();
+  const token = ++renderToken;
+  const { path, query } = parseHash();
+  if (state.mustChange && path !== '/account') { go('/account'); return; }
+  markCurrent();
+  setDrawer(false);
+
+  const found = match(path);
+  let title = 'Page not found', content;
+  if (!found) {
+    content = infoPage('Page not found', 'That page does not exist or has moved.');
+  } else if (found.route.roles && !found.route.roles.includes(state.user.role)) {
+    title = 'Access denied';
+    content = infoPage('Access denied', 'Your role does not have permission to open this page.');
+  } else {
+    title = found.route.title;
+    if (!opts.quiet) shell.main.replaceChildren(loading());
+    const ctx = { user: state.user, params: found.params, query, state, navigate: go, reload: () => renderRoute({ quiet: true }), setTitle: (t) => { title = t; } };
+    try { content = await found.route.render(ctx); }
+    catch (e) {
+      if (e.status === 404) { title = 'Not found'; content = infoPage('Not found', 'We could not find what you were looking for. It may not exist, or you may not have access to it.'); }
+      else if (e.status === 403) { title = 'Access denied'; content = infoPage('Access denied', e.message); }
+      else if (e.status === 401) return;   // session-expired handler shows the sign-in page
+      else content = errorState(e, () => renderRoute());
+    }
+  }
+  if (token !== renderToken || !state.user) return;
+  shell.main.replaceChildren(content);
+  document.title = `${title} · Haven`;
+  if (!opts.quiet) {
+    // On a fresh page load leave focus alone so Tab starts at the skip link; on later navigation move focus to the new heading.
+    if (!opts.initial) {
+      const h1 = shell.main.querySelector('h1');
+      if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
+      announce(`${title} page loaded`);
+    }
+    window.scrollTo(0, 0);
+  }
+}
+
+window.addEventListener('hashchange', () => renderRoute());
+
+// The skip link must not touch the hash (the hash is the router): focus the main region directly.
+document.querySelector('.skip-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  const main = document.getElementById('main');
+  if (main) main.focus();
+});
+
+(async function boot() {
+  try {
+    const me = await get('/api/auth/me');
+    state.user = me.user; state.mustChange = !!me.mustChangePassword;
+  } catch { state.user = null; }
+  if (state.user) renderRoute({ initial: true }); else showLogin();
+})();

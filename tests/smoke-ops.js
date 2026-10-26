@@ -1,0 +1,180 @@
+// Maintenance / complaints / inspections / notices smoke test.
+// Usage (server running, migrations 001-003 applied):  node tests/smoke-ops.js "YourDemoPassword#2026"
+// Uses 6 logins. Set LOGIN_RATE_MAX=200 in .env while testing.
+const { client, check, summary, iso, has } = require('./helpers');
+
+(async () => {
+  const tenant1 = client(), tenant2 = client(), manager = client(), leasing = client(), maint = client(), acct = client();
+  await Promise.all([
+    tenant1.login('tenant1@demo.test'), tenant2.login('tenant2@demo.test'), manager.login('manager@demo.test'),
+    leasing.login('leasing@demo.test'), maint.login('maint@demo.test'), acct.login('accountant@demo.test'),
+  ]);
+  const uniq = Date.now() % 1000000;
+
+  // setup: fresh unit + active lease for Tina (tenant1); tenant2 (Tomas) has no lease on it
+  let r = await manager.call('GET', '/api/tenants?search=Tina');
+  const tinaId = r.data.data[0].tenant_id;
+  r = await manager.call('POST', '/api/buildings/1/units', { unit_number: 'O' + uniq, unit_type: '1BR', rental_rate: '5000' });
+  const U = r.data.data.unit_id;
+  r = await leasing.call('POST', '/api/leases', { tenant_id: tinaId, unit_id: U, start_date: iso(-10), end_date: iso(300), monthly_rent: '5000' });
+  const L = r.data.data.lease_id;
+  await leasing.call('POST', `/api/leases/${L}/submit`);
+  r = await manager.call('POST', `/api/leases/${L}/approve`);
+  check('setup: active lease created', r.status === 200, r.status + JSON.stringify(r.data));
+  const managerId = (await manager.call('GET', '/api/auth/me')).data.user.id;
+  const leasingId = (await leasing.call('GET', '/api/auth/me')).data.user.id;
+  const maintId = (await maint.call('GET', '/api/auth/me')).data.user.id;
+
+  console.log('Maintenance: submitting');
+  r = await tenant2.call('POST', '/api/maintenance', { unit_id: U, category: 'Plumbing', description: 'Leak' });
+  check('tenant cannot report on a unit they do not lease (403)', r.status === 403, r.status);
+  r = await tenant1.call('POST', '/api/maintenance', { unit_id: U, category: 'Magic', description: 'x' });
+  check('invalid category rejected (400)', r.status === 400, r.status);
+  r = await tenant1.call('POST', '/api/maintenance', { unit_id: U, category: 'Plumbing', priority: 'High', description: 'Kitchen sink leaking' });
+  check('tenant submits request (201)', r.status === 201 && r.data.data.status === 'Pending', r.status + JSON.stringify(r.data));
+  const R = r.data.data && r.data.data.request_id;
+  r = await acct.call('GET', '/api/maintenance');
+  check('accountant cannot see maintenance (403)', r.status === 403, r.status);
+  r = await leasing.call('GET', '/api/maintenance');
+  check('leasing officer cannot see maintenance (403)', r.status === 403, r.status);
+  r = await tenant2.call('GET', `/api/maintenance/${R}`);
+  check("tenant cannot open another tenant's request (404)", r.status === 404, r.status);
+  r = await maint.call('GET', `/api/maintenance/${R}`);
+  check('unassigned maintenance staff cannot open request (404)', r.status === 404, r.status);
+  r = await maint.call('GET', '/api/maintenance?limit=50');
+  check('unassigned staff list excludes request', r.status === 200 && !has(r.data.data, 'request_id', R), r.status);
+
+  console.log('Maintenance: assignment and work');
+  r = await manager.call('GET', '/api/maintenance/staff');
+  check('manager lists assignable staff', r.status === 200 && has(r.data.data, 'user_id', maintId), r.status);
+  r = await tenant1.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId });
+  check('tenant cannot assign (403)', r.status === 403, r.status);
+  r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: managerId });
+  check('cannot assign to a non-maintenance user (400)', r.status === 400, r.status);
+  r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId, notes: 'Bring spare washers' });
+  check('manager assigns request (200)', r.status === 200, r.status + JSON.stringify(r.data));
+  r = await maint.call('GET', '/api/maintenance?limit=50');
+  check('assigned staff now sees request', r.status === 200 && has(r.data.data, 'request_id', R), r.status);
+  r = await maint.call('POST', `/api/maintenance/${R}/status`, { status: 'Completed' });
+  check('cannot skip In Progress (409)', r.status === 409, r.status);
+  r = await maint.call('POST', `/api/maintenance/${R}/status`, { status: 'Cancelled' });
+  check('staff cannot cancel (403)', r.status === 403, r.status);
+  r = await tenant1.call('POST', `/api/maintenance/${R}/status`, { status: 'In Progress' });
+  check('tenant cannot start work (403)', r.status === 403, r.status);
+  r = await maint.call('POST', `/api/maintenance/${R}/status`, { status: 'In Progress' });
+  check('staff starts work (200)', r.status === 200, r.status);
+  r = await maint.call('POST', `/api/maintenance/${R}/notes`, { body: 'Replaced washer, testing' });
+  check('staff adds work note (201)', r.status === 201, r.status);
+  r = await manager.call('GET', `/api/maintenance/${R}`);
+  check('manager sees work notes', r.status === 200 && r.data.data.notes.length === 1, JSON.stringify(r.data));
+  r = await tenant1.call('GET', `/api/maintenance/${R}`);
+  check('tenant does not see internal notes', r.status === 200 && r.data.data.notes === undefined, JSON.stringify(r.data));
+  r = await maint.call('POST', `/api/maintenance/${R}/status`, { status: 'Completed', note: 'Fixed' });
+  check('staff completes request (200)', r.status === 200, r.status);
+  r = await tenant1.call('GET', `/api/maintenance/${R}`);
+  check('request shows Completed with date', r.data.data.status === 'Completed' && !!r.data.data.completed_at, JSON.stringify(r.data));
+  r = await maint.call('POST', `/api/maintenance/${R}/status`, { status: 'Completed' });
+  check('cannot complete twice (409)', r.status === 409, r.status);
+  r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId });
+  check('completed request cannot be reassigned (409)', r.status === 409, r.status);
+  r = await tenant1.call('POST', '/api/maintenance', { unit_id: U, category: 'Pest', description: 'Ants' });
+  const R2 = r.data.data.request_id;
+  r = await tenant1.call('POST', `/api/maintenance/${R2}/status`, { status: 'Cancelled' });
+  check('tenant cancels own pending request (200)', r.status === 200, r.status);
+
+  console.log('Complaints');
+  r = await tenant2.call('POST', '/api/complaints', { category: 'Noise', description: 'x', unit_id: U });
+  check('tenant cannot complain about a unit they do not lease (403)', r.status === 403, r.status);
+  r = await tenant1.call('POST', '/api/complaints', { category: 'Noise', description: 'Loud music at night', unit_id: U });
+  check('tenant files complaint (201)', r.status === 201, r.status + JSON.stringify(r.data));
+  const C = r.data.data && r.data.data.complaint_id;
+  r = await tenant2.call('GET', `/api/complaints/${C}`);
+  check("tenant cannot read another tenant's complaint (404)", r.status === 404, r.status);
+  r = await tenant2.call('GET', '/api/complaints?limit=50');
+  check("other tenant's complaint list excludes it", r.status === 200 && !has(r.data.data, 'complaint_id', C), r.status);
+  r = await maint.call('GET', '/api/complaints');
+  check('maintenance staff cannot see complaints (403)', r.status === 403, r.status);
+  r = await acct.call('GET', '/api/complaints');
+  check('accountant cannot see complaints (403)', r.status === 403, r.status);
+  r = await leasing.call('GET', '/api/complaints?limit=50');
+  check('leasing officer sees complaint on assigned property', r.status === 200 && has(r.data.data, 'complaint_id', C), r.status);
+  r = await leasing.call('POST', `/api/complaints/${C}/assign`, { user_id: leasingId });
+  check('leasing officer cannot assign (403)', r.status === 403, r.status);
+  r = await manager.call('POST', `/api/complaints/${C}/assign`, { user_id: maintId });
+  check('cannot assign to non-office staff (400)', r.status === 400, r.status);
+  r = await manager.call('POST', `/api/complaints/${C}/assign`, { user_id: leasingId });
+  check('manager assigns complaint (200)', r.status === 200, r.status + JSON.stringify(r.data));
+  r = await tenant1.call('POST', `/api/complaints/${C}/respond`, { body: 'hello' });
+  check('tenant cannot post staff responses (403)', r.status === 403, r.status);
+  r = await leasing.call('POST', `/api/complaints/${C}/respond`, { body: 'We spoke with the neighbor.' });
+  check('officer responds (201)', r.status === 201, r.status);
+  r = await tenant1.call('GET', `/api/complaints/${C}`);
+  check('tenant sees staff response and Under Review status', r.status === 200 && r.data.data.responses.length === 1 && r.data.data.status === 'Under Review', JSON.stringify(r.data));
+  r = await manager.call('POST', `/api/complaints/${C}/resolve`, { status: 'Resolved' });
+  check('resolution text required (400)', r.status === 400, r.status);
+  r = await leasing.call('POST', `/api/complaints/${C}/resolve`, { status: 'Resolved', resolution: 'Neighbor agreed to quiet hours' });
+  check('assigned officer resolves complaint (200)', r.status === 200, r.status + JSON.stringify(r.data));
+  r = await manager.call('POST', `/api/complaints/${C}/resolve`, { status: 'Closed', resolution: 'again' });
+  check('cannot resolve twice (409)', r.status === 409, r.status);
+
+  console.log('Inspections');
+  r = await leasing.call('POST', '/api/inspections', { unit_id: U, inspector_id: maintId, scheduled_for: iso(3) });
+  check('leasing officer cannot schedule inspections (403)', r.status === 403, r.status);
+  r = await manager.call('POST', '/api/inspections', { unit_id: U, inspector_id: maintId, scheduled_for: iso(-2) });
+  check('past inspection date rejected (400)', r.status === 400, r.status);
+  r = await manager.call('POST', '/api/inspections', { unit_id: U, inspector_id: leasingId, scheduled_for: iso(3) });
+  check('leasing officer is not a valid inspector (400)', r.status === 400, r.status);
+  r = await manager.call('POST', '/api/inspections', { unit_id: U, inspector_id: maintId, scheduled_for: iso(3) });
+  check('manager schedules inspection (201)', r.status === 201, r.status + JSON.stringify(r.data));
+  const I = r.data.data && r.data.data.inspection_id;
+  r = await maint.call('GET', '/api/inspections?limit=50');
+  check('inspector sees assigned inspection', r.status === 200 && has(r.data.data, 'inspection_id', I), r.status);
+  r = await tenant1.call('GET', '/api/inspections');
+  check('tenant cannot list inspections (403)', r.status === 403, r.status);
+  r = await acct.call('GET', '/api/inspections');
+  check('accountant cannot list inspections (403)', r.status === 403, r.status);
+  r = await maint.call('POST', `/api/inspections/${I}/complete`, {});
+  check('findings required (400)', r.status === 400, r.status);
+  r = await maint.call('POST', `/api/inspections/${I}/complete`, { findings: 'No damage. Smoke detector OK.', notes: 'Tenant present' });
+  check('inspector completes inspection (200)', r.status === 200, r.status);
+  r = await maint.call('POST', `/api/inspections/${I}/complete`, { findings: 'again' });
+  check('cannot complete twice (409)', r.status === 409, r.status);
+  r = await manager.call('POST', `/api/inspections/${I}/cancel`);
+  check('cannot cancel a completed inspection (409)', r.status === 409, r.status);
+  r = await manager.call('POST', '/api/inspections', { unit_id: U, inspector_id: maintId, scheduled_for: iso(5) });
+  const I2 = r.data.data.inspection_id;
+  r = await manager.call('POST', `/api/inspections/${I2}/cancel`);
+  check('manager cancels scheduled inspection (200)', r.status === 200, r.status);
+
+  console.log('Notices');
+  r = await tenant1.call('GET', '/api/notices?limit=50');
+  check('tenant received maintenance + inspection + complaint notices',
+    r.status === 200 && ['Maintenance', 'Inspection', 'General'].every((t) => r.data.data.some((n) => n.notice_type === t)), JSON.stringify(r.data).slice(0, 300));
+  r = await maint.call('GET', '/api/notices?limit=50');
+  check('staff received assignment notice', r.status === 200 && r.data.data.some((n) => n.notice_type === 'Maintenance'), r.status);
+  r = await tenant1.call('POST', '/api/notices', { notice_type: 'General', title: 'x', body: 'y', property_id: 1 });
+  check('tenant cannot send notices (403)', r.status === 403, r.status);
+  r = await manager.call('POST', '/api/notices', { notice_type: 'General', title: 'Water shutoff', body: 'Water off Saturday 9-11am.' });
+  check('must choose tenant or property (400)', r.status === 400, r.status);
+  r = await manager.call('POST', '/api/notices', { notice_type: 'General', title: 'Water shutoff', body: 'x', property_id: 999999 });
+  check('property not assigned to manager (404)', r.status === 404, r.status);
+  r = await manager.call('POST', '/api/notices', { notice_type: 'General', title: 'Water shutoff ' + uniq, body: 'Water off Saturday 9-11am.', property_id: 1 });
+  check('manager notifies a whole property (201)', r.status === 201 && r.data.data.recipients >= 1, r.status + JSON.stringify(r.data));
+  const N = r.data.data && r.data.data.notice_id;
+  r = await tenant1.call('GET', '/api/notices/unread-count');
+  const before = r.data.unread;
+  check('tenant has unread notices', r.status === 200 && before >= 1, JSON.stringify(r.data));
+  r = await tenant2.call('POST', `/api/notices/${N}/read`);
+  check("cannot mark someone else's notice read (404)", r.status === 404, r.status);
+  r = await tenant1.call('POST', `/api/notices/${N}/read`);
+  check('tenant marks notice read (200)', r.status === 200, r.status);
+  r = await tenant1.call('GET', '/api/notices/unread-count');
+  check('unread count drops by one', r.data.unread === before - 1, JSON.stringify(r.data));
+  r = await manager.call('GET', '/api/notices/sent');
+  const sent = r.data.data && r.data.data.find((n) => Number(n.notice_id) === Number(N));
+  check('manager sees delivery and read counts', !!sent && sent.recipients >= 1 && sent.read_count >= 1, JSON.stringify(sent));
+
+  await manager.call('POST', `/api/leases/${L}/terminate`, { reason: 'Ops test cleanup' });
+  await manager.call('POST', `/api/units/${U}/archive`);
+  summary();
+})().catch((e) => { console.error('Test run crashed:', e.message); process.exit(1); });

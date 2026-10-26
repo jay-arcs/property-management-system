@@ -1,0 +1,47 @@
+// Thin wrapper around fetch(): CSRF token handling, JSON, and consistent errors.
+let csrf = null;
+
+export class ApiError extends Error {
+  constructor(status, message, details) { super(message); this.status = status; this.details = details || null; }
+}
+export const setCsrf = (t) => { csrf = t; };
+
+async function ensureCsrf() {
+  if (!csrf) {
+    const r = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+    csrf = (await r.json()).csrfToken;
+  }
+  return csrf;
+}
+
+export async function api(method, path, body, retried = false) {
+  const headers = { Accept: 'application/json' };
+  const opts = { method, credentials: 'same-origin', headers };
+  if (method !== 'GET') headers['x-csrf-token'] = await ensureCsrf();
+  if (body !== undefined) {
+    if (body instanceof FormData) opts.body = body;
+    else { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  }
+  let res;
+  try { res = await fetch(path, opts); }
+  catch { throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.'); }
+  let data = null;
+  if ((res.headers.get('content-type') || '').includes('json')) data = await res.json().catch(() => null);
+
+  if (res.status === 403 && !retried && data && /CSRF/i.test(data.error || '')) { csrf = null; return api(method, path, body, true); }
+  if (res.status === 401 && !['/api/auth/login', '/api/auth/change-password'].includes(path)) window.dispatchEvent(new CustomEvent('session-expired'));
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || 'Something went wrong.', data && data.details);
+  return data;
+}
+export const get = (p) => api('GET', p);
+export const post = (p, b) => api('POST', p, b === undefined ? {} : b);
+export const put = (p, b) => api('PUT', p, b);
+export const del = (p, b) => api('DELETE', p, b);
+
+// Builds "?a=1&b=2" skipping empty values
+export function qs(obj) {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(obj || {})) if (v !== '' && v != null && v !== false) u.set(k, v);
+  const s = u.toString();
+  return s ? '?' + s : '';
+}
