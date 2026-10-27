@@ -227,10 +227,11 @@ router.post('/utility-bills/:id/void', requireRole(ACCT), voidHandler(KINDS.util
 
 // ===================== PAYMENTS =====================
 function paymentSelect(role) {
-  const extra = role === ACCT ? ', ru.full_name AS recorded_by_name, pay.reversal_reason' : '';
+  // Tenants may see why THEIR payment was reversed; who recorded it stays internal to accounting.
+  const extra = role === ACCT ? ', ru.full_name AS recorded_by_name' : '';
   const join = role === ACCT ? 'JOIN users ru ON ru.user_id = pay.recorded_by' : '';
   return `SELECT pay.payment_id, pay.lease_id, pay.amount, pay.method, pay.reference_no, pay.paid_on, pay.recorded_at,
-                 pay.reversed_at, tu.full_name AS tenant_name, un.unit_number, p.name AS property, p.property_id${extra}
+                 pay.reversed_at, pay.reversal_reason, tu.full_name AS tenant_name, un.unit_number, p.name AS property, p.property_id${extra}
           FROM payments pay ${joinsFor('pay')} ${join}`;
 }
 

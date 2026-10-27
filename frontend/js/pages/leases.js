@@ -136,7 +136,7 @@ async function renderDetail(ctx) {
         { label: 'Size', align: 'end', render: (c) => kb(c.size_bytes) }, { label: 'Signed', render: (c) => (c.signed_at ? fmtDate(c.signed_at) : 'Not recorded') },
         { label: 'Uploaded', render: (c) => `${fmtDate(c.uploaded_at)} by ${c.uploaded_by_name}` },
         { label: 'Actions', actions: true, align: 'end', render: (c) => h('a', { class: 'btn btn-ghost btn-sm', href: `/api/contracts/${c.contract_id}/download` },
-          icon('file', { size: 16 }), 'Download', h('span', { class: 'sr-only' }, ` ${c.title} version ${c.version_no}`)) },
+          icon('download', { size: 16 }), 'Download', h('span', { class: 'sr-only' }, ` ${c.title} version ${c.version_no}`)) },
       ], rows: contracts.data }) : h('p', { class: 'muted' }, 'No contract documents yet. Uploaded versions are kept permanently.')) : null;
 
   return h('div', null,

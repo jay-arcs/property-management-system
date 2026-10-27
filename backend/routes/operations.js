@@ -300,6 +300,18 @@ router.get('/complaints/:id', requireRole(...COMPLAINT_ROLES), async (req, res, 
   } catch (e) { next(e); }
 });
 
+// Colleagues a manager may assign this complaint to: managers and leasing officers of the same property
+router.get('/complaints/:id/assignees', requireRole(MANAGER), async (req, res, next) => {
+  try {
+    const c = await loadComplaint(me(req), req.recordId);
+    if (!c) return notFound(res);
+    const r = await pool.query(
+      `SELECT u.user_id, u.full_name, r.name AS role FROM property_staff ps JOIN users u ON u.user_id = ps.user_id JOIN roles r ON r.role_id = u.role_id
+       WHERE ps.property_id = $1 AND u.is_active AND r.name IN ('Property Manager','Leasing Officer') ORDER BY u.full_name`, [c.property_id]);
+    res.json({ data: r.rows });
+  } catch (e) { next(e); }
+});
+
 router.post('/complaints/:id/assign', requireRole(MANAGER), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, { user_id: { type: 'id', required: true, label: 'Assignee' } });

@@ -31,6 +31,9 @@ const PATHS = {
   edit: 'M4 20h4L19 9l-4-4L4 16z|M13.5 6.5l4 4',
   archive: 'M3 5h18v4H3z|M5 9v10h14V9|M10 13h4',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7|M20 4v4h-4',
+  chart: 'M4 20h16|M7 17v-6|M12 17V6|M17 17v-9',
+  download: 'M12 4v11|M7 11l5 5 5-5|M5 20h14',
+  settings: 'M4 6h16|M4 12h16|M4 18h16|M9 4v4|M15 10v4|M7 16v4',
   panelLeft: 'M4 5h16v14H4z|M9 5v14',
 };
 

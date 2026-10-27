@@ -7,7 +7,7 @@ const ROLES = ['Tenant', 'Property Manager', 'Leasing Officer'];
 const STAFF = ['Property Manager', 'Leasing Officer'];
 const STATUSES = ['Pending', 'Under Review', 'Approved', 'Rejected', 'Withdrawn'];
 const isStaff = (u) => STAFF.includes(u.role);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);   // local date
 
 // ---------------- available units ----------------
 async function renderUnits(ctx) {

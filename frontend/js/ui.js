@@ -42,7 +42,7 @@ export const fmtDateTime = (v) => (v ? new Date(v).toLocaleString('en-PH', { dat
 const TONES = {
   success: ['Paid', 'Active', 'Approved', 'Completed', 'Resolved', 'Occupied', 'Available'],
   warn: ['Pending', 'Pending Approval', 'Under Review', 'Assigned', 'Reserved', 'Scheduled', 'Partially Paid', 'Unpaid', 'Unread'],
-  danger: ['Overdue', 'Rejected', 'Terminated', 'Urgent', 'Failed', 'Denied', 'FAILURE', 'DENIED'],
+  danger: ['Overdue', 'Rejected', 'Terminated', 'Urgent', 'Failed', 'Denied', 'FAILURE', 'DENIED', 'Locked'],
   info: ['In Progress', 'Open', 'Vacant', 'High'],
 };
 const TONE_ICON = { success: 'checkCircle', warn: 'clock', danger: 'alert', info: 'info', neutral: 'minus' };
@@ -81,6 +81,12 @@ export function section(title, ...kids) {
   return h('section', { class: 'section', 'aria-labelledby': id }, h('h2', { class: 'section-title', id }, title), kids);
 }
 
+export function timeline(items, emptyText) {
+  if (!items.length) return h('p', { class: 'muted' }, emptyText);
+  return h('ul', { class: 'timeline' }, items.map((i) => h('li', null,
+    h('p', { class: 'timeline-meta' }, h('strong', null, i.author), ' · ', h('time', { datetime: i.time }, fmtDateTime(i.time))), h('p', null, i.body))));
+}
+
 // ---------- table + pager ----------
 export function dataTable({ caption, columns, rows }) {
   const head = h('tr', null, columns.map((c) => h('th', { scope: 'col', class: c.align === 'end' ? 'end' : null }, c.label)));
@@ -117,10 +123,10 @@ export function announce(text) {
 }
 
 // ---------- dialogs (native <dialog>: focus trap + Esc come from the browser; focus is restored on close) ----------
-export function openDialog({ title, content, actions, onClose }) {
+export function openDialog({ title, content, actions, onClose, wide = false }) {
   const previous = document.activeElement;
   const titleId = nextId('dlg-title');
-  const dlg = h('dialog', { class: 'dialog', 'aria-labelledby': titleId },
+  const dlg = h('dialog', { class: wide ? 'dialog dialog-wide' : 'dialog', 'aria-labelledby': titleId },
     h('div', { class: 'dialog-inner' },
       h('div', { class: 'dialog-head' }, h('h2', { id: titleId }, title),
         h('button', { type: 'button', class: 'icon-btn dialog-close', 'aria-label': 'Close dialog', onClick: () => dlg.close() }, icon('x'))),
