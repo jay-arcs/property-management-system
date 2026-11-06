@@ -1,5 +1,3 @@
-// Contract upload/download smoke test.
-// Usage (server running, migration 004 applied, `npm install multer` done):  node tests/smoke-contracts.js "YourDemoPassword#2026"
 const { client, check, summary, iso } = require('./helpers');
 
 (async () => {

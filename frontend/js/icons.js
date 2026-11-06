@@ -1,4 +1,3 @@
-// Inline SVG icons (stroke style, 24x24). Always decorative: the text next to them carries the meaning.
 const NS = 'http://www.w3.org/2000/svg';
 const PATHS = {
   home: 'M3 11.5 12 4l9 7.5|M5 10v10h14V10|M10 20v-6h4v6',

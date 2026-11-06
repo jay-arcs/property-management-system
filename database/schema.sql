@@ -1,11 +1,3 @@
--- =====================================================================
--- Property Rental and Property Management System - schema.sql
--- PostgreSQL 14+. Run as a DBA/owner account (NOT the app account):
---   psql -U postgres -d pms -f database/schema.sql
--- Conventions: money = NUMERIC(12,2); dates = DATE; timestamps = TIMESTAMPTZ (UTC).
--- Business rule: no hard deletes on audit/financial/lease data; use status or archived_at.
--- =====================================================================
-
 CREATE EXTENSION IF NOT EXISTS btree_gist;   -- needed for lease-overlap exclusion
 
 -- ---------- Reference: roles ----------
@@ -68,7 +60,6 @@ CREATE TABLE properties (
 );
 CREATE INDEX ix_properties_owner ON properties (owner_user_id);
 
--- Which staff (managers, leasing officers, etc.) may work on which property
 CREATE TABLE property_staff (
     user_id     BIGINT NOT NULL REFERENCES users(user_id),
     property_id BIGINT NOT NULL REFERENCES properties(property_id),
@@ -94,7 +85,6 @@ CREATE TABLE units (
                  CHECK (unit_type IN ('Studio','1BR','2BR','3BR','Commercial','Other')),
     floor_area_sqm NUMERIC(8,2) CHECK (floor_area_sqm IS NULL OR floor_area_sqm > 0),
     rental_rate  NUMERIC(12,2) NOT NULL CHECK (rental_rate >= 0),
-    -- Manual flags only. Occupied/Vacant is DERIVED from leases (see v_unit_occupancy).
     manual_status VARCHAR(20) NOT NULL DEFAULT 'Available'
                  CHECK (manual_status IN ('Available','Reserved','Under Maintenance')),
     archived_at  TIMESTAMPTZ,
@@ -154,8 +144,7 @@ CREATE TABLE leases (
     CHECK (end_date > start_date),
     CHECK ((status IN ('Active','Expired','Terminated')) = (approved_at IS NOT NULL)
            OR status = 'Terminated'),
-    CHECK (approved_by IS NULL OR approved_by <> prepared_by),      -- separation of duties
-    -- A unit can never have two overlapping ACTIVE leases:
+    CHECK (approved_by IS NULL OR approved_by <> prepared_by),      
     CONSTRAINT no_overlapping_active_leases
       EXCLUDE USING gist (unit_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
       WHERE (status = 'Active')
@@ -171,7 +160,6 @@ BEGIN
      RAISE EXCEPTION 'Leases cannot be deleted; terminate instead (lease %)', OLD.lease_id;
   END IF;
   IF OLD.approved_at IS NOT NULL THEN
-     -- Only status transitions to Expired/Terminated (with termination fields) are allowed.
      IF NEW.status NOT IN ('Active','Expired','Terminated')
         OR (NEW.tenant_id, NEW.unit_id, NEW.start_date, NEW.end_date, NEW.monthly_rent,
             NEW.deposit, NEW.rent_due_day, NEW.approved_by, NEW.approved_at, NEW.prepared_by)
@@ -188,7 +176,6 @@ END; $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_protect_leases BEFORE UPDATE OR DELETE ON leases
   FOR EACH ROW EXECUTE FUNCTION protect_leases();
 
--- Amendments keep history instead of rewriting approved leases.
 CREATE TABLE lease_amendments (
     amendment_id  BIGSERIAL PRIMARY KEY,
     lease_id      BIGINT NOT NULL REFERENCES leases(lease_id),
@@ -233,7 +220,6 @@ CREATE TABLE utility_bills (
     UNIQUE (lease_id, utility_type, period_start)
 );
 
--- A payment is money received (manually recorded by accounting; NOT online-verified).
 CREATE TABLE payments (
     payment_id   BIGSERIAL PRIMARY KEY,
     lease_id     BIGINT NOT NULL REFERENCES leases(lease_id),
@@ -243,13 +229,12 @@ CREATE TABLE payments (
     paid_on      DATE NOT NULL CHECK (paid_on <= CURRENT_DATE),
     recorded_by  BIGINT NOT NULL REFERENCES users(user_id),
     recorded_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    reversed_at  TIMESTAMPTZ,                         -- corrections via reversal, not delete
+    reversed_at  TIMESTAMPTZ,                         
     reversal_reason TEXT,
     CHECK ((reversed_at IS NULL) = (reversal_reason IS NULL))
 );
 CREATE UNIQUE INDEX ux_payment_ref ON payments (method, reference_no) WHERE reference_no IS NOT NULL;
 
--- Allocates a payment to exactly one rent bill OR one utility bill (supports partial/multiple payments)
 CREATE TABLE payment_allocations (
     allocation_id   BIGSERIAL PRIMARY KEY,
     payment_id      BIGINT NOT NULL REFERENCES payments(payment_id),
@@ -262,7 +247,6 @@ CREATE INDEX ix_alloc_payment ON payment_allocations (payment_id);
 CREATE INDEX ix_alloc_rent    ON payment_allocations (rent_bill_id);
 CREATE INDEX ix_alloc_util    ON payment_allocations (utility_bill_id);
 
--- Prevent over-allocation (payment > amount received, or bill overpaid). Locks parent rows.
 CREATE OR REPLACE FUNCTION check_allocation() RETURNS trigger AS $$
 DECLARE pay_total NUMERIC; alloc_total NUMERIC; bill_amt NUMERIC; bill_paid NUMERIC;
 BEGIN
@@ -392,7 +376,7 @@ CREATE TABLE system_settings (
 );
 INSERT INTO system_settings VALUES ('lease_expiry_warning_days','60');
 
--- ---------- Audit log (append-only) ----------
+-- ---------- Audit log ---------------------
 CREATE TABLE audit_logs (
     audit_id    BIGSERIAL PRIMARY KEY,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -412,11 +396,6 @@ BEGIN RAISE EXCEPTION 'audit_logs is append-only'; END; $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_audit_immutable BEFORE UPDATE OR DELETE ON audit_logs
   FOR EACH ROW EXECUTE FUNCTION block_audit_changes();
 
--- =====================================================================
--- VIEWS: derived state so numbers never go stale
--- =====================================================================
-
--- Rent bill balances and status (Overdue = due date passed AND balance > 0)
 CREATE VIEW v_rent_bill_balances AS
 SELECT b.rent_bill_id, b.lease_id, b.period_start, b.due_date, b.amount,
        COALESCE(SUM(a.amount) FILTER (WHERE p.reversed_at IS NULL), 0)            AS paid,
@@ -449,7 +428,6 @@ LEFT JOIN payment_allocations a ON a.utility_bill_id = u.utility_bill_id
 LEFT JOIN payments p ON p.payment_id = a.payment_id
 GROUP BY u.utility_bill_id;
 
--- Effective occupancy: derived from leases, then manual flags
 CREATE VIEW v_unit_occupancy AS
 SELECT un.unit_id, un.building_id, un.unit_number,
        CASE
@@ -461,11 +439,9 @@ SELECT un.unit_id, un.building_id, un.unit_number,
        END AS effective_status
 FROM units un WHERE un.archived_at IS NULL;
 
--- Leases that are active but past end date (to be flipped to Expired by a daily job)
 CREATE VIEW v_expired_leases AS
 SELECT * FROM leases WHERE status = 'Active' AND end_date < CURRENT_DATE;
 
--- Leases expiring within the configurable warning window
 CREATE VIEW v_expiring_leases AS
 SELECT l.*, (l.end_date - CURRENT_DATE) AS days_left
 FROM leases l
@@ -474,6 +450,5 @@ WHERE l.status = 'Active'
   AND l.end_date <= CURRENT_DATE +
       (SELECT value::int FROM system_settings WHERE key = 'lease_expiry_warning_days');
 
--- Open maintenance work
 CREATE VIEW v_pending_maintenance AS
 SELECT * FROM maintenance_requests WHERE status IN ('Pending','Assigned','In Progress');

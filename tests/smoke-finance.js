@@ -1,6 +1,3 @@
-// Billing / payments / reports smoke test.
-// Usage (server running, migration 002 applied):  node tests/smoke-finance.js "YourDemoPassword#2026"
-// Uses 7 logins. Set LOGIN_RATE_MAX=200 in .env while testing, then restart the server.
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {
@@ -13,7 +10,6 @@ const { client, check, summary, iso, has } = require('./helpers');
   ]);
   const uniq = Date.now() % 1000000;
 
-  // ---- setup: fresh unit + active lease for Tina (tenant1)
   let r = await manager.call('GET', '/api/tenants?search=Tina');
   const tinaId = r.data.data[0].tenant_id;
   r = await manager.call('POST', '/api/buildings/1/units', { unit_number: 'F' + uniq, unit_type: '1BR', rental_rate: '5000' });

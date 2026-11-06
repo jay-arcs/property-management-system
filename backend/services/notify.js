@@ -1,6 +1,5 @@
 const pool = require('../db/pool');
 
-// Creates one in-app notice for many recipients. If dedupeKey already exists, nothing is created.
 async function createNotice({ type, title, body, recipientIds, createdBy = null, dedupeKey = null }) {
   const ids = [...new Set((recipientIds || []).filter(Boolean).map(String))];
   if (!ids.length) return null;
@@ -15,7 +14,6 @@ async function createNotice({ type, title, body, recipientIds, createdBy = null,
   return n.rows[0].notice_id;
 }
 
-// A failed notification must never break the action that triggered it.
 async function notifySafe(args) {
   try { return await createNotice(args); }
   catch (e) { console.error('Notice failed:', e.message); return null; }

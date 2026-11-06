@@ -1,6 +1,3 @@
-// Gives every demo user a real bcrypt hash.
-// Usage:  node backend/db/seed-users.js "YourDemoPassword#2026"
-// Only touches users whose hash is still the placeholder from seed.sql.
 const bcrypt = require('bcryptjs');
 const pool = require('./pool');
 const { checkPassword } = require('../validators/password');

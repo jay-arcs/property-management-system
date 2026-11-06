@@ -1,4 +1,3 @@
-// In-app notices. Mounted at /api. (Email/SMS are not configured; in-app only.)
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');

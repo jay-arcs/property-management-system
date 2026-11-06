@@ -1,4 +1,3 @@
-// Tiny server-side validator. validate(body, rules) -> { values, errors }
 const toId = (s) => { const n = Number(s); return Number.isSafeInteger(n) && n > 0 ? n : null; };
 
 function validate(body, rules) {

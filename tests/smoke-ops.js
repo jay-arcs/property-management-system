@@ -1,6 +1,3 @@
-// Maintenance / complaints / inspections / notices smoke test.
-// Usage (server running, migrations 001-003 applied):  node tests/smoke-ops.js "YourDemoPassword#2026"
-// Uses 6 logins. Set LOGIN_RATE_MAX=200 in .env while testing.
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

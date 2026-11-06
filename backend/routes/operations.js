@@ -1,4 +1,4 @@
-// Maintenance requests/assignments, complaints and inspections. Mounted at /api
+// Maintenance requests/assignments, complaints and inspections. 
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -300,7 +300,6 @@ router.get('/complaints/:id', requireRole(...COMPLAINT_ROLES), async (req, res, 
   } catch (e) { next(e); }
 });
 
-// Colleagues a manager may assign this complaint to: managers and leasing officers of the same property
 router.get('/complaints/:id/assignees', requireRole(MANAGER), async (req, res, next) => {
   try {
     const c = await loadComplaint(me(req), req.recordId);
@@ -346,7 +345,6 @@ router.post('/complaints/:id/respond', requireRole(MANAGER, LEASING), async (req
   } catch (e) { next(e); }
 });
 
-// Manager, or the officer the complaint is assigned to, may resolve
 router.post('/complaints/:id/resolve', requireRole(MANAGER, LEASING), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, {

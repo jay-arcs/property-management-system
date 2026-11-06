@@ -1,5 +1,3 @@
-// Contract documents attached to leases. Mounted at /api
-// Files live OUTSIDE the public web folder, under random names, and are only served through an authorized route.
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -27,7 +25,6 @@ function receive(req, res, next) {
   });
 }
 
-// Decide the type from the file's own bytes, never from the name or the browser's claim
 function sniff(buf) {
   if (buf.length < 8) return null;
   if (buf.subarray(0, 5).toString('latin1') === '%PDF-') return { mime: 'application/pdf', ext: '.pdf' };

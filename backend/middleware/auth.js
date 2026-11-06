@@ -1,6 +1,5 @@
 const crypto = require('crypto');
 
-// 401 if not logged in
 function requireAuth(req, res, next) {
   if (!req.session || !req.session.user) {
     return res.status(401).json({ error: 'Not authenticated. Please log in.' });
@@ -8,7 +7,6 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// 403 if logged in but role not allowed. Usage: requireRole('Accountant','Administrator')
 function requireRole(...allowed) {
   return (req, res, next) => {
     if (!req.session || !req.session.user) {
@@ -25,7 +23,6 @@ function requireRole(...allowed) {
   };
 }
 
-// CSRF: synchronizer token stored in the session; must be echoed in the x-csrf-token header
 function issueCsrfToken(req) {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   return req.session.csrfToken;

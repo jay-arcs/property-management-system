@@ -1,4 +1,3 @@
-// Administrator screens: users, property staff, audit log, settings. (No access to tenant, lease or payment records.)
 import { get, post, put, del, qs } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, buildForm, section } from '../ui.js';
 import { icon } from '../icons.js';
@@ -11,7 +10,6 @@ const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant'];
 const opts = (list) => list.map((v) => ({ value: v, label: v }));
 const isLocked = (u) => u.locked_until && new Date(u.locked_until) > new Date();
 
-// A temporary password is shown exactly once
 function showTempPassword(title, email, password) {
   const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
     try { await navigator.clipboard.writeText(password); toast('Password copied.'); } catch { toast('Could not copy automatically. Select the password and copy it.', 'error'); }

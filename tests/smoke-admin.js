@@ -1,6 +1,3 @@
-// Administrator + dashboards smoke test.
-// Usage (server running, migration 004 applied):  node tests/smoke-admin.js "YourDemoPassword#2026"
-// Uses ~9 logins. Set LOGIN_RATE_MAX=200 in .env while testing.
 const { client, check, summary } = require('./helpers');
 
 (async () => {

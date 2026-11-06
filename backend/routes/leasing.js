@@ -1,4 +1,3 @@
-// Tenants, rental applications, leases and lease amendments. Mounted at /api
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -34,7 +33,6 @@ async function withTx(fn) {
 }
 const dbToday = async () => (await pool.query('SELECT CURRENT_DATE::text AS d')).rows[0].d;
 
-// A unit is "held" when an application was approved but its lease has not yet become Active/closed.
 function pendingApproved(alias, excludeParam) {
   const ex = excludeParam ? ` AND a2.application_id <> ${excludeParam}` : '';
   return `EXISTS (SELECT 1 FROM rental_applications a2 WHERE a2.unit_id = ${alias}.unit_id AND a2.status = 'Approved'${ex}
@@ -98,7 +96,6 @@ router.put('/tenants/me', requireRole('Tenant'), async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Staff see only tenants who have a lease or application on their assigned properties.
 function tenantScope(f) {
   const joins = `JOIN units un ON un.unit_id = X JOIN buildings b ON b.building_id = un.building_id JOIN properties p ON p.property_id = b.property_id`;
   return `(EXISTS (SELECT 1 FROM leases l ${joins.replace('X', 'l.unit_id')} WHERE l.tenant_id = t.tenant_id AND ${f.sql})
@@ -367,7 +364,6 @@ router.post('/leases', requireRole(...STAFF), async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Only Draft leases can be edited
 router.put('/leases/:id', requireRole(...STAFF), async (req, res, next) => {
   try {
     const l = await loadVisibleLease(me(req), req.recordId);
@@ -398,7 +394,6 @@ router.post('/leases/:id/submit', requireRole(...STAFF), async (req, res, next) 
   } catch (e) { next(e); }
 });
 
-// Approval: assigned Property Manager only, and never the person who prepared the lease.
 router.post('/leases/:id/approve', requireRole(MANAGER), async (req, res, next) => {
   try {
     const l = await loadVisibleLease(me(req), req.recordId);

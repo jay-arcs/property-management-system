@@ -1,4 +1,3 @@
-// Thin wrapper around fetch(): CSRF token handling, JSON, and consistent errors.
 let csrf = null;
 
 export class ApiError extends Error {

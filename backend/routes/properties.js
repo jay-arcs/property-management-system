@@ -1,4 +1,4 @@
-// Properties, buildings and units. Mounted at /api
+// Properties, buildings and units.
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');

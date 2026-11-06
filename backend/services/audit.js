@@ -1,6 +1,5 @@
 const pool = require('../db/pool');
 
-// Writes one append-only audit row. Never pass passwords, tokens, or secrets in `details`.
 async function audit({ actorId = null, action, entityType = null, entityId = null,
                        outcome = 'SUCCESS', ip = null, details = null }) {
   try {
@@ -10,7 +9,6 @@ async function audit({ actorId = null, action, entityType = null, entityId = nul
       [actorId, action, entityType, entityId, outcome, ip, details ? JSON.stringify(details) : null]
     );
   } catch (err) {
-    // Logging must never crash a request, but the failure must be visible to admins.
     console.error('AUDIT WRITE FAILED:', action, err.message);
   }
 }

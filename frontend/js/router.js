@@ -1,4 +1,3 @@
-// Hash router. Routes: { path: '/properties/:id', title, roles (null = everyone), nav?: {label, icon}, render(ctx) }
 const compiled = [];
 
 export function register(routes) {

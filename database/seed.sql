@@ -1,7 +1,3 @@
--- Fictional demo data. All accounts use the SAME DEMO password and must be changed.
--- Hashes below are placeholders: generate real bcrypt hashes with backend/db/seed-users.js
--- (to be built in Stage 4) instead of storing real passwords here.
--- Run as postgres: psql -U postgres -d pms -f database/seed.sql
 INSERT INTO users (email, password_hash, full_name, role_id, must_change_password) VALUES
  ('admin@demo.test',     '$2b$12$PLACEHOLDER_HASH_REPLACE_ME', 'Alex Admin',      1, TRUE),
  ('owner@demo.test',     '$2b$12$PLACEHOLDER_HASH_REPLACE_ME', 'Olivia Owner',    2, TRUE),
@@ -20,7 +16,6 @@ INSERT INTO units (building_id, unit_number, unit_type, rental_rate) VALUES
  (1,'101','Studio',8000),(1,'102','1BR',12000),(1,'201','2BR',16000),(2,'101','1BR',11500);
 INSERT INTO tenants (user_id) VALUES (4),(5);
 
--- Tina: active lease on A-101 (prepared by leasing officer 7, approved by manager 3)
 INSERT INTO leases (tenant_id, unit_id, start_date, end_date, monthly_rent, deposit, status,
                     prepared_by, approved_by, approved_at)
 VALUES (1, 1, CURRENT_DATE - INTERVAL '120 days', CURRENT_DATE + INTERVAL '45 days', 8000, 16000,
@@ -34,7 +29,6 @@ INSERT INTO rent_bills (lease_id, period_start, period_end, due_date, amount, cr
      (date_trunc('month', CURRENT_DATE) - INTERVAL '1 day')::date,
      (date_trunc('month', CURRENT_DATE - INTERVAL '1 month') + INTERVAL '4 days')::date, 8000, 8);
 
--- First bill fully paid; second bill partially paid -> overdue with balance
 INSERT INTO payments (lease_id, amount, method, reference_no, paid_on, recorded_by) VALUES
  (1, 8000, 'Bank Transfer', 'DEMO-0001', CURRENT_DATE - 50, 8),
  (1, 3000, 'Cash',          NULL,         CURRENT_DATE - 10, 8);

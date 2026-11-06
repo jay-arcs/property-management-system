@@ -9,7 +9,6 @@ const { checkPassword } = require('../validators/password');
 const router = express.Router();
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
-// Used to keep response time similar when the email doesn't exist
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
 const loginLimiter = rateLimit({
@@ -17,7 +16,6 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many login attempts. Try again later.' },
 });
 
-// Frontend calls this first to get a CSRF token
 router.get('/csrf', (req, res) => res.json({ csrfToken: issueCsrfToken(req) }));
 
 router.post('/login', loginLimiter, async (req, res, next) => {
@@ -58,7 +56,6 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE user_id = $1', [user.user_id]);
 
-    // New session ID on login prevents session fixation
     req.session.regenerate(async (err) => {
       if (err) return next(err);
       req.session.user = { id: user.user_id, email: user.email, name: user.full_name, role: user.role };

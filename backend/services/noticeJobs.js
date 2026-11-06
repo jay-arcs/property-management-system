@@ -8,7 +8,6 @@ async function managersOf(propertyId) {
   return r.rows.map((x) => x.user_id);
 }
 
-// Automatic reminders. Each notice has a dedupe key, so running this repeatedly never sends duplicates.
 async function generateNotices() {
   let made = 0;
   const count = (id) => { if (id) made++; };

@@ -1,6 +1,3 @@
-// API smoke test for properties/buildings/units + access control.
-// Usage (server must be running):  node tests/smoke-properties.js "YourDemoPassword#2026"
-// NOTE: login is rate-limited to 20 attempts / 15 min / IP. This script uses 6 logins.
 const BASE = process.env.BASE || 'http://localhost:3000';
 const PASSWORD = process.argv[2];
 if (!PASSWORD) { console.error('Pass the demo password as the first argument.'); process.exit(1); }

@@ -1,10 +1,3 @@
--- Run as postgres (the schema owner) on your database:
---   psql -U postgres -d property_mgmt -f database/migrations/001_lease_amendments.sql
---
--- Purpose: approved leases stay locked. The ONLY way to change an approved lease's end date or rent is
--- apply_lease_amendment(), a SECURITY DEFINER function that requires a separate approver.
--- The application login (pms_app) cannot change those columns directly.
-
 CREATE OR REPLACE FUNCTION protect_leases() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
@@ -25,7 +18,6 @@ BEGIN
      IF OLD.status IN ('Expired','Terminated') AND NEW.status <> OLD.status THEN
         RAISE EXCEPTION 'Lease % is already closed (%)', OLD.lease_id, OLD.status;
      END IF;
-     -- end date / rent may only change through the definer function (runs as the schema owner)
      IF (NEW.end_date, NEW.monthly_rent) IS DISTINCT FROM (OLD.end_date, OLD.monthly_rent)
         AND current_user = 'pms_app' THEN
         RAISE EXCEPTION 'Approved lease % can only be changed through an approved amendment', OLD.lease_id;

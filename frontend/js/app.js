@@ -180,7 +180,6 @@ async function renderRoute(opts = {}) {
   shell.main.replaceChildren(content);
   document.title = `${title} · Haven`;
   if (!opts.quiet) {
-    // On a fresh page load leave focus alone so Tab starts at the skip link; on later navigation move focus to the new heading.
     if (!opts.initial) {
       const h1 = shell.main.querySelector('h1');
       if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
@@ -192,7 +191,6 @@ async function renderRoute(opts = {}) {
 
 window.addEventListener('hashchange', () => renderRoute());
 
-// The skip link must not touch the hash (the hash is the router): focus the main region directly.
 document.querySelector('.skip-link').addEventListener('click', (e) => {
   e.preventDefault();
   const main = document.getElementById('main');

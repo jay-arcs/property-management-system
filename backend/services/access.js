@@ -1,11 +1,5 @@
 const pool = require('../db/pool');
 
-// Which properties may this user SEE? Returns an SQL fragment for alias `p` plus its params.
-// Policy (documented in docs/access-control-matrix.md):
-//  Administrator  - read all (no financial/tenant data here)
-//  Property Owner - only properties where owner_user_id = me
-//  Manager / Leasing Officer / Accountant - only properties assigned in property_staff
-//  Tenant / Maintenance Staff - no direct property access
 function propertyFilter(user, startIdx) {
   switch (user.role) {
     case 'Administrator':

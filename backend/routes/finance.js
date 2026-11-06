@@ -1,6 +1,3 @@
-// Rent bills, utility bills, payments and financial reports. Mounted at /api
-// Policy: only Accountants record money or see detailed payment reports.
-// Tenants see their own bills/payments; Property Managers see bill balances (not payment detail).
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -34,11 +31,9 @@ async function withTx(fn) {
   catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }
   finally { c.release(); }
 }
-// Money helpers: work in whole cents to avoid floating-point errors
 const toCents = (s) => { const [a, b = ''] = String(s).split('.'); return Number(a) * 100 + Number((b + '00').slice(0, 2)); };
 const fromCents = (n) => `${Math.floor(n / 100)}.${String(n % 100).padStart(2, '0')}`;
 
-// Standard joins from a table alias that has lease_id up to property (aliases l, t, tu, un, b, p)
 const joinsFor = (alias) => `
   JOIN leases l ON l.lease_id = ${alias}.lease_id
   JOIN tenants t ON t.tenant_id = l.tenant_id
@@ -235,7 +230,7 @@ function paymentSelect(role) {
           FROM payments pay ${joinsFor('pay')} ${join}`;
 }
 
-// Record a payment and allocate it to bills. Everything succeeds or nothing is saved.
+// Record a payment and allocate it to bills.
 router.post('/payments', requireRole(ACCT), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, {
@@ -349,7 +344,6 @@ function csvCell(val) {
   return s;
 }
 
-// Detailed payments: Accountant only, scoped to assigned properties. ?format=csv to download.
 router.get('/reports/payments', requireRole(ACCT), async (req, res, next) => {
   try {
     const q = validate(req.query, { from: { type: 'date' }, to: { type: 'date' } });
@@ -420,7 +414,6 @@ router.get('/reports/collections', requireRole(ACCT), async (req, res, next) => 
   } catch (e) { next(e); }
 });
 
-// Overdue bills (rent + utility). Accountants and Property Managers (balances only, no payment detail).
 router.get('/reports/overdue', requireRole(ACCT, 'Property Manager'), async (req, res, next) => {
   try {
     const f = propertyFilter(me(req), 1);

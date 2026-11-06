@@ -1,7 +1,3 @@
--- Run as postgres:  psql -U postgres -d property_mgmt -f database/migrations/002_financial_controls.sql
--- Financial change controls: recorded money cannot be edited or deleted, only reversed/voided.
--- Also adds a second demo accountant (assigned to property 1) so the first stays "unassigned" for access tests.
-
 CREATE OR REPLACE FUNCTION protect_payments() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
@@ -59,8 +55,6 @@ DROP TRIGGER IF EXISTS trg_protect_utility_bills ON utility_bills;
 CREATE TRIGGER trg_protect_utility_bills BEFORE UPDATE OR DELETE ON utility_bills
   FOR EACH ROW EXECUTE FUNCTION protect_utility_bills();
 
--- Second demo accountant, assigned to property 1. Copies the first accountant's password hash,
--- so it uses the same demo password.
 INSERT INTO users (email, password_hash, full_name, role_id, must_change_password)
 SELECT 'accountant2@demo.test', password_hash, 'Aria Accountant', 7, TRUE
 FROM users WHERE email = 'accountant@demo.test'

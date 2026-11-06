@@ -1,6 +1,3 @@
-// Tenants / applications / leases / amendments smoke test.
-// Usage (server running, migration 001 applied):  node tests/smoke-leasing.js "YourDemoPassword#2026"
-// Uses 6 logins (limit is 20 per 15 min per IP).
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

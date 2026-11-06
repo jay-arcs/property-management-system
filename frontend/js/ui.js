@@ -1,4 +1,3 @@
-// Small UI toolkit. Everything is built with DOM methods (never innerHTML), so data from the server can't inject markup.
 import { icon } from './icons.js';
 import { ApiError } from './api.js';
 
@@ -38,7 +37,6 @@ export function fmtDate(v) {
 }
 export const fmtDateTime = (v) => (v ? new Date(v).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-// ---------- status badges (icon + text, never color alone) ----------
 const TONES = {
   success: ['Paid', 'Active', 'Approved', 'Completed', 'Resolved', 'Occupied', 'Available'],
   warn: ['Pending', 'Pending Approval', 'Under Review', 'Assigned', 'Reserved', 'Scheduled', 'Partially Paid', 'Unpaid', 'Unread'],
@@ -51,7 +49,6 @@ export function statusBadge(status) {
   return h('span', { class: `badge badge-${tone}` }, icon(TONE_ICON[tone], { size: 14 }), status);
 }
 
-// ---------- page furniture ----------
 export function pageHeader({ title, description, actions, breadcrumbs }) {
   return h('header', { class: 'page-header' },
     h('div', null,
@@ -87,7 +84,6 @@ export function timeline(items, emptyText) {
     h('p', { class: 'timeline-meta' }, h('strong', null, i.author), ' · ', h('time', { datetime: i.time }, fmtDateTime(i.time))), h('p', null, i.body))));
 }
 
-// ---------- table + pager ----------
 export function dataTable({ caption, columns, rows }) {
   const head = h('tr', null, columns.map((c) => h('th', { scope: 'col', class: c.align === 'end' ? 'end' : null }, c.label)));
   const body = rows.map((row) => h('tr', null, columns.map((c) => {
@@ -108,7 +104,6 @@ export function pager({ page, limit, total, onPage }) {
       h('button', { type: 'button', class: 'btn btn-secondary btn-sm', disabled: page >= pages, onClick: () => onPage(page + 1) }, 'Next', icon('chevronR', { size: 16 }))));
 }
 
-// ---------- toasts ----------
 export function toast(message, kind = 'success') {
   const box = document.getElementById('toasts');
   const t = h('div', { class: `toast toast-${kind}`, role: kind === 'error' ? 'alert' : 'status' },
@@ -122,7 +117,6 @@ export function announce(text) {
   if (a) { a.textContent = ''; setTimeout(() => { a.textContent = text; }, 50); }
 }
 
-// ---------- dialogs (native <dialog>: focus trap + Esc come from the browser; focus is restored on close) ----------
 export function openDialog({ title, content, actions, onClose, wide = false }) {
   const previous = document.activeElement;
   const titleId = nextId('dlg-title');

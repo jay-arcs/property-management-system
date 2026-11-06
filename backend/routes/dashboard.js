@@ -1,4 +1,3 @@
-// Role-specific dashboards built from live database queries. GET /api/dashboard
 const express = require('express');
 const pool = require('../db/pool');
 const { requireAuth } = require('../middleware/auth');
@@ -14,7 +13,6 @@ const WARN = `(SELECT value::int FROM system_settings WHERE key = 'lease_expiry_
 const countMap = (rows, keys) => Object.fromEntries(keys.map((k) => [k, (rows.find((r) => r.s === k) || { n: 0 }).n]));
 const unread = async (uid) => (await q1('SELECT COUNT(*)::int AS n FROM notice_recipients WHERE user_id = $1 AND read_at IS NULL', [uid])).n;
 
-// Everything a property-scoped user (owner/manager/leasing/accountant) may need, limited to their properties
 async function propertyStats(u) {
   const f = propertyFilter(u, 1), P = f.params;
   const [units, leases, expiring, apps, maint, complaints, insp, overdueRent, overdueUtil, props] = await Promise.all([
@@ -50,7 +48,6 @@ async function propertyStats(u) {
   };
 }
 
-// Billed vs collected for the last 6 months (aggregates only, no tenant detail)
 async function collectionsSeries(u) {
   const f = propertyFilter(u, 1);
   return q(

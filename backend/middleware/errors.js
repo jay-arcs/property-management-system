@@ -3,7 +3,6 @@ function notFound(req, res) {
   res.status(404).send('Page not found.');
 }
 
-// Never leak stack traces or SQL details to the client.
 function errorHandler(err, req, res, next) {
   console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} - [${err.code || '-'}]`, err.message);
   if (res.headersSent) return next(err);

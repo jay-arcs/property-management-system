@@ -1,4 +1,3 @@
-// Accessible charts: each has a text summary and a data table alternative.
 import { h, money, dataTable } from './ui.js';
 
 // Horizontal stacked bar (e.g. unit occupancy)

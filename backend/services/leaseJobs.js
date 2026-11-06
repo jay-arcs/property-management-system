@@ -2,7 +2,6 @@ const pool = require('../db/pool');
 const { audit } = require('./audit');
 const { generateNotices } = require('./noticeJobs');
 
-// Flips Active leases whose end date has passed to Expired. Runs at startup and hourly.
 async function expireLeases() {
   const r = await pool.query(`UPDATE leases SET status = 'Expired' WHERE status = 'Active' AND end_date < CURRENT_DATE RETURNING lease_id`);
   for (const row of r.rows) {

@@ -1,5 +1,3 @@
-// Administrator: accounts, roles, property-staff assignments, settings, audit log. Mounted at /api
-// The Administrator deliberately has NO routes to tenant, lease or financial records.
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -16,7 +14,7 @@ const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
 const notFound = (res) => res.status(404).json({ error: 'Not found.' });
 
-router.use('/admin', requireRole(ADMIN));   // only paths starting with /admin; other routers share the /api mount
+router.use('/admin', requireRole(ADMIN));   
 router.param('id', (req, res, next, val) => {
   const n = toId(val);
   if (!n) return res.status(400).json({ error: 'Invalid id.' });
