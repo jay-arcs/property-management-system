@@ -40,5 +40,6 @@ export function renderLogin({ message, onSuccess }) {
         h('p', { class: 'muted', style: 'margin-bottom:1.25rem' }, 'Use the account provided by your administrator.'),
         message ? alertBox('info', message) : null,
         form,
-        h('p', { class: 'demo-note' }, 'Forgot your password? Ask an administrator to reset it for you.'))));
+        h('p', { class: 'demo-note' }, 'Forgot your password? Ask an administrator to reset it for you.'),
+        h('p', { class: 'demo-note' }, h('a', { href: '/' }, '← Back to the home page')))));
 }

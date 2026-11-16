@@ -1,25 +1,308 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Haven - property rental and property management system">
-  <title>Haven Property Management</title>
-  <link rel="icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b7a6b'/%3E%3Cpath d='M8 25V8h10v17M18 14h6v11M5 25h22' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>Haven | Property Rental and Property Management</title>
+  <meta name="description" content="Haven is a centralized platform for managing rental properties, units, tenants, leases, payments and maintenance.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b7a6b'/%3E%3Cpath d='M8 25V8h10v17M18 14h6v11M5 25h22' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/landing.css">
+  <script src="js/landing.js"></script>
 </head>
-
-<body>
+<body class="landing">
   <a class="skip-link" href="#main">Skip to main content</a>
-  <div id="app"></div>
-  <div id="toasts"></div>
-  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
-  <noscript>
-    <p style="padding:1rem">This application needs JavaScript to run. Please enable it in your browser.</p>
-  </noscript>
-  <script type="module" src="js/app.js"></script>
-</body>
 
+  <header class="l-header" id="site-header">
+    <div class="l-container l-bar">
+      <a class="l-brand" href="#home">
+        <span class="brand-mark"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17"/><path d="M15 9h3a1 1 0 0 1 1 1v11"/><path d="M3 21h18"/><path d="M9 7h2"/><path d="M9 11h2"/><path d="M9 15h2"/></svg></span>
+        <span>Haven</span>
+        <span class="sr-only">Property Management, back to top</span>
+      </a>
+      <button type="button" class="l-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav">
+        <span class="l-toggle-open"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></span>
+        <span class="l-toggle-close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg></span>
+        <span class="sr-only">Menu</span>
+      </button>
+      <nav class="l-nav" id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="#home">Home</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+        <a class="btn btn-primary l-signin" href="app.html">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="landing-main" tabindex="-1">
+
+    <section class="l-hero" id="home" aria-labelledby="hero-title">
+      <div class="l-container l-hero-grid">
+        <div class="l-hero-copy">
+          <p class="l-eyebrow">Property rental and management platform</p>
+          <h1 id="hero-title">Smarter Property Management. Better Rental Experiences.</h1>
+          <p class="l-lead">A centralized platform for managing rental properties, units, tenants, leases, payments, and maintenance operations.</p>
+          <div class="l-actions">
+            <a class="btn btn-primary btn-lg" href="app.html">Sign in <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a>
+            <a class="btn btn-secondary btn-lg" href="#features">Explore features</a>
+          </div>
+          <ul class="l-chips" aria-label="Highlights">
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.5 2.9 8.3 7 10 4.1-1.7 7-5.5 7-10V6z"/><path d="M9 12l2 2 4-4"/></svg> Role-based access</li>
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg> Auditable lease history</li>
+            <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16"/><path d="M7 17v-6"/><path d="M12 17V6"/><path d="M17 17v-9"/></svg> Live dashboards</li>
+          </ul>
+        </div>
+        <div class="l-hero-art">
+          <img src="assets/hero.svg" width="640" height="520" alt="Illustration of a tall apartment tower, a teal residential block and a small commercial building on a tree-lined street.">
+        </div>
+      </div>
+    </section>
+
+    <section class="l-section" id="about" aria-labelledby="about-title">
+      <div class="l-container">
+        <div class="l-head reveal">
+          <p class="l-eyebrow">About</p>
+          <h2 id="about-title">One system for the whole rental journey</h2>
+          <p>Haven brings the work of renting and managing property into a single, secure system. Instead of juggling spreadsheets, paper files and messages, everyone works from the same up-to-date records, and every person sees the tools that fit their role.</p>
+        </div>
+        <ul class="l-grid l-grid-4">
+          <li class="l-audience reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17"/><path d="M15 9h3a1 1 0 0 1 1 1v11"/><path d="M3 21h18"/><path d="M9 7h2"/><path d="M9 11h2"/><path d="M9 15h2"/></svg></span>
+            <h3>Property owners</h3>
+            <p>Follow occupancy, lease expiries and rent collection across the properties you own.</p>
+          </li>
+          <li class="l-audience reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>
+            <h3>Property managers</h3>
+            <p>Run daily operations: units, leases, billing, maintenance, complaints and inspections.</p>
+          </li>
+          <li class="l-audience reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 21v-1.5A4.5 4.5 0 0 0 14.5 15h-5A4.5 4.5 0 0 0 5 19.5V21"/><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg></span>
+            <h3>Tenants</h3>
+            <p>Apply for a unit, see your lease and bills, send maintenance requests and read notices.</p>
+          </li>
+          <li class="l-audience reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><path d="M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/><path d="M15.5 4.3a3.5 3.5 0 0 1 0 6.4"/></svg></span>
+            <h3>Staff and administrators</h3>
+            <p>Leasing officers, accountants and maintenance staff each get a workspace built around their tasks.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="l-section l-section--tint" id="features" aria-labelledby="features-title">
+      <div class="l-container">
+        <div class="l-head reveal">
+          <p class="l-eyebrow">Features</p>
+          <h2 id="features-title">Everything you need to run your rentals</h2>
+          <p>From the first application to the final inspection, each part of property management has its own organized place.</p>
+        </div>
+        <ul class="l-grid l-grid-3">
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17"/><path d="M15 9h3a1 1 0 0 1 1 1v11"/><path d="M3 21h18"/><path d="M9 7h2"/><path d="M9 11h2"/><path d="M9 15h2"/></svg></span>
+          <h3>Property Management</h3>
+          <p>Keep every property, building and address organized in one place.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M4 21h16"/><path d="M14 12v.01"/></svg></span>
+          <h3>Unit Management</h3>
+          <p>Track unit types, rental rates and whether each unit is vacant, occupied or reserved.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><path d="M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/><path d="M15.5 4.3a3.5 3.5 0 0 1 0 6.4"/></svg></span>
+          <h3>Tenant Management</h3>
+          <p>Tenant details linked to their applications, leases and payment history.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6v3H9z"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></span>
+          <h3>Rental Applications</h3>
+          <p>Applicants apply online, staff review and decide, and approved applicants move on to a lease.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></span>
+          <h3>Lease Management</h3>
+          <p>Draft, approve, amend and end leases with a locked and auditable history.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg></span>
+          <h3>Rent Billing and Payments</h3>
+          <p>Issue rent bills, record full or partial payments and see every balance at a glance.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>
+          <h3>Utility Billing</h3>
+          <p>Bill electricity, water and other utilities and see which bills are still unpaid.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9L10 20.8a2.1 2.1 0 0 1-3-3z"/></svg></span>
+          <h3>Maintenance Requests</h3>
+          <p>Tenants report problems, managers assign them and staff update the work.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v4H3z"/><path d="M5 9v10h14V9"/><path d="M10 13h4"/></svg></span>
+          <h3>Contracts and Documents</h3>
+          <p>Store lease documents with version history and controlled, role-based downloads.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"/><path d="M20 20l-4-4"/></svg></span>
+          <h3>Inspections</h3>
+          <p>Schedule unit inspections and keep each finished inspection as a permanent record.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
+          <h3>Complaints and Notices</h3>
+          <p>Handle tenant complaints from start to finish and send clear in-app notices.</p>
+        </li>
+        <li class="l-card reveal">
+          <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16"/><path d="M7 17v-6"/><path d="M12 17V6"/><path d="M17 17v-9"/></svg></span>
+          <h3>Reports and Analytics</h3>
+          <p>Dashboards for occupancy, overdue rent and collections, with CSV export for accountants.</p>
+        </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="l-section l-dark" id="how-it-works" aria-labelledby="how-title">
+      <div class="l-container">
+        <div class="l-head reveal">
+          <p class="l-eyebrow">How it works</p>
+          <h2 id="how-title">From listing to payment in four steps</h2>
+        </div>
+        <ol class="l-steps">
+        <li class="l-step reveal">
+          <span class="l-step-num" aria-hidden="true">1</span>
+          <h3>Manage properties and rental units</h3>
+          <p>Add properties, buildings and units, and see at once which units are vacant or occupied.</p>
+        </li>
+        <li class="l-step reveal">
+          <span class="l-step-num" aria-hidden="true">2</span>
+          <h3>Register tenants and process applications</h3>
+          <p>Applicants apply for vacant units. Staff review each application and approve or reject it.</p>
+        </li>
+        <li class="l-step reveal">
+          <span class="l-step-num" aria-hidden="true">3</span>
+          <h3>Manage leases, billing and payments</h3>
+          <p>Create and approve leases, issue rent and utility bills, and record payments as they arrive.</p>
+        </li>
+        <li class="l-step reveal">
+          <span class="l-step-num" aria-hidden="true">4</span>
+          <h3>Monitor maintenance and performance</h3>
+          <p>Track repairs, complaints and inspections, and follow occupancy and collections on dashboards.</p>
+        </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="l-section" id="benefits" aria-labelledby="benefits-title">
+      <div class="l-container">
+        <div class="l-head reveal">
+          <p class="l-eyebrow">Benefits</p>
+          <h2 id="benefits-title">Less paperwork, more clarity</h2>
+        </div>
+        <ul class="l-grid l-grid-3">
+        <li class="l-benefit reveal">
+          <span class="l-card-icon l-card-icon--teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v4H3z"/><path d="M5 9v10h14V9"/><path d="M10 13h4"/></svg></span>
+          <div>
+            <h3>Organized property records</h3>
+            <p>Properties, units, tenants and documents live in one place instead of scattered files.</p>
+          </div>
+        </li>
+        <li class="l-benefit reveal">
+          <span class="l-card-icon l-card-icon--teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16"/><path d="M7 17v-6"/><path d="M12 17V6"/><path d="M17 17v-9"/></svg></span>
+          <div>
+            <h3>Better occupancy monitoring</h3>
+            <p>See vacant, occupied and reserved units, and leases that are about to expire.</p>
+          </div>
+        </li>
+        <li class="l-benefit reveal">
+          <span class="l-card-icon l-card-icon--teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg></span>
+          <div>
+            <h3>Easier rental payment tracking</h3>
+            <p>Bills, partial payments and overdue balances are calculated for you.</p>
+          </div>
+        </li>
+        <li class="l-benefit reveal">
+          <span class="l-card-icon l-card-icon--teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9L10 20.8a2.1 2.1 0 0 1-3-3z"/></svg></span>
+          <div>
+            <h3>Organized maintenance operations</h3>
+            <p>Every request has an owner, a status and a history.</p>
+          </div>
+        </li>
+        <li class="l-benefit reveal">
+          <span class="l-card-icon l-card-icon--teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6v3H9z"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></span>
+          <div>
+            <h3>Centralized reporting</h3>
+            <p>Dashboards and reports are built from live records, not copied spreadsheets.</p>
+          </div>
+        </li>
+        <li class="l-benefit reveal">
+          <span class="l-card-icon l-card-icon--teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.5 2.9 8.3 7 10 4.1-1.7 7-5.5 7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <div>
+            <h3>Secure role-based access</h3>
+            <p>Each person sees only what their role allows, and important actions are logged.</p>
+          </div>
+        </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="l-section l-section--tint" id="contact" aria-labelledby="contact-title">
+      <div class="l-container">
+        <div class="l-head reveal">
+          <p class="l-eyebrow">Contact</p>
+          <h2 id="contact-title">Getting access and getting help</h2>
+          <p>Haven is used by the people a property management company works with, so accounts are created for you rather than through public sign-up.</p>
+        </div>
+        <ul class="l-grid l-grid-3">
+          <li class="l-card reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 10a4 4 0 1 0-3.9 4L10 14l-1 1v2h2l1-1h2v-2h2l1.5-1.5"/></svg></span>
+            <h3>Need an account?</h3>
+            <p>Ask your property manager or the system administrator to create one. You will receive a temporary password and choose your own when you first sign in.</p>
+          </li>
+          <li class="l-card reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 21v-1.5A4.5 4.5 0 0 0 14.5 15h-5A4.5 4.5 0 0 0 5 19.5V21"/><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg></span>
+            <h3>Already have an account?</h3>
+            <p>Sign in to see your dashboard, bills, requests and notices.</p>
+            <p class="l-card-action"><a class="btn btn-primary" href="app.html">Sign in</a></p>
+          </li>
+          <li class="l-card reveal">
+            <span class="l-card-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.5 2.9 8.3 7 10 4.1-1.7 7-5.5 7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <h3>Security concerns</h3>
+            <p>If you think someone else has used your account, tell your system administrator straight away so it can be secured.</p>
+          </li>
+        </ul>
+        <!-- Contact details (office address, phone number, email) are deliberately not shown.
+             Add them here only when the organization has approved the real details for publication. -->
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="l-footer l-dark">
+    <div class="l-container">
+      <div class="l-footer-grid">
+        <div>
+          <p class="l-footer-brand"><span class="brand-mark"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17"/><path d="M15 9h3a1 1 0 0 1 1 1v11"/><path d="M3 21h18"/><path d="M9 7h2"/><path d="M9 11h2"/><path d="M9 15h2"/></svg></span> Haven Property Management</p>
+          <p class="l-footer-note">A property rental and property management system.</p>
+        </div>
+        <nav aria-label="Footer">
+          <ul class="l-footer-links">
+            <li><a href="#home">Home</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how-it-works">How It Works</a></li>
+            <li><a href="#contact">Contact</a></li>
+            <li><a href="app.html">Sign in</a></li>
+          </ul>
+        </nav>
+      </div>
+      <p class="l-legal">This is a demonstration system. All properties, people and amounts shown inside the application are fictional.</p>
+      <p class="l-legal">&copy; 2026 Haven Property Management.</p>
+    </div>
+  </footer>
+</body>
 </html>
