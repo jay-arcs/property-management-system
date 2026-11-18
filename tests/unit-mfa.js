@@ -1,4 +1,3 @@
-// Unit tests for the MFA building blocks. No database or server needed:  node tests/unit-mfa.js
 const assert = require('assert');
 const crypto = require('crypto');
 process.env.MFA_ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');   // throwaway key for this test only

@@ -12,6 +12,8 @@ for (const k of ['DB_NAME', 'DB_USER', 'DB_PASSWORD', 'SESSION_SECRET']) {
   if (!process.env[k]) { console.error(`Missing ${k} in .env`); process.exit(1); }
 }
 
+require('./services/mfaCrypto').assertConfigured();
+
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
 if (isProd) app.set('trust proxy', 1); // needed behind an HTTPS reverse proxy
@@ -42,6 +44,7 @@ app.get('/api/health', async (req, res) => {
 app.use('/api', csrfProtect);
 app.use('/api', require('./middleware/passwordChange'));
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/auth/mfa', require('./routes/mfa'));
 app.use('/api', require('./routes/properties'));
 app.use('/api', require('./routes/leasing'));
 app.use('/api', require('./routes/finance'));

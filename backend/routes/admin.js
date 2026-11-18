@@ -1,3 +1,5 @@
+// Administrator: accounts, roles, property-staff assignments, settings, audit log. Mounted at /api
+// The Administrator deliberately has NO routes to tenant, lease or financial records.
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -5,6 +7,9 @@ const pool = require('../db/pool');
 const { audit } = require('../services/audit');
 const { requireRole } = require('../middleware/auth');
 const { validate, paging, toId } = require('../validators/common');
+const mfa = require('../services/mfa');
+const mfaRepo = require('../services/mfaRepo');
+const { notifySafe } = require('../services/notify');
 
 const router = express.Router();
 const ADMIN = 'Administrator';
@@ -14,7 +19,7 @@ const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
 const notFound = (res) => res.status(404).json({ error: 'Not found.' });
 
-router.use('/admin', requireRole(ADMIN));   
+router.use('/admin', requireRole(ADMIN));   // only paths starting with /admin; other routers share the /api mount
 router.param('id', (req, res, next, val) => {
   const n = toId(val);
   if (!n) return res.status(400).json({ error: 'Invalid id.' });
@@ -32,7 +37,14 @@ function generatePassword() {
   return chars.join('');
 }
 // Role/status changes take effect immediately: kill the user's open sessions
-const killSessions = (userId) => pool.query(`DELETE FROM session WHERE (sess->'user'->>'id') = $1`, [String(userId)]);
+const killSessions = (userId) => pool.query(`DELETE FROM session WHERE (sess->'user'->>'id') = $1 OR (sess->'pending'->>'userId') = $1`, [String(userId)]);
+// Has this administrator already done that action to this account in the last 24 hours?
+async function didRecently(action, targetId, actorId) {
+  const r = await pool.query(
+    `SELECT 1 FROM audit_logs WHERE action = $1 AND entity_type = 'user' AND entity_id = $2 AND actor_user_id = $3 AND outcome = 'SUCCESS' AND occurred_at > now() - interval '24 hours' LIMIT 1`,
+    [action, targetId, actorId]);
+  return r.rowCount > 0;
+}
 async function otherActiveAdmins(excludeId) {
   const r = await pool.query(
     `SELECT COUNT(*)::int AS n FROM users u JOIN roles r ON r.role_id = u.role_id WHERE r.name = 'Administrator' AND u.is_active AND u.user_id <> $1`, [excludeId]);
@@ -60,7 +72,7 @@ router.get('/admin/users', async (req, res, next) => {
     params.push(limit, offset);
     const { rows } = await pool.query(
       `SELECT u.user_id, u.email, u.full_name, u.phone, r.name AS role, u.is_active, u.locked_until, u.must_change_password,
-              u.created_at, COUNT(*) OVER()::int AS total
+              u.mfa_enabled, u.created_at, COUNT(*) OVER()::int AS total
        FROM users u JOIN roles r ON r.role_id = u.role_id WHERE ${where.join(' AND ')}
        ORDER BY u.full_name LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
     res.json({ data: rows.map(({ total, ...r }) => r), page, limit, total: rows[0] ? rows[0].total : 0 });
@@ -138,7 +150,7 @@ router.post('/admin/users/:id/activate', (req, res, next) => setActive(req, res,
 router.post('/admin/users/:id/unlock', async (req, res, next) => {
   try {
     if (!(await loadUser(req.recordId))) return notFound(res);
-    await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE user_id = $1', [req.recordId]);
+    await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL, mfa_failed_count = 0, mfa_locked_until = NULL WHERE user_id = $1', [req.recordId]);
     await audit({ actorId: me(req).id, action: 'USER_UNLOCKED', entityType: 'user', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -147,6 +159,9 @@ router.post('/admin/users/:id/unlock', async (req, res, next) => {
 router.post('/admin/users/:id/reset-password', async (req, res, next) => {
   try {
     if (!(await loadUser(req.recordId))) return notFound(res);
+    if (await didRecently('MFA_RESET_BY_ADMIN', req.recordId, me(req).id)) {
+      return res.status(409).json({ error: 'For safety, the same administrator cannot reset both the MFA and the password of an account within 24 hours.' });
+    }
     const temp = generatePassword();
     const hash = await bcrypt.hash(temp, 12);
     await pool.query(
@@ -156,6 +171,33 @@ router.post('/admin/users/:id/reset-password', async (req, res, next) => {
     await audit({ actorId: me(req).id, action: 'PASSWORD_RESET_BY_ADMIN', entityType: 'user', entityId: req.recordId, ip: req.ip });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, temporaryPassword: temp });
+  } catch (e) { next(e); }
+});
+
+// ---------- MFA reset (lost authenticator AND lost recovery codes) ----------
+// Safeguards: only an administrator; they must re-prove themselves with password + a current code; never on their own account;
+// never combined with a password reset of the same account by the same administrator within 24 hours; always audited; the user is told.
+router.post('/admin/users/:id/mfa-reset', async (req, res, next) => {
+  try {
+    if (String(req.recordId) === String(me(req).id)) return res.status(409).json({ error: 'You cannot reset your own MFA. Ask another administrator.' });
+    const target = await loadUser(req.recordId);
+    if (!target) return notFound(res);
+    const actor = await mfaRepo.getUser(me(req).id);
+    const re = await mfa.reauth(actor, String((req.body || {}).password || ''), String((req.body || {}).code || ''), bcrypt.compare);
+    if (!re.ok) {
+      await audit({ actorId: me(req).id, action: 'MFA_RESET_DENIED', outcome: 'DENIED', entityType: 'user', entityId: req.recordId, ip: req.ip, details: { reason: re.reason } });
+      if (re.reason === 'locked') return res.status(423).json({ error: 'Too many incorrect attempts. Try again later.' });
+      if (re.reason === 'not_enrolled') return res.status(409).json({ error: 'Turn on two-factor authentication for your own account first.' });
+      return res.status(401).json({ error: 'Your password or code is not correct.' });
+    }
+    if (await didRecently('PASSWORD_RESET_BY_ADMIN', req.recordId, me(req).id)) {
+      return res.status(409).json({ error: 'For safety, the same administrator cannot reset both the password and the MFA of an account within 24 hours.' });
+    }
+    await mfaRepo.disableMfa(req.recordId);
+    await killSessions(req.recordId);
+    await audit({ actorId: me(req).id, action: 'MFA_RESET_BY_ADMIN', entityType: 'user', entityId: req.recordId, ip: req.ip });
+    await notifySafe({ type: 'General', title: 'Two-factor authentication was reset', body: 'An administrator reset two-factor authentication on your account. You will set it up again the next time you sign in. If you did not ask for this, tell your administrator straight away.', recipientIds: [req.recordId], createdBy: me(req).id });
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 

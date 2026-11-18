@@ -5,6 +5,7 @@ const pool = require('../db/pool');
 const { audit } = require('../services/audit');
 const { requireAuth, issueCsrfToken } = require('../middleware/auth');
 const { checkPassword } = require('../validators/password');
+const mfa = require('../services/mfa');
 
 const router = express.Router();
 const MAX_FAILS = 5;
@@ -26,7 +27,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     const { rows } = await pool.query(
       `SELECT u.user_id, u.email, u.full_name, u.password_hash, u.is_active, u.failed_login_count,
-              u.locked_until, u.must_change_password, r.name AS role
+              u.locked_until, u.must_change_password, u.mfa_enabled, r.name AS role
        FROM users u JOIN roles r ON r.role_id = u.role_id WHERE lower(u.email) = $1`, [email]);
     const user = rows[0];
     const generic = { error: 'Invalid email or password.' };
@@ -56,14 +57,25 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     await pool.query('UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE user_id = $1', [user.user_id]);
 
+    const stage = user.mfa_enabled ? 'verify' : (mfa.required ? 'enroll' : null);
+
     req.session.regenerate(async (err) => {
       if (err) return next(err);
+      if (stage) {
+        mfa.begin(req.session, user.user_id, stage);
+        const csrfToken = issueCsrfToken(req);
+        return req.session.save(async (err2) => {
+          if (err2) return next(err2);
+          await audit({ actorId: user.user_id, action: 'LOGIN_PASSWORD_VERIFIED', ip: req.ip, details: { next: 'mfa_' + stage } });
+          res.json({ mfaRequired: true, stage, csrfToken });
+        });
+      }
       req.session.user = { id: user.user_id, email: user.email, name: user.full_name, role: user.role };
       req.session.mustChange = !!user.must_change_password;
       const csrfToken = issueCsrfToken(req);
       req.session.save(async (err2) => {
         if (err2) return next(err2);
-        await audit({ actorId: user.user_id, action: 'LOGIN', ip: req.ip });
+        await audit({ actorId: user.user_id, action: 'LOGIN', ip: req.ip, details: { method: 'password_only' } });
         res.json({ user: req.session.user, mustChangePassword: user.must_change_password, csrfToken });
       });
     });
