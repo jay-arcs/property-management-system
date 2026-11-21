@@ -14,7 +14,6 @@ const wrongCode = (secret) => {
 };
 
 (async () => {
-  // ---------- expiry-only mode ----------
   const ei = process.argv.indexOf('--expiry-only');
   if (ei !== -1) {
     const seconds = Number(process.argv[ei + 1] || 20);
@@ -43,7 +42,6 @@ const wrongCode = (secret) => {
     const u = { email, id: r.data.data.user_id, pw: r.data.temporaryPassword, role }; created.push(u); return u;
   };
   let pwCounter = 0;
-  // If the server forces a password change (ENFORCE_PASSWORD_CHANGE=true), do it now, then return the dashboard response.
   const settlePassword = async (c, u) => {
     let r = await c.call('GET', '/api/dashboard');
     if (r.status === 403 && r.data && r.data.code === 'PASSWORD_CHANGE_REQUIRED') {
