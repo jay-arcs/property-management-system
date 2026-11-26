@@ -208,7 +208,8 @@ export function buildForm(fields, initial = {}) {
   };
 }
 
-export function formDialog({ title, intro, fields, initial, submitLabel = 'Save', danger = false, onSubmit }) {
+// CHANGED in C1 (line 1 of 2): new optional "extra" option
+export function formDialog({ title, intro, extra, fields, initial, submitLabel = 'Save', danger = false, onSubmit }) {
   const form = buildForm(fields, initial);
   const submit = h('button', { type: 'submit', class: `btn ${danger ? 'btn-danger' : 'btn-primary'}` }, submitLabel);
   const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => dlg.close() }, 'Cancel');
@@ -222,6 +223,7 @@ export function formDialog({ title, intro, fields, initial, submitLabel = 'Save'
       form.showErrors(err instanceof ApiError ? (err.details && err.details.length ? err.details : [err.message]) : ['Something went wrong. Please try again.']);
     } finally { submit.disabled = false; submit.removeAttribute('aria-busy'); }
   });
-  const dlg = openDialog({ title, content: [intro ? h('p', { class: 'muted', style: 'margin-bottom:1rem' }, intro) : null, form.el] });
+  // CHANGED in C1 (line 2 of 2): "extra" is shown between the intro and the form
+  const dlg = openDialog({ title, content: [intro ? h('p', { class: 'muted', style: 'margin-bottom:1rem' }, intro) : null, extra || null, form.el] });
   return dlg;
 }
