@@ -39,6 +39,11 @@ function onLoggedIn(data) {
   const before = location.hash;
   location.hash = '#' + target;
   if (location.hash === before) renderRoute();
+  // Signing in with a recovery code uses one up: warn when only a few are left
+  if (typeof data.recoveryCodesRemaining === 'number' && data.recoveryCodesRemaining <= 3) {
+    const n = data.recoveryCodesRemaining;
+    setTimeout(() => toast(`You have ${n} recovery code${n === 1 ? '' : 's'} left. Create new ones in Account.`, 'error'), 400);
+  }
 }
 async function logout() {
   try { await post('/api/auth/logout'); } catch { /* already signed out */ }
