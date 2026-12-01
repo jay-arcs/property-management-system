@@ -72,7 +72,7 @@ router.get('/admin/users', async (req, res, next) => {
     params.push(limit, offset);
     const { rows } = await pool.query(
       `SELECT u.user_id, u.email, u.full_name, u.phone, r.name AS role, u.is_active, u.locked_until, u.must_change_password,
-              u.mfa_enabled, u.created_at, COUNT(*) OVER()::int AS total
+              u.mfa_enabled, u.mfa_locked_until, u.created_at, COUNT(*) OVER()::int AS total
        FROM users u JOIN roles r ON r.role_id = u.role_id WHERE ${where.join(' AND ')}
        ORDER BY u.full_name LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
     res.json({ data: rows.map(({ total, ...r }) => r), page, limit, total: rows[0] ? rows[0].total : 0 });
@@ -186,9 +186,9 @@ router.post('/admin/users/:id/mfa-reset', async (req, res, next) => {
     const re = await mfa.reauth(actor, String((req.body || {}).password || ''), String((req.body || {}).code || ''), bcrypt.compare);
     if (!re.ok) {
       await audit({ actorId: me(req).id, action: 'MFA_RESET_DENIED', outcome: 'DENIED', entityType: 'user', entityId: req.recordId, ip: req.ip, details: { reason: re.reason } });
-      if (re.reason === 'locked') return res.status(423).json({ error: 'Too many incorrect attempts. Try again later.' });
-      if (re.reason === 'not_enrolled') return res.status(409).json({ error: 'Turn on two-factor authentication for your own account first.' });
-      return res.status(401).json({ error: 'Your password or code is not correct.' });
+      if (re.reason === 'locked') return res.status(423).json({ error: 'Too many incorrect attempts. Try again later.', code: 'MFA_LOCKED' });
+      if (re.reason === 'not_enrolled') return res.status(409).json({ error: 'Turn on two-factor authentication for your own account first.', code: 'MFA_NOT_ENROLLED' });
+      return res.status(401).json({ error: 'Your password or code is not correct.', code: 'REAUTH_FAILED' });
     }
     if (await didRecently('PASSWORD_RESET_BY_ADMIN', req.recordId, me(req).id)) {
       return res.status(409).json({ error: 'For safety, the same administrator cannot reset both the password and the MFA of an account within 24 hours.' });

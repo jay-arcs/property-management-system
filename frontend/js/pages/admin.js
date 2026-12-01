@@ -9,6 +9,8 @@ const ROLE_NAMES = ['Administrator', 'Property Owner', 'Property Manager', 'Tena
 const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant'];
 const opts = (list) => list.map((v) => ({ value: v, label: v }));
 const isLocked = (u) => u.locked_until && new Date(u.locked_until) > new Date();
+const isMfaLocked = (u) => u.mfa_locked_until && new Date(u.mfa_locked_until) > new Date();   // locked by too many wrong authenticator codes
+const stripSpaces = (v) => String(v || '').replace(/\s+/g, '');
 
 function showTempPassword(title, email, password) {
   const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
@@ -39,7 +41,9 @@ async function renderUsers(ctx) {
       { label: 'Name', render: (u) => h('span', null, h('strong', null, u.full_name), String(u.user_id) === String(ctx.user.id) ? ' (you)' : '', h('div', { class: 'muted' }, u.email)) },
       { label: 'Role', key: 'role' },
       { label: 'Status', render: (u) => h('span', { style: 'display:inline-flex;flex-wrap:wrap;gap:.35rem' }, u.is_active ? statusBadge('Active') : statusBadge('Inactive'), isLocked(u) ? statusBadge('Locked') : null,
-        u.must_change_password ? h('span', { class: 'badge badge-warn' }, 'Temporary password') : null) },
+        u.must_change_password ? h('span', { class: 'badge badge-warn' }, 'Temporary password') : null,
+        isMfaLocked(u) ? h('span', { class: 'badge badge-danger' }, icon('alert', { size: 14 }), 'MFA locked') : null,
+        u.mfa_enabled ? h('span', { class: 'badge badge-success' }, icon('checkCircle', { size: 14 }), 'MFA on') : h('span', { class: 'badge badge-warn' }, icon('alert', { size: 14 }), 'MFA off')) },
       { label: 'Created', render: (u) => fmtDate(u.created_at) },
       { label: 'Actions', actions: true, align: 'end', render: (u) => userActions(ctx, u) },
     ], rows: res.data })
@@ -56,14 +60,29 @@ function userActions(ctx, u) {
   const act = async (fn, msg) => { try { await fn(); toast(msg); ctx.reload(); } catch (e) { toast(e.message, 'error'); } };
   return h('div', { class: 'cell-actions' },
     btn('Edit', () => editUser(ctx, u, self)),
-    isLocked(u) ? btn('Unlock', () => act(() => post(`/api/admin/users/${u.user_id}/unlock`), 'Account unlocked.')) : null,
+    isLocked(u) || isMfaLocked(u) ? btn('Unlock', () => act(() => post(`/api/admin/users/${u.user_id}/unlock`), 'Account unlocked.')) : null,
     btn('Reset password', async () => {
       if (!(await confirmDialog({ title: `Reset password for ${u.full_name}?`, message: 'They are signed out everywhere and must use the new temporary password.', confirmLabel: 'Reset password', danger: true }))) return;
       try { const r = await post(`/api/admin/users/${u.user_id}/reset-password`); showTempPassword('Temporary password', u.email, r.temporaryPassword); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
     }),
+    u.mfa_enabled && !self ? btn('Reset MFA', () => resetMfa(ctx, u)) : null,
     self ? null : u.is_active
       ? btn('Deactivate', async () => { if (await confirmDialog({ title: `Deactivate ${u.full_name}?`, message: 'They are signed out immediately and cannot sign in until the account is reactivated. Their records are kept.', confirmLabel: 'Deactivate', danger: true })) act(() => post(`/api/admin/users/${u.user_id}/deactivate`), 'Account deactivated.'); })
       : btn('Activate', () => act(() => post(`/api/admin/users/${u.user_id}/activate`), 'Account activated.')));
+}
+
+// Lost authenticator AND lost recovery codes: the administrator removes the person's MFA after checking who they are.
+// The server makes the administrator prove themselves again (password + a current code from their OWN authenticator).
+function resetMfa(ctx, u) {
+  formDialog({
+    title: `Reset two-factor authentication for ${u.full_name}?`, submitLabel: 'Reset two-factor authentication', danger: true,
+    intro: 'First make sure this really is the account owner, for example in person or on a call that you start yourself. Their authenticator and recovery codes are removed and they are signed out everywhere. They will need to set up two-factor authentication again. The reset is written to the audit log and the person is told about it.',
+    fields: [
+      { name: 'password', label: 'Your own password', type: 'password', required: true, autocomplete: 'current-password' },
+      { name: 'code', label: 'Current code from your own authenticator app', required: true, maxlength: 7, autocomplete: 'one-time-code', hint: 'If it is refused straight after another action, wait for the code to change and try again.' },
+    ],
+    onSubmit: async (v) => { await post(`/api/admin/users/${u.user_id}/mfa-reset`, { password: v.password, code: stripSpaces(v.code) }); toast(`Two-factor authentication was reset for ${u.full_name}.`); ctx.reload(); },
+  });
 }
 
 function createUser(ctx) {
