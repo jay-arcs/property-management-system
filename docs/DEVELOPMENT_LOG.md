@@ -1,0 +1,47 @@
+# Development Log: Property Rental and Property Management System ("Haven")
+
+Active branch: `feature/pms-enhancements` (never develop on `main`).
+Rule: a feature is marked **Done** only after the project owner has tested it and reported the result.
+
+## Entry format
+Date | Phase / task | Decision or change | Files added | Files modified | Test result | Commit | Pushed?
+
+---
+
+## 2026-12-06: Phase 0 (assessment and baseline)
+
+**Context.** Development moved from Claude Account 3 to this account (usage limit). Same project, no restart.
+
+**Verified baseline (project owner's own command output).**
+- Branch: `feature/pms-enhancements`
+- Latest commit: `1bcacd4` "Update property management system"
+- Local and `origin/feature/pms-enhancements` in sync; working tree clean.
+- `MFA_REQUIRED=false` (development setting; must be `true` for the final demo).
+
+**Reconciliation note.** `HANDOVER_BACKUP_PAUSE_2026-12-06.md` section 1.3 lists MFA browser screens as missing. The source and `docs/testing/mfa-test-record.md` show them implemented and tested (smoke-mfa: 103 passed, 0 failed). That section is out of date.
+
+**Approved decisions (do not re-ask).**
+1. Tenant registration: separate `tenant_registrations` table; administrator Approve / Reject / Request Corrections; approval creates the user account and tenant profile in ONE transaction; pending/rejected cannot use the tenant dashboard; reference number, status checking, audit history, rate limiting.
+2. No ordinary permanent deletes. Use Archive / Void / Cancel / Withdraw / Reject / Terminate, with reasons and audit history.
+3. Property Owner may view tenant names, unit numbers, lease dates, rent, deposits and lease status for OWN properties only. Sensitive personal and authentication data stays protected. Enforced on the backend.
+4. New maintenance requests require a title. Existing records without one display their category.
+5. Tenant editing: complaints while Open and without responses; maintenance while Pending; applications only at permitted correction stages; finalized leases and restricted records are never directly edited.
+6. Build a shared UI kit at the start of Phase 4. Keep the navy and teal identity. No new frameworks; system fonts and inline SVG only (security headers block external fonts/images).
+
+**Intentionally not done.**
+- Backup and restore: paused. Resume only on explicit instruction.
+- No migration of demo accounts to Gmail; no email verification.
+
+**Housekeeping findings.**
+- `database/roles.sql` had a hardcoded password literal. Owner states the real password was already changed. The old literal remains in git history (commit `2e67838`), so it must never be reused. File now uses a placeholder.
+- `database/schema.sql` does not include migrations 001 to 005 (open).
+- Leftover `/api/admin/ping` route in `backend/server.js` (open).
+- Smoke tests leave test data behind (open).
+- `/api/tenants/me` returns 404 for a tenant without a tenants row (open; relevant to Phase 2).
+
+**Files in this step.**
+- Added: `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`
+- Modified: `database/roles.sql` (password literal replaced by `CHANGE_ME_STRONG_PASSWORD`)
+
+**Test result:** none required (documentation and a placeholder only).
+**Commit:** (fill in after commit) | **Pushed:** (fill in)
