@@ -45,6 +45,7 @@ app.use('/api', csrfProtect);
 app.use('/api', require('./middleware/passwordChange'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/auth/mfa', require('./routes/mfa'));
+app.use('/api', require('./routes/registrations'));
 app.use('/api', require('./routes/properties'));
 app.use('/api', require('./routes/leasing'));
 app.use('/api', require('./routes/finance'));

@@ -12,10 +12,11 @@ import { routes as maintenanceRoutes } from './pages/maintenance.js';
 import { routes as complaintRoutes } from './pages/complaints.js';
 import { routes as inspectionRoutes } from './pages/inspections.js';
 import { routes as adminRoutes } from './pages/admin.js';
+import { routes as registrationRoutes } from './pages/registrations.js';
 import { routes as noticeRoutes } from './pages/notices.js';
 import { routes as accountRoutes } from './pages/account.js';
 
-register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...billingRoutes, ...maintenanceRoutes, ...complaintRoutes, ...inspectionRoutes, ...adminRoutes, ...noticeRoutes, ...accountRoutes]);
+register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...billingRoutes, ...maintenanceRoutes, ...complaintRoutes, ...inspectionRoutes, ...adminRoutes, ...registrationRoutes, ...noticeRoutes, ...accountRoutes]);
 
 const app = document.getElementById('app');
 const state = { user: null, mustChange: false, unread: 0, returnTo: null,
