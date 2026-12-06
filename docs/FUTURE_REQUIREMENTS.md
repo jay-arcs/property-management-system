@@ -1,0 +1,46 @@
+# Future Requirements (not implemented yet)
+
+Status: **planned, postponed by the project owner**. Nothing in this file exists in the application today. The current system keeps its existing authentication and the temporary-password mechanism.
+
+## FR-1. Email notifications for tenant registration
+
+Planned workflow:
+1. Applicant submits a registration. The applicant receives an email with the registration reference number.
+2. Administrator reviews the registration.
+3. On approval, the applicant receives an email that the registration was approved, with a secure link to set a password.
+4. On rejection or a correction request, the applicant receives an email with the administrator's message.
+
+Rules:
+- Emails never contain a password.
+- Emails contain the minimum needed: reference number, status, and (for approval) the setup link.
+- Sending must not block or fail the approval: if an email cannot be sent, the registration still completes and the failure is logged, with a "resend" action for the administrator.
+
+## FR-2. One-time password setup link (replaces the temporary password)
+
+Recommended design:
+1. On approval, create the account with a random unusable password hash and `must_change_password = TRUE`.
+2. Generate a random token (at least 32 bytes from `crypto.randomBytes`). Store only its SHA-256 hash in a new table (for example `account_setup_tokens`: `token_hash`, `user_id`, `purpose`, `expires_at`, `used_at`, `created_at`). The readable token exists only in the email.
+3. The link opens a "Set your password" page. The token is sent in a POST body, not kept in the address bar or in logs.
+4. The server accepts the token once, only before it expires (suggested 48 hours), applies the password policy (12+ characters, upper, lower, number, symbol), stores the bcrypt hash, marks the token used, ends other sessions and writes an audit event.
+5. Rate-limit the endpoint, return the same generic error for unknown, used and expired tokens, and send `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
+6. A new link invalidates earlier unused links (administrator "Resend setup link", and a public "My link expired" request for approved registrations).
+7. The existing MFA rules stay unchanged: enrolment happens at first sign-in when `MFA_REQUIRED=true`.
+
+The same mechanism can later serve password reset for existing users, replacing the "administrator reads a temporary password to the user" step.
+
+## FR-3. Sending email
+
+Options, in order of recommendation for a real deployment:
+1. A transactional email service or the organization's mail server over SMTP (SPF/DKIM configured on the sending domain).
+2. A dedicated Gmail account with an **App Password** (needs 2-step verification) or Google OAuth2, via a Node mail library. Suitable for a demonstration only, because of Gmail sending limits and credential handling.
+
+Requirements for any option:
+- Credentials only in `.env` (never in Git), listed in `.env.example` with placeholders.
+- An outbox table (`email_outbox`: recipient, template, status, attempts, last_error, timestamps) so failed messages can be retried and audited.
+- Plain-text and simple HTML templates; no tracking.
+- Audit events: email queued, sent, failed.
+- Risk register entries: email account compromise, link interception, phishing look-alikes.
+
+## FR-4. Not planned now
+- Migrating the existing demo accounts to Gmail addresses.
+- Email address verification before a registration is accepted (the administrator review currently serves as the check).
