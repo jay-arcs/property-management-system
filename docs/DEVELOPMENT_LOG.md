@@ -44,4 +44,23 @@ Date | Phase / task | Decision or change | Files added | Files modified | Test r
 - Modified: `database/roles.sql` (password literal replaced by `CHANGE_ME_STRONG_PASSWORD`)
 
 **Test result:** none required (documentation and a placeholder only).
-**Commit:** (fill in after commit) | **Pushed:** (fill in)
+**Commit:** `7888cb6` | **Pushed:** yes (origin in sync, owner output 2026-12-06)
+
+---
+
+## 2026-12-06: Phase 1 (role and permission review)
+
+**Method.** Read the backend routes and access helpers (`services/access.js`, `services/leasingAccess.js`, `middleware/auth.js`, and every file in `backend/routes/`). Matrix is in `docs/PERMISSION_MATRIX.md`.
+
+**Result.** The four required security policies are enforced on the backend (tenant privacy, financial security, maintenance access, lease protection). No authorization bugs were found. No backend changes were made.
+
+**Decisions accepted by the owner.**
+- Property Managers may create properties without administrator approval (documented design choice).
+- Maintenance staff see the requesting tenant's name on assigned jobs (needed to do the work).
+- Inspection findings are protected in code but not by a database trigger (documented limitation).
+
+**New permission needed in Phase 2.** The Administrator must read and decide on tenant registrations. Limited to registration data only. Administrator keeps no access to leases, payments or applications.
+
+**Files in this step.** Added: `docs/PERMISSION_MATRIX.md`. Modified: `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
+**Test result:** none required (documentation only).
+**Commit:** (fill in) | **Pushed:** (fill in)

@@ -12,8 +12,8 @@ Keep this file current after every major task. It is the single place a new Clau
 - The Claude Project's GitHub connection shows only `main`. Obtain current files from the owner's working copy when needed.
 
 ## 2. Latest confirmed state
-- Branch `feature/pms-enhancements`, commit `1bcacd4`, in sync with origin, clean tree (owner's output, 2026-12-06).
-- Phase 0 files (this file, `DEVELOPMENT_LOG.md`, `database/roles.sql` placeholder) delivered; commit hash: (fill in).
+- Before Phase 0: commit `1bcacd4`, in sync, clean tree. After Phase 0: `7888cb6`, in sync with origin.
+- Phase 0 committed and pushed: commit `7888cb6` (owner output 2026-12-06). Phase 1 documentation delivered; commit hash: (fill in).
 
 ## 3. Completed
 - 14 original modules, 7 roles, MFA (backend, screens, admin reset). MFA smoke test 103 passed / 0 failed (`docs/testing/mfa-test-record.md`).
@@ -28,8 +28,8 @@ See `DEVELOPMENT_LOG.md`, entry 2026-12-06.
 ## 6. Plan
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Baseline, docs, roles.sql placeholder | Files delivered; awaiting owner commit |
-| 1 | Permission matrix and backend authorization review | Not started |
+| 0 | Baseline, docs, roles.sql placeholder | Done (commit 7888cb6, pushed) |
+| 1 | Permission matrix and backend authorization review | Documentation delivered (docs/PERMISSION_MATRIX.md); no backend changes needed; awaiting owner commit |
 | 2 | Tenant registration (migration, public form, admin approval, status check, tests) | Not started |
 | 3 | CRUD/workflow: maintenance (title, edit, history, detail), complaints, applications, leases/amendments, inspections, properties/units, tenants/users, billing/notices | Not started |
 | 4 | Shared UI kit, Back buttons, breadcrumbs, search/filter, dashboards, sidebar | Not started |
