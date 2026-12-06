@@ -1,6 +1,6 @@
 # Permission Matrix (Access Control Matrix)
 
-Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `7888cb6`.
+Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `7888cb6`, updated for tenant registration (Phase 2).
 All checks are enforced on the server. The browser hides buttons for convenience only.
 
 Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = only properties, requests or inspections assigned to the user. **Own props** = only properties the user owns. Blank = no access (the server answers 403, or 404 when the record would reveal that it exists).
@@ -12,6 +12,8 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Create users, change roles, deactivate, unlock, reset password/MFA | Y | | | | | | |
 | System settings, audit log | Y | | | | | | |
 | Assign staff to properties | Y | | | | | | |
+| Review tenant registrations (approve, reject, request corrections) | Y | | | | | | |
+| Submit a tenant registration, check its status, resubmit corrections (public, no sign-in; reference number + email required) | Public | Public | Public | Public | Public | Public | Public |
 | View properties, buildings, units | Y | Own props | Assigned | Assigned | Assigned | | |
 | Create/edit/archive properties, buildings, units | | | Assigned | | | | |
 | Browse available units | | | Y | Y | | | Y |
@@ -72,5 +74,5 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 - Maintenance staff see the requesting tenant's name on assigned jobs. (Accepted.)
 - Completed inspection findings are protected by application code, not a database trigger. (Accepted limitation.)
 
-## 5. Planned change (Phase 2)
-Administrator will gain access to **tenant registration records only** (review, approve, reject, request corrections). Approval creates the user account and tenant profile in one transaction. The Administrator still has no access to leases, payments or applications. This matrix will be updated when that is built and tested.
+## 5. Tenant registration (Phase 2, implemented)
+The Administrator can read and decide on **tenant registration records only**. Approval creates the user account and tenant profile in one transaction. The Administrator still has no access to leases, payments or applications. Public visitors can submit a registration, check its status (reference number and email both required) and resubmit corrections; they receive no account until approved, so pending, corrected-and-waiting and rejected registrations cannot sign in. Applicants must be at least 18 years old (checked on the server and by a database trigger).

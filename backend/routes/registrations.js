@@ -19,7 +19,7 @@ const REF_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';        // no I, L, O, 0 
 const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
 const httpErr = (status, msg) => Object.assign(new Error(msg), { status });
-const dbToday = async () => (await pool.query('SELECT CURRENT_DATE::text AS d')).rows[0].d;
+const MIN_AGE = 18;
 const newReference = () => 'REG-' + Array.from({ length: 8 }, () => REF_ALPHABET[crypto.randomInt(REF_ALPHABET.length)]).join('');
 
 async function withTx(fn) {
@@ -57,10 +57,23 @@ const personRules = {
   emergency_contact_phone: { type: 'text', max: 30, label: 'Emergency contact phone' },
 };
 
+// Age rule, calculated by the database so the server clock and calendar decide (never the browser).
+// "latest" is the newest birth date that is already at least MIN_AGE years old today.
+// Leap day: the database subtracts whole years; when that day does not exist (29 February) it uses 28 February,
+// so someone born on 29 February counts as 18 from 1 March in years that have no 29 February.
+async function ageRule() {
+  const r = await pool.query('SELECT CURRENT_DATE::text AS today, (CURRENT_DATE - make_interval(years => $1::int))::date::text AS latest', [MIN_AGE]);
+  return r.rows[0];
+}
+
 async function checkPerson(v, errors) {
   if (v.phone && !PHONE_RE.test(v.phone)) errors.push('Phone number may contain only digits, spaces, + ( ) and -.');
   if (v.emergency_contact_phone && !PHONE_RE.test(v.emergency_contact_phone)) errors.push('Emergency contact phone may contain only digits, spaces, + ( ) and -.');
-  if (v.birth_date && v.birth_date >= await dbToday()) errors.push('Date of birth must be in the past.');
+  if (v.birth_date) {
+    const { today, latest } = await ageRule();
+    if (v.birth_date >= today) errors.push('Date of birth must be in the past.');
+    else if (v.birth_date > latest) errors.push(`You must be at least ${MIN_AGE} years old to register.`);
+  }
 }
 
 async function activeAdminIds() {
@@ -78,6 +91,14 @@ async function notifyAdmins(reg, again) {
 }
 
 // ======================= PUBLIC =======================
+// Lets the registration page show the rule using the SERVER's date. The server still checks every submission.
+router.get('/registrations/requirements', async (req, res, next) => {
+  try {
+    const { today, latest } = await ageRule();
+    res.json({ data: { minimum_age: MIN_AGE, today, latest_birth_date: latest } });
+  } catch (e) { next(e); }
+});
+
 router.post('/registrations', submitLimiter, async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, { email: { type: 'text', max: 255, required: true, label: 'Email address' }, ...personRules });

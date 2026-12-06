@@ -1,6 +1,6 @@
 // Public tenant registration: register -> reference number -> check status -> (correct and resubmit).
 // Everything is drawn inside one card, like the sign-in page.
-import { post, ApiError } from './api.js';
+import { get, post, ApiError } from './api.js';
 import { h, buildForm, alertBox, statusBadge, fmtDate, fmtDateTime } from './ui.js';
 import { icon } from './icons.js';
 import { copyText } from './mfaUi.js';
@@ -16,11 +16,15 @@ const emailField = { name: 'email', label: 'Email address', type: 'email', requi
 const personFields = [
   { name: 'full_name', label: 'Full name', required: true, maxlength: 150, autocomplete: 'name' },
   { name: 'phone', label: 'Phone number', type: 'tel', required: true, maxlength: 30, autocomplete: 'tel', hint: 'Digits, spaces, + ( ) and - only.' },
-  { name: 'birth_date', label: 'Date of birth', type: 'date', required: true, max: today() },
+  { name: 'birth_date', label: 'Date of birth', type: 'date', required: true, max: today(), hint: 'You must be at least 18 years old to register.' },
   { name: 'address_prev', label: 'Previous address', maxlength: 255, hint: 'Optional' },
   { name: 'emergency_contact_name', label: 'Emergency contact name', maxlength: 150, hint: 'Optional' },
   { name: 'emergency_contact_phone', label: 'Emergency contact phone', type: 'tel', maxlength: 30, hint: 'Optional' },
 ];
+
+// The age rule comes from the server (its date, not this computer's). The server checks it again on every submission.
+let ageRule = null;
+const ageProblem = (v) => (ageRule && v.birth_date && v.birth_date > ageRule.latest_birth_date ? `You must be at least ${ageRule.minimum_age} years old to register.` : null);
 
 function layout(...nodes) {
   document.title = 'Register as a tenant · Haven';
@@ -44,14 +48,16 @@ function showForm() {
   form.el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!form.validate()) return;
-    busy(btn);
     const v = form.values();
+    const tooYoung = ageProblem(v);
+    if (tooYoung) { form.showErrors([tooYoung]); return; }
+    busy(btn);
     try { const r = await post('/api/registrations', v); showSubmitted(r.data, false); }
     catch (err) { form.showErrors(errList(err)); idle(btn); }
   });
   layout(
     h('h2', null, 'Tenant registration'),
-    h('p', { class: 'muted', style: 'margin-bottom:1.25rem' }, 'Fields marked * are required. Your registration is not an application for a unit. After you are approved, you can sign in and apply for a vacant unit.'),
+    h('p', { class: 'muted', style: 'margin-bottom:1.25rem' }, 'Fields marked * are required. You must be at least 18 years old. Your registration is not an application for a unit. After you are approved, you can sign in and apply for a vacant unit.'),
     form.el,
     homeLinks(linkButton('Already registered? Check your registration status', () => showStatus())));
 }
@@ -124,8 +130,11 @@ function showCorrection(d, email) {
   form.el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!form.validate()) return;
+    const v = form.values();
+    const tooYoung = ageProblem(v);
+    if (tooYoung) { form.showErrors([tooYoung]); return; }
     busy(btn);
-    try { const r = await post('/api/registrations/resubmit', { reference_no: d.reference_no, email, ...form.values() }); showSubmitted(r.data, true); }
+    try { const r = await post('/api/registrations/resubmit', { reference_no: d.reference_no, email, ...v }); showSubmitted(r.data, true); }
     catch (err) { form.showErrors(errList(err)); idle(btn); }
   });
   layout(
@@ -136,4 +145,11 @@ function showCorrection(d, email) {
     homeLinks(linkButton('Back to status', () => showResult(d, email))));
 }
 
-if (location.hash === '#status') showStatus(); else showForm();
+(async function start() {
+  try {
+    ageRule = (await get('/api/registrations/requirements')).data;
+    const dob = personFields.find((f) => f.name === 'birth_date');
+    dob.max = ageRule.latest_birth_date;                      // the date picker stops at the newest allowed birth date
+  } catch { /* the server still enforces the rule */ }
+  if (location.hash === '#status') showStatus(); else showForm();
+})();

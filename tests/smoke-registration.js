@@ -7,7 +7,7 @@ const { client, check, summary, iso } = require('./helpers');
   await Promise.all([admin.login('admin@demo.test'), manager.login('manager@demo.test'), tenant1.login('tenant1@demo.test')]);
   const pub = client(); await pub.initCsrf();
   const uniq = Date.now() % 1000000;
-  const emailA = `reg.${uniq}.a@demo.test`, emailB = `reg.${uniq}.b@demo.test`;
+  const emailA = `reg.${uniq}.a@demo.test`, emailB = `reg.${uniq}.b@demo.test`, emailC = `reg.${uniq}.c@demo.test`, emailD = `reg.${uniq}.d@demo.test`;
   const good = (email, extra = {}) => ({ email, full_name: 'Reg Test ' + uniq, phone: '+63 912 345 6789', birth_date: '1995-04-12',
     address_prev: '1 Old Street', emergency_contact_name: 'Contact Person', emergency_contact_phone: '0917 000 0000', ...extra });
   const person = (extra = {}) => { const { email, ...p } = good('x@x.test', extra); return p; };
@@ -30,6 +30,26 @@ const { client, check, summary, iso } = require('./helpers');
   check('duplicate open registration for the same email rejected (409)', r.status === 409, r.status);
   r = await pub.call('POST', '/api/registrations', good('tenant1@demo.test'));
   check('email of an existing account rejected (409)', r.status === 409, r.status);
+
+  console.log('Minimum age (18)');
+  r = await pub.call('GET', '/api/registrations/requirements');
+  const latest = r.data.data && r.data.data.latest_birth_date;       // newest birth date that is already 18, by the SERVER date
+  check('the server publishes the age rule', r.status === 200 && r.data.data.minimum_age === 18 && /^\d{4}-\d{2}-\d{2}$/.test(latest), JSON.stringify(r.data));
+  const shift = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const closeReg = async (ref) => {
+    const x = await admin.call('GET', `/api/admin/registrations?search=${ref}`);
+    await admin.call('POST', `/api/admin/registrations/${x.data.data[0].registration_id}/reject`, { notes: 'Test cleanup' });
+  };
+  r = await pub.call('POST', '/api/registrations', good(emailC, { birth_date: shift(latest, 1) }));
+  check('applicant who turns 18 tomorrow is rejected (400)', r.status === 400 && /18 years/.test(JSON.stringify(r.data)), r.status + JSON.stringify(r.data));
+  r = await pub.call('POST', '/api/registrations', good(emailC, { birth_date: shift(latest, 3650) }));
+  check('a 10-year-old applicant is rejected (400)', r.status === 400 && /18 years/.test(JSON.stringify(r.data)), r.status + JSON.stringify(r.data));
+  r = await pub.call('POST', '/api/registrations', good(emailC, { birth_date: latest }));
+  check('applicant who is exactly 18 today is accepted (201)', r.status === 201, r.status + JSON.stringify(r.data));
+  if (r.status === 201) await closeReg(r.data.data.reference_no);
+  r = await pub.call('POST', '/api/registrations', good(emailD, { birth_date: shift(latest, -1) }));
+  check('applicant who turned 18 yesterday is accepted (201)', r.status === 201, r.status + JSON.stringify(r.data));
+  if (r.status === 201) await closeReg(r.data.data.reference_no);
 
   console.log('Status check');
   r = await pub.call('POST', '/api/registrations/status', { reference_no: refA, email: emailA });
@@ -74,6 +94,8 @@ const { client, check, summary, iso } = require('./helpers');
   check('resubmit with the wrong email gives 404', r.status === 404, r.status);
   r = await pub.call('POST', '/api/registrations/resubmit', { reference_no: refA, email: emailA, ...person({ address_prev: '1 Old Street, Demo City', birth_date: iso(9) }) });
   check('resubmit with invalid data rejected (400)', r.status === 400, r.status);
+  r = await pub.call('POST', '/api/registrations/resubmit', { reference_no: refA, email: emailA, ...person({ birth_date: shift(latest, 1) }) });
+  check('resubmit with a birth date under 18 rejected (400)', r.status === 400 && /18 years/.test(JSON.stringify(r.data)), r.status + JSON.stringify(r.data));
   r = await pub.call('POST', '/api/registrations/resubmit', { reference_no: refA, email: emailA, ...person({ address_prev: '1 Old Street, Demo City' }) });
   check('corrected registration resubmitted (200), back to Pending Approval', r.status === 200 && r.data.data.status === 'Pending Approval', r.status + JSON.stringify(r.data));
   r = await pub.call('POST', '/api/registrations/resubmit', { reference_no: refA, email: emailA, ...person() });

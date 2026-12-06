@@ -126,7 +126,8 @@ export function openDialog({ title, content, actions, onClose, wide = false }) {
         h('button', { type: 'button', class: 'icon-btn dialog-close', 'aria-label': 'Close dialog', onClick: () => dlg.close() }, icon('x'))),
       content,
       actions && actions.length ? h('div', { class: 'dialog-actions' }, actions) : null));
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  // CHANGED in Phase 2 improvements: clicking the dark area outside a dialog no longer closes it.
+  // A dialog now closes only through its Cancel / Close / action buttons (the Esc key still closes it).
   dlg.addEventListener('close', () => {
     dlg.remove();
     if (previous && previous.isConnected && previous.focus) previous.focus();
