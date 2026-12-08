@@ -49,6 +49,7 @@ app.use('/api', require('./routes/registrations'));
 app.use('/api', require('./routes/properties'));
 app.use('/api', require('./routes/leasing'));
 app.use('/api', require('./routes/finance'));
+app.use('/api', require('./routes/complaints'));   // before operations.js: these routes answer first
 app.use('/api', require('./routes/operations'));
 app.use('/api', require('./routes/notices'));
 app.use('/api', require('./routes/admin'));
