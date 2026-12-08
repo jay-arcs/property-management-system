@@ -1,6 +1,6 @@
 # Permission Matrix (Access Control Matrix)
 
-Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `7888cb6`, updated for tenant registration (Phase 2).
+Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1) and complaint editing (Phase 3 step 2).
 All checks are enforced on the server. The browser hides buttons for convenience only.
 
 Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = only properties, requests or inspections assigned to the user. **Own props** = only properties the user owns. Blank = no access (the server answers 403, or 404 when the record would reveal that it exists).
@@ -40,8 +40,12 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Assign request to staff | | | Assigned | | | | |
 | Start work and complete job | | | | | | Assigned jobs | |
 | Add internal work note | | | Assigned | | | Assigned jobs | |
-| Cancel request | | | Assigned | | | | Own, while Pending |
-| File complaint | | | | | | | Own leased unit |
+| Edit request details | | | Assigned (reason needed once In Progress) | | | | Own, while Pending |
+| Cancel request | | | Assigned (reason needed once assigned) | | | | Own, while Pending |
+| File complaint (title required) | | | | | | | Own leased unit |
+| Edit own complaint | | | | | | | Own, only while Open with no response |
+| Send follow-up message | | | | | | | Own, after a staff response, not twice in a row |
+| Withdraw complaint (reason required) | | | | | | | Own, while Open or Under Review |
 | View complaints | | | Assigned | Assigned | | | Own |
 | Respond to complaint | | | Assigned | Assigned | | | |
 | Assign complaint | | | Assigned | | | | |
@@ -76,3 +80,7 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 
 ## 5. Tenant registration (Phase 2, implemented)
 The Administrator can read and decide on **tenant registration records only**. Approval creates the user account and tenant profile in one transaction. The Administrator still has no access to leases, payments or applications. Public visitors can submit a registration, check its status (reference number and email both required) and resubmit corrections; they receive no account until approved, so pending, corrected-and-waiting and rejected registrations cannot sign in. Applicants must be at least 18 years old (checked on the server and by a database trigger).
+
+## 6. Maintenance and complaints editing (Phase 3, implemented)
+- Maintenance: the tenant gives an urgency; only the manager sets the priority. Completed and Cancelled requests are locked. Every change is recorded in the shared history.
+- Complaints: staff never edit the original complaint; they assign, respond and resolve. Resolved, Closed and Withdrawn complaints are locked for everyone. Tenants see only history entries marked visible to them, never reasons or old and new values.

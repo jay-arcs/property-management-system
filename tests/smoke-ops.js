@@ -80,9 +80,9 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('tenant cancels own pending request (200)', r.status === 200, r.status);
 
   console.log('Complaints');
-  r = await tenant2.call('POST', '/api/complaints', { category: 'Noise', description: 'x', unit_id: U });
+  r = await tenant2.call('POST', '/api/complaints', { category: 'Noise', title: 'Noise from upstairs', description: 'x', unit_id: U });
   check('tenant cannot complain about a unit they do not lease (403)', r.status === 403, r.status);
-  r = await tenant1.call('POST', '/api/complaints', { category: 'Noise', description: 'Loud music at night', unit_id: U });
+  r = await tenant1.call('POST', '/api/complaints', { category: 'Noise', title: 'Loud music at night', description: 'Loud music at night', unit_id: U });
   check('tenant files complaint (201)', r.status === 201, r.status + JSON.stringify(r.data));
   const C = r.data.data && r.data.data.complaint_id;
   r = await tenant2.call('GET', `/api/complaints/${C}`);
