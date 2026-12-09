@@ -1,5 +1,3 @@
-// Tenant registration. Start the server with higher limits first (see the instructions):
-//   $env:REG_SUBMIT_MAX='200'; $env:REG_STATUS_MAX='200'; npm start
 const { client, check, summary, iso } = require('./helpers');
 
 (async () => {

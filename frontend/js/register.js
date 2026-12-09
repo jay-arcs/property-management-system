@@ -1,5 +1,3 @@
-// Public tenant registration: register -> reference number -> check status -> (correct and resubmit).
-// Everything is drawn inside one card, like the sign-in page.
 import { get, post, ApiError } from './api.js';
 import { h, buildForm, alertBox, statusBadge, fmtDate, fmtDateTime } from './ui.js';
 import { icon } from './icons.js';

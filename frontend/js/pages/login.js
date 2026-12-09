@@ -7,9 +7,6 @@ import { qrBlock, recoveryCodesBlock } from '../mfaUi.js';
 const EXPIRED_CODES = ['MFA_SESSION_EXPIRED', 'MFA_NOT_PENDING'];
 const EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';
 
-// The sign-in card is a small state machine: password -> authenticator code -> (or) recovery code,
-// and for a brand-new account: password -> set up the authenticator -> save recovery codes.
-// Everything is drawn inside one <div class="auth-card">, so the page around it never changes.
 export function renderLogin({ message, onSuccess }) {
   let lastEmail = '';                                   // remembered only to pre-fill the email box when the user goes back
   const card = h('div', { class: 'auth-card' });

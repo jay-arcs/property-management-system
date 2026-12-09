@@ -1,6 +1,3 @@
-// Applications rules (Phase 3, step 3): edit, cancel by the tenant, release by staff, Cancelled status, history, audit, locks.
-// Start the server first. Run migration 010 before this test. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

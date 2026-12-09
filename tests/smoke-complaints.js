@@ -1,6 +1,3 @@
-// Complaints rules (Phase 3, step 2): title, tenant edit while Open and unanswered, follow-ups, withdrawal, history, locks.
-// Start the server first. Run migration 009 before this test. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

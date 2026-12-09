@@ -1,8 +1,5 @@
 let csrf = null;
 
-// A 401 that carries one of these codes means "that password or code was wrong".
-// It does NOT mean the session ended, so we must not sign the user out.
-// (MFA_LOCKED is not listed: the server sends it with status 423, and only 401 triggers the logout.)
 const KEEP_SIGNED_IN_CODES = ['MFA_INVALID', 'REAUTH_FAILED', 'MFA_SESSION_EXPIRED', 'MFA_NOT_PENDING'];
 
 export class ApiError extends Error {

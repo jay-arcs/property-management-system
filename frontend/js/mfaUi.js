@@ -1,4 +1,3 @@
-// Pieces shared by the sign-in screens and the Account page: QR + manual key, and the one-time recovery codes.
 import { h, toast } from './ui.js';
 import { icon } from './icons.js';
 

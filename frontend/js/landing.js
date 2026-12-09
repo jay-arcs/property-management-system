@@ -1,5 +1,3 @@
-// Landing page behaviour: mobile menu, active-section highlight, header shadow, scroll reveal.
-// Everything is progressive enhancement: with JavaScript off the page is fully readable and the navigation stays visible.
 (function () {
   document.documentElement.classList.add('js');
 

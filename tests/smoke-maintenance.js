@@ -1,6 +1,3 @@
-// Maintenance rules (Phase 3, step 1): title, tenant urgency vs manager priority, editing, history, assignment, locks.
-// Start the server first. Run migration 008 before this test. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {
