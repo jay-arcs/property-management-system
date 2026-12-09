@@ -1,6 +1,6 @@
 # Permission Matrix (Access Control Matrix)
 
-Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1) and complaint editing (Phase 3 step 2).
+Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1), complaint editing (Phase 3 step 2) and application editing and cancellation (Phase 3 step 3).
 All checks are enforced on the server. The browser hides buttons for convenience only.
 
 Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = only properties, requests or inspections assigned to the user. **Own props** = only properties the user owns. Blank = no access (the server answers 403, or 404 when the record would reveal that it exists).
@@ -20,6 +20,8 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Submit and withdraw rental application | | | | | | | Own |
 | View applications | | | Assigned | Assigned | | | Own |
 | Review, approve, reject applications | | | Assigned | Assigned | | | |
+| Edit application details | | | Assigned, while Pending or Under Review (reason required; not the remarks) | Assigned, while Pending or Under Review (reason required; not the remarks) | | | Own, while Pending |
+| Cancel an approved application / release the unit (reason required; only if no lease exists) | | | Assigned | Assigned | | | Own |
 | View tenant list and profiles | | | Assigned | Assigned | | | Own profile (API) |
 | View leases | | Own props | Assigned | Assigned | Assigned | | Own |
 | Draft, edit draft, submit lease | | | Assigned | Assigned | | | |
@@ -84,3 +86,4 @@ The Administrator can read and decide on **tenant registration records only**. A
 ## 6. Maintenance and complaints editing (Phase 3, implemented)
 - Maintenance: the tenant gives an urgency; only the manager sets the priority. Completed and Cancelled requests are locked. Every change is recorded in the shared history.
 - Complaints: staff never edit the original complaint; they assign, respond and resolve. Resolved, Closed and Withdrawn complaints are locked for everyone. Tenants see only history entries marked visible to them, never reasons or old and new values.
+- Applications: the unit and the applicant can never be changed. Staff never change the applicant's remarks. Approved applications are locked except for cancellation, which is refused once any lease exists. Rejected, Withdrawn and Cancelled applications are locked for everyone (also enforced by database triggers). The tenant sees the cancellation reason but not which staff member released the unit, and never sees staff reasons or old and new values in the history. The Administrator, Owner, Accountant and Maintenance Staff still have no access to applications.

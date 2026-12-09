@@ -564,6 +564,19 @@ main:focus {
   margin-right: .4rem;
 }
 
+/* Long record titles in the last breadcrumb are cut short; the full title is in the heading and the tooltip. */
+.breadcrumb li[aria-current="page"] {
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shared Back button: the first header action. On wide screens it sits in the row with the other actions. */
+.page-back {
+  display: contents;
+}
+
 .section {
   margin-bottom: 2rem;
 }
@@ -1473,6 +1486,16 @@ pre.json {
 
   .page-header h1 {
     font-size: 1.35rem;
+  }
+
+  /* On narrow screens the Back button gets its own row above the other actions. */
+  .page-back {
+    display: block;
+    flex-basis: 100%;
+  }
+
+  .breadcrumb li[aria-current="page"] {
+    max-width: 24ch;
   }
 }
 

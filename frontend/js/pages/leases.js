@@ -1,5 +1,5 @@
 import { get, post, put, qs, ApiError } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -19,6 +19,7 @@ const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max
 
 // ---------------- list ----------------
 async function renderList(ctx) {
+  rememberList('/leases');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const showTenant = ctx.user.role !== 'Tenant', staff = STAFF.includes(ctx.user.role);
   const res = await get('/api/leases' + qs({ status: q.status, expiring: q.expiring === 'true' ? 'true' : '', page, limit: 10 }));
@@ -141,7 +142,8 @@ async function renderDetail(ctx) {
 
   return h('div', null,
     pageHeader({ title: `Lease for unit ${l.unit_number}`, description: `${l.property}${role !== 'Tenant' ? ' · ' + l.tenant_name : ''}`, actions,
-      breadcrumbs: [{ label: 'Leases', href: '#/leases' }, { label: `Unit ${l.unit_number}` }] }),
+      back: { href: listHref('/leases'), label: 'Back to leases' },
+      breadcrumbs: [{ label: 'Leases', href: listHref('/leases') }, { label: `Unit ${l.unit_number}` }] }),
     notes, info, h('div', { style: 'margin-top:2rem' }, amendSection), contractSection);
 }
 

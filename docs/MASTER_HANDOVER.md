@@ -15,9 +15,11 @@ Keep this file current after every major task. It is the single place a new Clau
 ## 2. Latest confirmed state (owner command output, 2026-12-07)
 - Branch `feature/pms-enhancements` at `114d201` (merge of `main`), in sync with origin, clean tree. `origin/main` at `0eb23f2`; `main` and the feature branch have identical files.
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d` (all pushed).
-- Phase 3 Complaints: tested by the owner (automated and browser), commit hash to fill in.
+- Phase 3 Complaints: `4093afc` (merged through pull request #5).
+- Phase 3 Applications (2026-12-09): `32aba4e`, pushed to `feature/pms-enhancements` (not merged into `main`).
+- Phase 3 Shared navigation (2026-12-10): frontend only, no migration. Owner browser test: all checks passed. `a5558d3`, pushed to `feature/pms-enhancements` (not merged into `main`).
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
-- Migrations applied to `property_mgmt`: 001 to 009.
+- Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
 ## 3. Completed
 - 14 original modules, 7 roles, MFA (backend, screens, admin reset). MFA smoke test 103 passed / 0 failed (`docs/testing/mfa-test-record.md`).
@@ -39,9 +41,9 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | 2 | Tenant registration (migration 006) | Done (`859a3a8`) |
 | 2B | Minimum age 18 (migration 007), dialog fix, future requirements | Done (`5b261fb`) |
 | 3 Must 1 | Maintenance (migration 008, shared `record_history`) | Done (`1cee59d`) |
-| 3 Must 2 | Complaints (migration 009, new `routes/complaints.js`) | Done (tests passed; hash to fill in) |
-| 3 Must 3 | Applications (tenant and staff edit, release of an approved application; needs a `Cancelled` status) | Not started |
-| 3 Must 4 | Shared navigation: Back buttons and breadcrumbs (minimal, before the full Phase 4 redesign) | Not started |
+| 3 Must 2 | Complaints (migration 009, new `routes/complaints.js`) | Done (`4093afc`) |
+| 3 Must 3 | Applications (migration 010: tenant and staff edit, tenant cancel and staff release of an approved application, `Cancelled` status) | Done (`32aba4e`) |
+| 3 Must 4 | Shared navigation: Back buttons and breadcrumbs (minimal, before the full Phase 4 redesign) | Done (`a5558d3`) |
 | 3 Should | Lease return and cancel draft, amendment reject and cancel, inspection edit and reschedule, individual-tenant notice | Not started |
 | 3 Could | Billing edits and search, Users and Tenants pages, archive and restore, lease renewal (as a normal draft) | Not started |
 | 4 | Complete UI/UX (shared UI kit, dashboards, sidebar, forms) | Not started |
@@ -49,7 +51,9 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
-- Applications: releasing an approved application must lock the application and unit rows and refuse if any lease exists from that application.
+- Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
+- Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
+- Running postgres commands and smoke tests: no postgres password is stored on this machine, and the tests take the demo password as an argument. The owner runs these in their own PowerShell window and pastes the output.
 - Complaints: a tenant follow-up never changes the original complaint (built that way).
 - Billing: partly paid bills need a controlled correction process (reverse and re-enter with a linked note); ordinary editing stays prohibited.
 - Run migrations as `postgres`, one at a time, and keep a rollback script outside `database/migrations`.
@@ -57,7 +61,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Complaints: the old complaints block inside `operations.js` is dead code now (`complaints.js` is mounted first). Delete it in a cleanup step once Complaints is tested.
 
 ## 7. Open issues
-- `schema.sql` lacks migrations 001 to 009 (a consolidated schema is a documentation task).
+- `schema.sql` lacks migrations 001 to 010 (a consolidated schema is a documentation task).
+- Applications: rows from before migration 010 have no history (same as old maintenance requests and complaints). Smoke tests leave a property named "Applications scope test" (reused on every run).
 - `/api/admin/ping` leftover in `backend/server.js`.
 - Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design).
 - Property Owners see lease details (approved; keep scoped to own properties).

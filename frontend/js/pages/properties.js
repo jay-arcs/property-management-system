@@ -1,5 +1,5 @@
 import { get, post, put, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, nextId, section } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, nextId, section, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -31,6 +31,7 @@ const unitFields = [
 
 // ---------------- list ----------------
 async function renderList(ctx) {
+  rememberList('/properties');
   const q = ctx.query;
   const page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/properties' + qs({ search: q.search, type: q.type, archived: q.archived === 'true' ? 'true' : '', page, limit: 10 }));
@@ -101,7 +102,8 @@ async function renderDetail(ctx) {
 
   return h('div', null,
     pageHeader({ title: p.name, description: `${p.property_type} in ${p.city}`, actions,
-      breadcrumbs: [{ label: 'Properties', href: '#/properties' }, { label: p.name }] }),
+      back: { href: listHref('/properties'), label: 'Back to properties' },
+      breadcrumbs: [{ label: 'Properties', href: listHref('/properties') }, { label: p.name }] }),
     info,
     h('div', { class: 'section', style: 'margin-top:2rem' },
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Buildings and units'),

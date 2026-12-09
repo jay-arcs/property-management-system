@@ -1,5 +1,5 @@
 import { get, post, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -8,6 +8,7 @@ const STATUSES = ['Scheduled', 'Completed', 'Cancelled'];
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 async function renderList(ctx) {
+  rememberList('/inspections');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), isMgr = ctx.user.role === 'Property Manager';
   const res = await get('/api/inspections' + qs({ status: q.status, page, limit: 10 }));
   const sid = nextId('s');
@@ -58,7 +59,8 @@ async function renderDetail(ctx) {
   } }, 'Cancel inspection'));
   return h('div', null,
     pageHeader({ title: `Inspection of unit ${i.unit_number}`, description: `${i.property}, ${i.building}`, actions,
-      breadcrumbs: [{ label: 'Inspections', href: '#/inspections' }, { label: `Unit ${i.unit_number}` }] }),
+      back: { href: listHref('/inspections'), label: 'Back to inspections' },
+      breadcrumbs: [{ label: 'Inspections', href: listHref('/inspections') }, { label: `Unit ${i.unit_number}` }] }),
     i.status === 'Completed' ? alertBox('info', 'This inspection is complete. Its findings are a permanent record.') : null,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
       h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(i.status))), h('div', null, h('dt', null, 'Scheduled for'), h('dd', null, fmtDate(i.scheduled_for))),

@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
+const { notifySafe } = require('../services/notify');
 const { requireRole } = require('../middleware/auth');
 const { propertyFilter, canWriteProperty, loadVisibleUnit } = require('../services/access');
 const { leaseVisibility, applicationVisibility } = require('../services/leasingAccess');
@@ -11,7 +12,8 @@ const MANAGER = 'Property Manager';
 const STAFF = ['Property Manager', 'Leasing Officer'];
 const LEASE_READERS = ['Tenant', 'Property Owner', 'Property Manager', 'Leasing Officer', 'Accountant'];
 const LEASE_STATUSES = ['Draft', 'Pending Approval', 'Active', 'Expired', 'Terminated'];
-const APP_STATUSES = ['Pending', 'Under Review', 'Approved', 'Rejected', 'Withdrawn'];
+const APP_STATUSES = ['Pending', 'Under Review', 'Approved', 'Rejected', 'Withdrawn', 'Cancelled'];
+const OPEN_APP = ['Pending', 'Under Review'];
 
 router.param('id', (req, res, next, val) => {
   const n = toId(val);
@@ -133,12 +135,19 @@ router.get('/tenants/:id', requireRole(...STAFF), async (req, res, next) => {
 });
 
 // ===================== RENTAL APPLICATIONS =====================
+// Pending -> Under Review -> Approved or Rejected. The tenant may withdraw while Pending or Under Review.
+// Cancelled = an Approved application ended BEFORE any lease exists: by the tenant (cancellation_source 'Tenant')
+// or by a manager or leasing officer releasing the unit ('Staff'). Rejected, Withdrawn and Cancelled are final.
+// Only Approved applications hold a unit (see pendingApproved), so cancelling releases the unit at once.
 const APP_SELECT = `
   SELECT a.application_id, a.unit_id, a.status, a.desired_start_date, a.occupants, a.remarks, a.decision_notes,
          a.submitted_at, a.decided_at, a.applicant_user_id, au.full_name AS applicant_name, au.email AS applicant_email,
+         a.cancelled_at, a.cancellation_reason, a.cancellation_source, cu.full_name AS cancelled_by_name,
+         (SELECT MIN(lz.lease_id) FROM leases lz WHERE lz.application_id = a.application_id) AS lease_id,
          un.unit_number, b.name AS building, p.property_id, p.name AS property
   FROM rental_applications a
   JOIN users au ON au.user_id = a.applicant_user_id
+  LEFT JOIN users cu ON cu.user_id = a.cancelled_by
   JOIN units un ON un.unit_id = a.unit_id
   JOIN buildings b ON b.building_id = un.building_id
   JOIN properties p ON p.property_id = b.property_id`;
@@ -150,6 +159,53 @@ async function loadVisibleApplication(user, id) {
 }
 
 const APP_ROLES = ['Tenant', ...STAFF];
+
+// The one place that decides which buttons a user gets. The routes below check the same rules again on the server.
+function appView(user, a) {
+  const tenant = user.role === 'Tenant', staff = STAFF.includes(user.role), noLease = !a.lease_id;
+  const out = {
+    ...a,
+    can_edit: (tenant && a.status === 'Pending') || (staff && OPEN_APP.includes(a.status)),
+    reason_required: staff,
+    can_withdraw: tenant && OPEN_APP.includes(a.status),
+    can_cancel: a.status === 'Approved' && noLease && (tenant || staff),
+    can_create_lease: staff && a.status === 'Approved' && noLease,
+  };
+  if (tenant) delete out.cancelled_by_name;            // which staff member released it stays internal
+  return out;
+}
+
+// ---------- shared history (table record_history, created by migration 008) ----------
+async function addAppHistory(db, { applicationId, actorId, type, summary, changes = null, reason = null, tenantVisible = true }) {
+  await db.query(
+    `INSERT INTO record_history (application_id, actor_user_id, event_type, summary, changes, reason, tenant_visible)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [applicationId, actorId, type, summary, changes ? JSON.stringify(changes) : null, reason, tenantVisible]);
+}
+// Tenants get only entries marked tenant_visible, and only the safe fields (never reasons or old/new values).
+async function loadAppHistory(user, id) {
+  const tenant = user.role === 'Tenant';
+  const r = await pool.query(
+    `SELECT rh.history_id, rh.event_type, rh.summary, rh.changes, rh.reason, rh.created_at, rh.actor_user_id,
+            u.full_name AS actor_name, ro.name AS actor_role
+     FROM record_history rh LEFT JOIN users u ON u.user_id = rh.actor_user_id LEFT JOIN roles ro ON ro.role_id = u.role_id
+     WHERE rh.application_id = $1 ${tenant ? 'AND rh.tenant_visible' : ''}
+     ORDER BY rh.created_at, rh.history_id`, [id]);
+  if (!tenant) return r.rows.map(({ actor_user_id, ...x }) => x);
+  return r.rows.map((x) => ({
+    history_id: x.history_id, event_type: x.event_type, summary: x.summary, created_at: x.created_at,
+    actor: String(x.actor_user_id) === String(user.id) ? 'You' : (x.actor_role || 'Staff'),
+  }));
+}
+// Active managers and leasing officers assigned to the property (for notices).
+async function propertyStaffIds(propertyId) {
+  const r = await pool.query(
+    `SELECT ps.user_id FROM property_staff ps JOIN users u ON u.user_id = ps.user_id JOIN roles r ON r.role_id = u.role_id
+     WHERE ps.property_id = $1 AND u.is_active AND r.name IN ('Property Manager','Leasing Officer')`, [propertyId]);
+  return r.rows.map((x) => x.user_id);
+}
+const lockApp = async (c, id) => (await c.query('SELECT * FROM rental_applications WHERE application_id = $1 FOR UPDATE', [id])).rows[0];
+const joinNames = (names) => (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]);
 
 router.post('/applications', requireRole('Tenant'), async (req, res, next) => {
   try {
@@ -171,12 +227,16 @@ router.post('/applications', requireRole('Tenant'), async (req, res, next) => {
     const dup = await pool.query(
       `SELECT 1 FROM rental_applications WHERE applicant_user_id = $1 AND unit_id = $2 AND status IN ('Pending','Under Review')`, [me(req).id, v.unit_id]);
     if (dup.rowCount) return res.status(409).json({ error: 'You already have an open application for this unit.' });
-    const r = await pool.query(
-      `INSERT INTO rental_applications (applicant_user_id, unit_id, desired_start_date, occupants, remarks)
-       VALUES ($1,$2,$3,COALESCE($4,1),$5) RETURNING application_id, status`,
-      [me(req).id, v.unit_id, v.desired_start_date, v.occupants, v.remarks]);
-    await audit({ actorId: me(req).id, action: 'APPLICATION_SUBMITTED', entityType: 'application', entityId: r.rows[0].application_id, ip: req.ip });
-    res.status(201).json({ data: r.rows[0] });
+    const created = await withTx(async (c) => {
+      const r = await c.query(
+        `INSERT INTO rental_applications (applicant_user_id, unit_id, desired_start_date, occupants, remarks)
+         VALUES ($1,$2,$3,COALESCE($4,1),$5) RETURNING application_id, status`,
+        [me(req).id, v.unit_id, v.desired_start_date, v.occupants, v.remarks]);
+      await addAppHistory(c, { applicationId: r.rows[0].application_id, actorId: me(req).id, type: 'Submitted', summary: 'Application submitted.' });
+      return r.rows[0];
+    });
+    await audit({ actorId: me(req).id, action: 'APPLICATION_SUBMITTED', entityType: 'application', entityId: created.application_id, ip: req.ip });
+    res.status(201).json({ data: created });
   } catch (e) { next(e); }
 });
 
@@ -190,11 +250,16 @@ router.get('/applications', requireRole(...APP_ROLES), async (req, res, next) =>
       if (!APP_STATUSES.includes(req.query.status)) return bad(res, ['Unknown status.']);
       params.push(req.query.status); where.push(`a.status = $${params.length}`);
     }
+    if (req.query.search) {
+      params.push('%' + String(req.query.search).slice(0, 100) + '%');
+      const n = params.length;
+      where.push(`(au.full_name ILIKE $${n} OR un.unit_number ILIKE $${n} OR b.name ILIKE $${n} OR p.name ILIKE $${n})`);
+    }
     params.push(limit, offset);
     const { rows } = await pool.query(
       `${APP_SELECT.replace('SELECT a.application_id', 'SELECT COUNT(*) OVER()::int AS total, a.application_id')}
        WHERE ${where.join(' AND ')} ORDER BY a.submitted_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
-    res.json({ data: rows.map(({ total, ...r }) => r), page, limit, total: rows[0] ? rows[0].total : 0 });
+    res.json({ data: rows.map(({ total, ...r }) => appView(me(req), r)), page, limit, total: rows[0] ? rows[0].total : 0 });
   } catch (e) { next(e); }
 });
 
@@ -202,7 +267,80 @@ router.get('/applications/:id', requireRole(...APP_ROLES), async (req, res, next
   try {
     const a = await loadVisibleApplication(me(req), req.recordId);
     if (!a) return notFound(res);
-    res.json({ data: a });
+    res.json({ data: { ...appView(me(req), a), history: await loadAppHistory(me(req), req.recordId) } });
+  } catch (e) { next(e); }
+});
+
+// Edit. Tenant: own application, only while Pending: move-in date, occupants, remarks.
+// Manager / leasing officer (assigned property): while Pending or Under Review: move-in date and occupants, reason required.
+// Staff never change the applicant's own remarks. The unit and the applicant can never be changed (also blocked by migration 010).
+router.put('/applications/:id', requireRole(...APP_ROLES), async (req, res, next) => {
+  try {
+    const tenant = me(req).role === 'Tenant';
+    const body = req.body || {};
+    if (!tenant && Object.prototype.hasOwnProperty.call(body, 'remarks')) {
+      await audit({ actorId: me(req).id, action: 'ACCESS_DENIED', outcome: 'DENIED', ip: req.ip, entityType: 'application', entityId: req.recordId,
+                    details: { attempted: 'change applicant remarks' } });
+      return res.status(403).json({ error: "Staff cannot change the applicant's remarks." });
+    }
+    const rules = {
+      desired_start_date: { type: 'date', required: true, label: 'Move-in date' },
+      occupants: { type: 'int', min: 1, max: 20, required: true, label: 'Occupants' },
+    };
+    if (tenant) rules.remarks = { type: 'text', max: 1000, label: 'Remarks' };
+    else rules.reason = { type: 'text', max: 500, required: true, label: 'Reason' };
+    const { values: v, errors } = validate(body, rules);
+    if (errors.length) return bad(res, errors);
+    const a = await loadVisibleApplication(me(req), req.recordId);
+    if (!a) return notFound(res);
+    const today = await dbToday();
+
+    const changed = await withTx(async (c) => {
+      const cur = await lockApp(c, req.recordId);
+      if (tenant && cur.status !== 'Pending') {
+        throw httpErr(409, cur.status === 'Under Review'
+          ? 'Staff are already reviewing this application, so it can no longer be edited. Contact the leasing office if something must change.'
+          : `This application is ${cur.status.toLowerCase()} and can no longer be edited.`);
+      }
+      if (!tenant && !OPEN_APP.includes(cur.status)) throw httpErr(409, `This application is ${cur.status.toLowerCase()} and can no longer be edited.`);
+
+      const detail = {};
+      if (v.desired_start_date !== cur.desired_start_date) {
+        if (v.desired_start_date < today) throw httpErr(400, 'Move-in date cannot be in the past.');
+        detail.desired_start_date = { from: cur.desired_start_date, to: v.desired_start_date };
+      }
+      if (Number(v.occupants) !== Number(cur.occupants)) detail.occupants = { from: cur.occupants, to: v.occupants };
+      if (tenant && (v.remarks || null) !== (cur.remarks || null)) detail.remarks = { from: cur.remarks || null, to: v.remarks || null };
+      const keys = Object.keys(detail);
+      if (!keys.length) throw httpErr(400, 'Nothing was changed.');
+
+      const sets = [], vals = [];
+      const add = (col, val) => { vals.push(val); sets.push(`${col} = $${vals.length}`); };
+      if (detail.desired_start_date) add('desired_start_date', v.desired_start_date);
+      if (detail.occupants) add('occupants', v.occupants);
+      if (detail.remarks) add('remarks', v.remarks || null);
+      vals.push(req.recordId, cur.status);
+      const upd = await c.query(`UPDATE rental_applications SET ${sets.join(', ')} WHERE application_id = $${vals.length - 1} AND status = $${vals.length}`, vals);
+      if (!upd.rowCount) throw httpErr(409, 'The application was changed by someone else. Refresh and try again.');
+
+      const LABEL = { desired_start_date: 'the move-in date', occupants: 'the number of occupants', remarks: 'the remarks' };
+      await addAppHistory(c, { applicationId: req.recordId, actorId: me(req).id, type: 'Details edited',
+        summary: `${tenant ? 'Applicant' : 'Staff'} updated ${joinNames(keys.map((k) => LABEL[k]))}.`,
+        changes: detail, reason: tenant ? null : v.reason });
+      return keys;
+    });
+    await audit({ actorId: me(req).id, action: 'APPLICATION_UPDATED', entityType: 'application', entityId: req.recordId, ip: req.ip,
+                  details: { fields: changed, by: tenant ? 'Tenant' : 'Staff' } });
+    if (tenant) {
+      await notifySafe({ type: 'General', title: 'Rental application updated by the applicant',
+        body: `The application for unit ${a.unit_number}, ${a.property} was updated while it was waiting for review.`,
+        recipientIds: await propertyStaffIds(a.property_id), createdBy: me(req).id });
+    } else {
+      await notifySafe({ type: 'General', title: 'Your rental application was updated',
+        body: `Staff updated your application for unit ${a.unit_number}, ${a.property}. Open the application to see the current details.`,
+        recipientIds: [a.applicant_user_id], createdBy: me(req).id });
+    }
+    res.json({ ok: true, changed });
   } catch (e) { next(e); }
 });
 
@@ -210,8 +348,17 @@ router.post('/applications/:id/withdraw', requireRole('Tenant'), async (req, res
   try {
     const a = await loadVisibleApplication(me(req), req.recordId);
     if (!a) return notFound(res);
-    if (!['Pending', 'Under Review'].includes(a.status)) return res.status(409).json({ error: 'Only pending applications can be withdrawn.' });
-    await pool.query(`UPDATE rental_applications SET status = 'Withdrawn' WHERE application_id = $1 AND status IN ('Pending','Under Review')`, [req.recordId]);
+    await withTx(async (c) => {
+      const cur = await lockApp(c, req.recordId);
+      if (!OPEN_APP.includes(cur.status)) {
+        throw httpErr(409, cur.status === 'Approved'
+          ? 'This application is already approved, so it cannot be withdrawn. Use "Cancel application" instead.'
+          : 'Only pending applications can be withdrawn.');
+      }
+      await c.query(`UPDATE rental_applications SET status = 'Withdrawn' WHERE application_id = $1 AND status = $2`, [req.recordId, cur.status]);
+      await addAppHistory(c, { applicationId: req.recordId, actorId: me(req).id, type: 'Withdrawn', summary: 'Applicant withdrew the application.',
+        changes: { status: { from: cur.status, to: 'Withdrawn' } } });
+    });
     await audit({ actorId: me(req).id, action: 'APPLICATION_WITHDRAWN', entityType: 'application', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -221,8 +368,13 @@ router.post('/applications/:id/review', requireRole(...STAFF), async (req, res, 
   try {
     const a = await loadVisibleApplication(me(req), req.recordId);
     if (!a) return notFound(res);
-    if (a.status !== 'Pending') return res.status(409).json({ error: 'Only pending applications can be moved to review.' });
-    await pool.query(`UPDATE rental_applications SET status = 'Under Review' WHERE application_id = $1 AND status = 'Pending'`, [req.recordId]);
+    await withTx(async (c) => {
+      const cur = await lockApp(c, req.recordId);
+      if (cur.status !== 'Pending') throw httpErr(409, 'Only pending applications can be moved to review.');
+      await c.query(`UPDATE rental_applications SET status = 'Under Review' WHERE application_id = $1 AND status = 'Pending'`, [req.recordId]);
+      await addAppHistory(c, { applicationId: req.recordId, actorId: me(req).id, type: 'Review started', summary: 'Staff started reviewing the application.',
+        changes: { status: { from: 'Pending', to: 'Under Review' } } });
+    });
     await audit({ actorId: me(req).id, action: 'APPLICATION_UNDER_REVIEW', entityType: 'application', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -252,8 +404,58 @@ router.post('/applications/:id/decide', requireRole(...STAFF), async (req, res, 
       await c.query(
         `UPDATE rental_applications SET status=$1, decided_by=$2, decided_at=now(), decision_notes=$3 WHERE application_id=$4`,
         [v.decision, me(req).id, v.notes, req.recordId]);
+      await addAppHistory(c, { applicationId: req.recordId, actorId: me(req).id, type: v.decision,
+        summary: v.decision === 'Approved' ? 'Application approved. The unit is held for the applicant.' : 'Application rejected.',
+        changes: { status: { from: cur.status, to: v.decision } } });
     });
     await audit({ actorId: me(req).id, action: 'APPLICATION_' + v.decision.toUpperCase(), entityType: 'application', entityId: req.recordId, ip: req.ip });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Cancel an APPROVED application before any lease exists. The status becomes Cancelled and the unit is released at once.
+// Tenant: their own application ("Cancel application"). Manager / leasing officer: only on assigned properties ("Release unit").
+// Who started it is kept in cancellation_source, in the history and in the audit action. The reason is shown to the tenant.
+// The row lock here and the lock in lease creation (and the migration 010 triggers) mean a cancellation and a lease
+// from the same application can never both succeed.
+router.post('/applications/:id/cancel', requireRole(...APP_ROLES), async (req, res, next) => {
+  try {
+    const { values: v, errors } = validate(req.body, { reason: { type: 'text', max: 1000, required: true, label: 'Reason' } });
+    if (errors.length) return bad(res, errors);
+    const a = await loadVisibleApplication(me(req), req.recordId);       // staff: assigned properties only; tenant: own only
+    if (!a) return notFound(res);
+    const tenant = me(req).role === 'Tenant';
+    await withTx(async (c) => {
+      const cur = await lockApp(c, req.recordId);
+      if (cur.status !== 'Approved') {
+        throw httpErr(409, OPEN_APP.includes(cur.status)
+          ? `This application has not been decided yet. ${tenant ? 'Withdraw it' : 'Reject it'} instead.`
+          : `This application is already ${cur.status.toLowerCase()}.`);
+      }
+      await c.query('SELECT 1 FROM units WHERE unit_id = $1 FOR UPDATE', [cur.unit_id]);   // same lock order as approval: application, then unit
+      const lease = await c.query('SELECT 1 FROM leases WHERE application_id = $1 LIMIT 1', [req.recordId]);
+      if (lease.rowCount) throw httpErr(409, 'A lease has already been created from this application, so it cannot be cancelled. The unit stays with this applicant.');
+      await c.query(
+        `UPDATE rental_applications SET status = 'Cancelled', cancelled_at = now(), cancelled_by = $1, cancellation_reason = $2, cancellation_source = $3
+         WHERE application_id = $4 AND status = 'Approved'`,
+        [me(req).id, v.reason, tenant ? 'Tenant' : 'Staff', req.recordId]);
+      await addAppHistory(c, { applicationId: req.recordId, actorId: me(req).id,
+        type: tenant ? 'Cancelled by applicant' : 'Released by staff',
+        summary: tenant ? 'The applicant cancelled the approved application. The unit was released.'
+                        : 'Staff released the unit and cancelled the approved application.',
+        changes: { status: { from: 'Approved', to: 'Cancelled' } }, reason: v.reason });
+    });
+    await audit({ actorId: me(req).id, action: tenant ? 'APPLICATION_CANCELLED_BY_TENANT' : 'APPLICATION_RELEASED_BY_STAFF',
+                  entityType: 'application', entityId: req.recordId, ip: req.ip, details: { initiated_by: tenant ? 'Tenant' : 'Staff', unit_id: a.unit_id } });
+    if (tenant) {
+      await notifySafe({ type: 'General', title: 'Approved application cancelled by the applicant',
+        body: `${a.applicant_name} cancelled the approved application for unit ${a.unit_number}, ${a.property}. The unit is available again.`,
+        recipientIds: await propertyStaffIds(a.property_id), createdBy: me(req).id });
+    } else {
+      await notifySafe({ type: 'General', title: 'Your approved application was cancelled',
+        body: `Your approved application for unit ${a.unit_number}, ${a.property} was cancelled by the leasing office. Reason: ${v.reason}`,
+        recipientIds: [a.applicant_user_id], createdBy: me(req).id });
+    }
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
@@ -355,12 +557,25 @@ router.post('/leases', requireRole(...STAFF), async (req, res, next) => {
     if (!(await pool.query('SELECT 1 FROM tenants WHERE tenant_id = $1', [tenantId])).rowCount) return bad(res, ['Tenant not found.']);
     if (await overlaps(pool, unitId, v.start_date, v.end_date)) return res.status(409).json({ error: 'The unit already has an active or pending lease in that period.' });
 
-    const r = await pool.query(
-      `INSERT INTO leases (tenant_id, unit_id, application_id, start_date, end_date, monthly_rent, deposit, rent_due_day, prepared_by)
-       VALUES ($1,$2,$3,$4,$5,COALESCE($6::numeric,$7::numeric),COALESCE($8::numeric,0),COALESCE($9::smallint,5),$10) RETURNING lease_id, status`,
-      [tenantId, unitId, v.application_id, v.start_date, v.end_date, v.monthly_rent, unit.rental_rate, v.deposit, v.rent_due_day, me(req).id]);
-    await audit({ actorId: me(req).id, action: 'LEASE_DRAFTED', entityType: 'lease', entityId: r.rows[0].lease_id, ip: req.ip });
-    res.status(201).json({ data: r.rows[0] });
+    const lease = await withTx(async (c) => {
+      if (v.application_id) {
+        // Lock the application and check again: a cancellation running at the same moment waits for this (or this waits for it).
+        const cur = await lockApp(c, v.application_id);
+        if (!cur || cur.status !== 'Approved') throw httpErr(409, 'Only approved applications can become leases.');
+        if ((await c.query('SELECT 1 FROM leases WHERE application_id = $1', [v.application_id])).rowCount) throw httpErr(409, 'A lease was already created from this application.');
+      }
+      const r = await c.query(
+        `INSERT INTO leases (tenant_id, unit_id, application_id, start_date, end_date, monthly_rent, deposit, rent_due_day, prepared_by)
+         VALUES ($1,$2,$3,$4,$5,COALESCE($6::numeric,$7::numeric),COALESCE($8::numeric,0),COALESCE($9::smallint,5),$10) RETURNING lease_id, status`,
+        [tenantId, unitId, v.application_id, v.start_date, v.end_date, v.monthly_rent, unit.rental_rate, v.deposit, v.rent_due_day, me(req).id]);
+      if (v.application_id) {
+        await addAppHistory(c, { applicationId: v.application_id, actorId: me(req).id, type: 'Lease drafted',
+          summary: 'A draft lease was prepared from this application. The application can no longer be cancelled.' });
+      }
+      return r.rows[0];
+    });
+    await audit({ actorId: me(req).id, action: 'LEASE_DRAFTED', entityType: 'lease', entityId: lease.lease_id, ip: req.ip });
+    res.status(201).json({ data: lease });
   } catch (e) { next(e); }
 });
 

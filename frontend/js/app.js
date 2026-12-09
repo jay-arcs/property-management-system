@@ -1,5 +1,5 @@
 import { get, post, setCsrf } from './api.js';
-import { h, toast, announce, loading, errorState, emptyState, pageHeader } from './ui.js';
+import { h, toast, announce, loading, errorState, emptyState, pageHeader, clearListMemory, listHref } from './ui.js';
 import { icon } from './icons.js';
 import { register, match, parseHash, go, canAccess, allRoutes } from './router.js';
 import { renderLogin } from './pages/login.js';
@@ -34,6 +34,7 @@ function showLogin(message) {
   app.querySelector('input')?.focus();
 }
 function onLoggedIn(data) {
+  clearListMemory();   // a new sign-in never reuses list filters saved earlier in this tab
   state.user = data.user; state.mustChange = !!data.mustChangePassword;
   const target = state.mustChange ? '/account' : (state.returnTo && state.returnTo !== '/login' ? state.returnTo : '/dashboard');
   state.returnTo = null;
@@ -49,12 +50,14 @@ function onLoggedIn(data) {
 async function logout() {
   try { await post('/api/auth/logout'); } catch { /* already signed out */ }
   setCsrf(null); state.user = null; state.mustChange = false;
+  clearListMemory();
   history.replaceState(null, '', location.pathname);
   showLogin('You have been signed out.');
 }
 window.addEventListener('session-expired', () => {
   if (!state.user) return;
   state.returnTo = parseHash().path; state.user = null; setCsrf(null);
+  clearListMemory();
   showLogin('Your session has expired. Please sign in again.');
 });
 
@@ -152,7 +155,17 @@ function stopUnreadPolling() { if (unreadTimer) clearInterval(unreadTimer); unre
 window.addEventListener('notices-changed', refreshUnread);
 
 // ---------------- routing ----------------
-const infoPage = (title, text) => h('div', null, pageHeader({ title }), emptyState({ title, text, action: h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Go to dashboard') }));
+const infoPage = (title, text, back) => h('div', null, pageHeader({ title }), emptyState({ title, text,
+  action: h('div', { class: 'page-actions' }, back ? h('a', { class: 'btn btn-secondary', href: back.href }, icon('chevronL', { size: 16 }), back.label) : null,
+    h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Go to dashboard')) }));
+// For a detail page such as /complaints/:id that could not be shown: a Back link to its list, only if this role may open that list.
+function listBackFor(route) {
+  if (!route || !route.path.includes('/:')) return null;
+  const list = route.path.slice(0, route.path.indexOf('/:'));
+  const listRoute = allRoutes().find((r) => r.path === list);
+  if (!listRoute || !canAccess(list, state.user)) return null;
+  return { href: listHref(list), label: 'Back to ' + listRoute.title.toLowerCase() };
+}
 
 async function renderRoute(opts = {}) {
   if (!state.user) { showLogin(); return; }
@@ -176,8 +189,8 @@ async function renderRoute(opts = {}) {
     const ctx = { user: state.user, params: found.params, query, state, navigate: go, reload: () => renderRoute({ quiet: true }), setTitle: (t) => { title = t; } };
     try { content = await found.route.render(ctx); }
     catch (e) {
-      if (e.status === 404) { title = 'Not found'; content = infoPage('Not found', 'We could not find what you were looking for. It may not exist, or you may not have access to it.'); }
-      else if (e.status === 403) { title = 'Access denied'; content = infoPage('Access denied', e.message); }
+      if (e.status === 404) { title = 'Not found'; content = infoPage('Not found', 'We could not find what you were looking for. It may not exist, or you may not have access to it.', listBackFor(found.route)); }
+      else if (e.status === 403) { title = 'Access denied'; content = infoPage('Access denied', e.message, listBackFor(found.route)); }
       else if (e.status === 401) return;   // session-expired handler shows the sign-in page
       else content = errorState(e, () => renderRoute());
     }

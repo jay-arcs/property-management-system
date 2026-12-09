@@ -1,5 +1,5 @@
 import { get, post, put, qs, ApiError } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -14,6 +14,7 @@ const short = (v) => { const s = v === null || v === undefined || v === '' ? 'no
 
 // ---------------- list ----------------
 async function renderList(ctx) {
+  rememberList('/maintenance');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), role = ctx.user.role;
   const isMgr = role === 'Property Manager', isTenant = role === 'Tenant', isStaff = role === 'Maintenance Staff';
   const res = await get('/api/maintenance' + qs({ search: q.search, status: q.status, priority: q.priority, open: q.open === 'true' ? 'true' : '', page, limit: 10 }));
@@ -131,7 +132,7 @@ async function renderDetail(ctx) {
   ctx.setTitle(m.title);
   const status = async (to, note, msg) => { try { await post(`/api/maintenance/${m.request_id}/status`, { status: to, note }); toast(msg); ctx.reload(); } catch (e) { toast(e.message, 'error'); } };
 
-  const actions = [h('a', { class: 'btn btn-secondary', href: '#/maintenance' }, icon('chevronL', { size: 16 }), 'Back to maintenance')];
+  const actions = [];
   if (m.can_edit) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editRequest(ctx, m) }, icon('edit', { size: 18 }), 'Edit request'));
   if (isMgr && open) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => assign(ctx, m) }, m.assigned_to ? 'Reassign' : 'Assign to staff'));
   if (isStaff && m.status === 'Assigned') actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => status('In Progress', undefined, 'Work started.') }, 'Start work'));
@@ -164,7 +165,8 @@ async function renderDetail(ctx) {
 
   return h('div', null,
     pageHeader({ title: m.title, description: `${m.category} · unit ${m.unit_number}, ${m.property}`, actions,
-      breadcrumbs: [{ label: 'Maintenance', href: '#/maintenance' }, { label: m.title }] }),
+      back: { href: listHref('/maintenance'), label: 'Back to maintenance' },
+      breadcrumbs: [{ label: 'Maintenance', href: listHref('/maintenance') }, { label: m.title }] }),
     isTenant && m.status === 'Pending' ? alertBox('info', 'Your request is waiting to be assigned to a maintenance team member. You can still edit or cancel it until then.') : null,
     info,
     h('div', { style: 'margin-top:2rem' }, section('Activity history', historyList(m.history || [], isTenant))),

@@ -155,9 +155,54 @@ Date | Phase / task | Decision or change | Files added | Files modified | Test r
 **Files modified:** `backend/server.js`, `frontend/js/pages/complaints.js`, `tests/smoke-ops.js` (two complaint calls now send a title), `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/PERMISSION_MATRIX.md`.
 **Migration run by owner:** 009 (as postgres, single transaction). Verified: new status rule, title and withdrawal rules, 3 new columns, no-delete trigger.
 **Test result (owner-reported):** `smoke-complaints.js` 68 passed, 0 failed; `smoke-ops.js` 65 passed, 0 failed; `smoke-maintenance.js` 52 passed, 0 failed. Manual browser test (tenant, manager, leasing officer, privacy check): all steps passed.
-**Commit:** (fill in) | **Pushed:** (fill in)
+**Commit:** `4093afc` | **Pushed:** yes (merged through pull request #5)
 
 ---
 
-## Next: Phase 3, step 3 (Applications)
-Plan to be approved by the owner before any code (tenant edit while Pending, staff edit with reason, release of an Approved application that has no lease).
+## 2026-12-09: Phase 3, step 3 (Applications): DONE (tested by owner 2026-12-09)
+
+**Decisions (owner, approved).**
+- Tenant may edit own application (move-in date, occupants, remarks) only while **Pending**. The unit and the applicant can never be changed (withdraw and apply again instead).
+- Property Manager and Leasing Officer (assigned properties only) may edit while Pending or Under Review: move-in date and occupants, **reason required**. Staff never change the applicant's remarks (403, audited as denied).
+- New status **Cancelled**: an Approved application ended before any lease exists. Tenant: "Cancel application" (own). Staff: "Release unit" (assigned properties). Reason required in both cases and shown to the tenant; the staff dialog warns about this.
+- Who started it is kept: `cancellation_source` = Tenant or Staff; history "Cancelled by applicant" or "Released by staff"; audit `APPLICATION_CANCELLED_BY_TENANT` or `APPLICATION_RELEASED_BY_STAFF`.
+- Cancelling releases the unit at once. It is refused if any lease row (any status, including Draft) exists for the application. Rejected, Withdrawn and Cancelled are final. Tenant withdraw is unchanged (Pending or Under Review, no reason).
+
+**Built.**
+- Migration `010_applications_edit_cancel.sql`: columns `cancelled_at`, `cancelled_by`, `cancellation_reason`, `cancellation_source`; status rule and decision rule replaced (found by definition) as `chk_app_status` and `chk_app_decided`; rule `chk_app_cancelled` (all cancellation fields together, non-blank reason); trigger `trg_protect_applications` (no delete, identity fixed, final statuses, Approved only to Cancelled, never with a lease); trigger `trg_check_lease_application` on leases (application must be Approved; locks the application row). Rollback `database/rollback/010_rollback_applications.sql` (refuses while a Cancelled application exists).
+- `backend/routes/leasing.js`: `PUT /api/applications/:id` (edit), `POST /api/applications/:id/cancel`; submit, review, decide, withdraw and lease-from-application now write `record_history` entries in the same transaction; cancel and lease creation lock the application row (cancel also the unit row), so the two can never both succeed. List search; `can_edit`, `can_withdraw`, `can_cancel`, `can_create_lease` flags. Tenants never see staff names, reasons or old and new values in history. New audit action `APPLICATION_UPDATED`; existing action names unchanged. Notices to the tenant (staff edit, release) and to property staff (tenant edit, tenant cancel).
+- Frontend `applications.js`: Back button, Edit, Cancel application / Release unit dialogs, info notes, Cancelled filter, search, activity history, lease link for staff.
+
+**Files added:** `database/migrations/010_applications_edit_cancel.sql`, `database/rollback/010_rollback_applications.sql`, `tests/smoke-applications.js`.
+**Files modified:** `backend/routes/leasing.js`, `frontend/js/pages/applications.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/PERMISSION_MATRIX.md`.
+**Backup before migration:** `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump` (213,699 bytes, pg_dump custom format, checked with `pg_restore -l`).
+**Migration run by owner:** 010 (as postgres, single transaction, no errors). Verified: 4 new columns, 3 new rules, 2 new triggers; 8 existing applications and 22 leases unchanged. Direct database attempts (rolled back) were refused: Cancelled back to Approved, lease from a Cancelled application, cancel with a lease, blank reason, unit change.
+**Test result (owner-reported):** `smoke-applications.js`, `smoke-leasing.js`, `smoke-admin.js`, `smoke-ops.js`, `smoke-complaints.js`: all passed, 0 failed (exact counts not recorded). Database rows confirm the applications and leasing tests ran. In the 3 race runs the cancel won each time and the lease request was refused. Manual browser test (tenant, leasing officer, manager): all passed.
+**Commit:** `32aba4e` | **Pushed:** yes (feature branch)
+
+---
+
+## 2026-12-10: Phase 3, step 4 (Shared navigation): DONE (tested by owner 2026-12-10)
+
+**Decisions (owner, approved).**
+- Frontend only: no backend change, no migration, no route or role change.
+- Every detail page has one shared Back button, placed first, before all other header actions. Labels: Back to applications, complaints, maintenance, leases, inspections, properties, registrations.
+- Back and the first breadcrumb return to the list as the user left it (filters, search, page). The saved list is kept per browser tab, validated before use (must be that list's own path plus a plain query, at most 500 characters), and cleared on sign-in, sign-out and session expiry. Anything invalid falls back to the plain list.
+- Browser Back and Forward are not changed (no `history.back()`).
+- Not found on a detail page shows "Back to <list>" (only if the role may open that list) plus "Go to dashboard". Access denied for a wrong role shows only "Go to dashboard".
+
+**Built.**
+- `ui.js`: `pageHeader` `back` option, `backButton`, `rememberList`, `listHref`, `clearListMemory`; last breadcrumb has the full title as a tooltip.
+- `app.js`: list memory cleared on sign-in, sign-out and session expiry; Back link on the Not found and Access denied pages of detail routes.
+- `app.css`: long last breadcrumb shortened with "…" (40 characters, 24 on mobile); at 720 px and below Back has its own row.
+- Pages: the hand-written Back buttons in Applications, Complaints and Maintenance replaced by the shared one (same labels and targets); new Back buttons in Leases, Inspections and Properties; Registrations Back moved from the bottom to the header.
+
+**Files modified:** `frontend/css/app.css`, `frontend/js/app.js`, `frontend/js/ui.js`, `frontend/js/pages/applications.js`, `complaints.js`, `inspections.js`, `leases.js`, `maintenance.js`, `properties.js`, `registrations.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
+**Checks:** `node --check` on all 9 changed JavaScript files: OK. List-memory logic test (fake browser storage): 18 of 18 passed, including tampered values. Found and fixed: `*` in a search was wrongly rejected.
+**Test result (owner-reported):** full browser checklist A to G passed: all 7 detail pages (Back and breadcrumbs, per role), filters, search and page kept, direct links, sign-out and session expiry clear saved lists, Not found and Access denied, browser Back and Forward, mobile at 390 px and 768 px, keyboard order.
+**Commit:** `a5558d3` | **Pushed:** yes (feature branch)
+
+---
+
+## Next
+Phase 3 Must items are complete. The next phase is chosen and approved by the owner before any code.

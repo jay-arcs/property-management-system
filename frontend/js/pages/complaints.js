@@ -1,5 +1,5 @@
 import { get, post, put, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -12,6 +12,7 @@ const FIELD_LABELS = { title: 'Title', category: 'Category', description: 'Descr
 const short = (v) => { const s = v === null || v === undefined || v === '' ? 'none' : String(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
 
 async function renderList(ctx) {
+  rememberList('/complaints');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), tenant = ctx.user.role === 'Tenant';
   const res = await get('/api/complaints' + qs({ search: q.search, status: q.status, page, limit: 10 }));
   const tid = nextId('q'), sid = nextId('s');
@@ -98,7 +99,7 @@ async function renderDetail(ctx) {
   const role = ctx.user.role, isMgr = role === 'Property Manager', staff = role !== 'Tenant', closed = CLOSED.includes(c.status);
   const mine = String(c.assigned_to) === String(ctx.user.id);
   ctx.setTitle(c.title);
-  const actions = [h('a', { class: 'btn btn-secondary', href: '#/complaints' }, icon('chevronL', { size: 16 }), 'Back to complaints')];
+  const actions = [];
   if (c.can_edit) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editComplaint(ctx, c) }, icon('edit', { size: 18 }), 'Edit complaint'));
   if (c.can_follow_up) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => followUp(ctx, c) }, 'Send follow-up'));
   if (c.can_withdraw) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => withdraw(ctx, c) }, 'Withdraw complaint'));
@@ -114,7 +115,8 @@ async function renderDetail(ctx) {
 
   return h('div', null,
     pageHeader({ title: c.title, description: `${c.category} · unit ${c.unit_number}, ${c.property}`, actions,
-      breadcrumbs: [{ label: 'Complaints', href: '#/complaints' }, { label: c.title }] }),
+      back: { href: listHref('/complaints'), label: 'Back to complaints' },
+      breadcrumbs: [{ label: 'Complaints', href: listHref('/complaints') }, { label: c.title }] }),
     notes,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
       h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(c.status))),

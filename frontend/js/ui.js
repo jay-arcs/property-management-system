@@ -49,15 +49,57 @@ export function statusBadge(status) {
   return h('span', { class: `badge badge-${tone}` }, icon(TONE_ICON[tone], { size: 14 }), status);
 }
 
-export function pageHeader({ title, description, actions, breadcrumbs }) {
+// ---------------- shared navigation ----------------
+// A list page remembers its own URL (filters, search, page) for this browser tab. The Back button and the first
+// breadcrumb of the matching detail page return there. Saved values are only used when they point to that same
+// list, and they are cleared when the user signs in, signs out or the session expires (see app.js).
+const LIST_KEY = 'haven.list:';
+const tabStore = {
+  get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* storage unavailable: Back uses the plain list */ } },
+};
+const LIST_PATHS = new Set(['/applications', '/complaints', '/maintenance', '/leases', '/inspections', '/properties', '/admin/registrations']);
+// Valid = exactly the list path, optionally followed by "?" and a plain query string (no "#", spaces, quotes or angle brackets).
+function validListUrl(listPath, v) {
+  if (typeof v !== 'string' || v.length > 500) return false;
+  if (v === listPath) return true;
+  return v.startsWith(listPath + '?') && /^[A-Za-z0-9\-._~%+=&*]*$/.test(v.slice(listPath.length + 1));   // the characters URLSearchParams produces
+}
+export function rememberList(listPath) {
+  if (!LIST_PATHS.has(listPath)) return;
+  const raw = location.hash.slice(1);
+  if (raw.split('?')[0] !== listPath) return;           // only the list itself is remembered
+  if (validListUrl(listPath, raw)) tabStore.set(LIST_KEY + listPath, raw);
+}
+export function listHref(listPath) {
+  const v = tabStore.get(LIST_KEY + listPath);
+  return '#' + (LIST_PATHS.has(listPath) && validListUrl(listPath, v) ? v : listPath);
+}
+export function clearListMemory() {
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(LIST_KEY)) sessionStorage.removeItem(k);
+    }
+  } catch { /* storage unavailable */ }
+}
+// The standard Back button: always the first header action. On narrow screens it gets its own row (CSS .page-back).
+export function backButton(href, label) {
+  return h('div', { class: 'page-back' }, h('a', { class: 'btn btn-secondary', href }, icon('chevronL', { size: 16 }), label));
+}
+
+export function pageHeader({ title, description, actions, breadcrumbs, back }) {
+  const all = [back ? backButton(back.href, back.label) : null, ...(actions || [])].filter(Boolean);
   return h('header', { class: 'page-header' },
     h('div', null,
       breadcrumbs && h('nav', { class: 'breadcrumb', 'aria-label': 'Breadcrumb' },
-        h('ol', null, breadcrumbs.map((b, i) => h('li', i === breadcrumbs.length - 1 ? { 'aria-current': 'page' } : null,
-          b.href ? h('a', { href: b.href }, b.label) : b.label)))),
+        h('ol', null, breadcrumbs.map((b, i) => {
+          const last = i === breadcrumbs.length - 1;
+          return h('li', last ? { 'aria-current': 'page', title: String(b.label) } : null, b.href ? h('a', { href: b.href }, b.label) : b.label);
+        }))),
       h('h1', { tabindex: '-1' }, title),
       description && h('p', null, description)),
-    actions && actions.length ? h('div', { class: 'page-actions' }, actions) : null);
+    all.length ? h('div', { class: 'page-actions' }, all) : null);
 }
 export const loading = (text = 'Loading…') =>
   h('div', { class: 'loading', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', null, text));

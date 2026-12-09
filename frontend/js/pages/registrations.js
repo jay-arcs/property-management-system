@@ -1,6 +1,6 @@
 // Administrator: review tenant registrations (approve, reject, request corrections).
 import { get, post, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, openDialog, toast, fmtDate, fmtDateTime, nextId, alertBox } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, openDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -9,6 +9,7 @@ const STATUSES = ['Pending Approval', 'Needs Correction', 'Approved', 'Rejected'
 const closeDialog = (e) => e.target.closest('dialog').close();
 
 async function renderList(ctx) {
+  rememberList('/admin/registrations');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/admin/registrations' + qs({ status: q.status, search: q.search, page, limit: 10 }));
   const sId = nextId('s'), tId = nextId('t');
@@ -58,7 +59,8 @@ async function renderDetail(ctx) {
   }
   return h('div', null,
     pageHeader({ title: r.full_name, description: `Registration ${r.reference_no}`, actions,
-      breadcrumbs: [{ label: 'Registrations', href: '#/admin/registrations' }, { label: r.reference_no }] }),
+      back: { href: listHref('/admin/registrations'), label: 'Back to registrations' },
+      breadcrumbs: [{ label: 'Registrations', href: listHref('/admin/registrations') }, { label: r.reference_no }] }),
     r.status === 'Needs Correction' ? alertBox('info', 'Waiting for the applicant to correct and resubmit. They can do this from the public status page.') : null,
     r.status === 'Approved' ? alertBox('success', 'This registration was approved and the tenant account exists. Manage it in Users.') : null,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
@@ -70,8 +72,7 @@ async function renderDetail(ctx) {
       h('div', null, h('dt', null, 'Emergency contact'), h('dd', null, r.emergency_contact_name ? `${r.emergency_contact_name}${r.emergency_contact_phone ? ' · ' + r.emergency_contact_phone : ''}` : '—')),
       h('div', null, h('dt', null, 'Submitted'), h('dd', null, fmtDateTime(r.submitted_at))),
       r.reviewed_at ? h('div', null, h('dt', null, 'Last reviewed'), h('dd', null, `${fmtDateTime(r.reviewed_at)}${r.reviewed_by_name ? ' by ' + r.reviewed_by_name : ''}`)) : null),
-      r.review_notes ? h('div', { style: 'margin-top:1.25rem' }, h('h2', { class: 'section-title' }, 'Review notes'), h('p', null, r.review_notes)) : null),
-    h('p', { style: 'margin-top:1.5rem' }, h('a', { class: 'btn btn-secondary', href: '#/admin/registrations' }, icon('chevronL', { size: 16 }), 'Back to registrations')));
+      r.review_notes ? h('div', { style: 'margin-top:1.25rem' }, h('h2', { class: 'section-title' }, 'Review notes'), h('p', null, r.review_notes)) : null));
 }
 
 function approve(ctx, r) {
