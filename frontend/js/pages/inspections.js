@@ -1,33 +1,36 @@
 import { get, post, put, qs, getAll } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, listHref, rememberList, section } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, alertBox, listHref, rememberList, section,
+  historyList, textBlock, actionButton, runAction, localToday as today, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
 const ROLES = ['Property Manager', 'Maintenance Staff'];
 const STATUSES = ['Scheduled', 'Completed', 'Cancelled'];
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 async function renderList(ctx) {
   rememberList('/inspections');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), isMgr = ctx.user.role === 'Property Manager';
   const res = await get('/api/inspections' + qs({ status: q.status, page, limit: 10 }));
-  const sid = nextId('s');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter inspections' },
-    h('div', { class: 'field' }, h('label', { for: sid }, 'Status'), h('select', { id: sid, name: 'status', value: q.status || '' }, h('option', { value: '' }, 'All statuses'), STATUSES.map((s) => h('option', { value: s }, s)))),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply filter'), h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/inspections') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/inspections' + qs({ status: filters.status.value })); });
+  const filters = filterBar({ label: 'Filter inspections', path: '/inspections', query: q, fields: [
+    { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
+  ] });
+  const filtered = isFiltered(q, ['status']), noun = ['inspection', 'inspections'];
+  const scheduleButton = (withIcon) => actionButton({ label: 'Schedule inspection', icon: withIcon ? 'plus' : null, kind: 'primary', onClick: () => schedule(ctx) });
   const table = res.data.length ? dataTable({
     caption: 'Inspections',
     columns: [
-      { label: 'Date', render: (i) => h('a', { href: `#/inspections/${i.inspection_id}` }, fmtDate(i.scheduled_for)) },
+      { label: 'Date', render: (i) => h('a', { href: `#/inspections/${i.inspection_id}`, 'aria-label': `Inspection of unit ${i.unit_number} on ${fmtDate(i.scheduled_for)}` }, fmtDate(i.scheduled_for)) },
       { label: 'Unit', render: (i) => `${i.unit_number}, ${i.building}` }, { label: 'Property', key: 'property' },
       { label: 'Inspector', key: 'inspector_name' }, { label: 'Status', render: (i) => statusBadge(i.status) },
     ], rows: res.data })
-    : emptyState({ title: 'No inspections', text: q.status ? 'Try a different status.' : isMgr ? 'Schedule an inspection to get started.' : 'Inspections assigned to you will appear here.' });
+    : listEmpty({ filtered, total: res.total, path: '/inspections', query: q, noun,
+        title: 'No inspections yet', text: isMgr ? 'Schedule an inspection to get started.' : 'Inspections assigned to you will appear here.',
+        action: isMgr ? scheduleButton(false) : null });
   return h('div', null,
     pageHeader({ title: 'Inspections', description: isMgr ? 'Scheduled and completed unit inspections.' : 'Inspections assigned to you.',
-      actions: isMgr ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => schedule(ctx) }, icon('plus', { size: 18 }), 'Schedule inspection')] : [] }),
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/inspections' + qs({ ...q, page: n })) }));
+      actions: isMgr ? [scheduleButton(true)] : [] }),
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/inspections' + qs({ ...q, page: n })) }));
 }
 
 async function schedule(ctx) {
@@ -53,34 +56,28 @@ async function renderDetail(ctx) {
   ctx.setTitle(`Inspection of unit ${i.unit_number}`);
   const actions = [];
   if (scheduled) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => record(ctx, i) }, icon('check', { size: 18 }), 'Record findings'));
-  if (i.can_reschedule) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => reschedule(ctx, i) }, icon('clock', { size: 18 }), 'Reschedule'));
-  if (scheduled && isMgr) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
+  if (i.can_reschedule) actions.push(actionButton({ label: 'Reschedule', icon: 'clock', onClick: () => reschedule(ctx, i) }));
+  if (scheduled && isMgr) actions.push(actionButton({ label: 'Cancel inspection', onClick: async () => {
     if (!(await confirmDialog({ title: 'Cancel this inspection?', message: 'The inspection is marked as cancelled and stays on record.', confirmLabel: 'Cancel inspection', danger: true }))) return;
-    try { await post(`/api/inspections/${i.inspection_id}/cancel`); toast('Inspection cancelled.'); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
-  } }, 'Cancel inspection'));
+    await runAction(() => post(`/api/inspections/${i.inspection_id}/cancel`), 'Inspection cancelled.', ctx.reload);
+  } }));
   return h('div', null,
-    pageHeader({ title: `Inspection of unit ${i.unit_number}`, description: `${i.property}, ${i.building}`, actions,
+    pageHeader({ title: `Inspection of unit ${i.unit_number}`, description: `${i.property}, ${i.building}`, actions, status: statusBadge(i.status),
       back: { href: listHref('/inspections'), label: 'Back to inspections' },
       breadcrumbs: [{ label: 'Inspections', href: listHref('/inspections') }, { label: `Unit ${i.unit_number}` }] }),
     i.status === 'Completed' ? alertBox('info', 'This inspection is complete. Its findings are a permanent record.') : null,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
-      h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(i.status))), h('div', null, h('dt', null, 'Scheduled for'), h('dd', null, fmtDate(i.scheduled_for))),
+      h('div', null, h('dt', null, 'Scheduled for'), h('dd', null, fmtDate(i.scheduled_for))),
       h('div', null, h('dt', null, 'Inspector'), h('dd', null, i.inspector_name)), h('div', null, h('dt', null, 'Created'), h('dd', null, fmtDateTime(i.created_at)))),
-      i.findings ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Findings'), h('p', null, i.findings)) : null,
-      i.notes ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Notes'), h('p', null, i.notes)) : null),
-    h('div', { class: 'mt-8' }, section('Activity history', historyList(i.history || []))));
+      textBlock('Findings', i.findings),
+      textBlock('Notes', i.notes)),
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(i.history || [], { labels: FIELD_LABELS, formatValue: (k, v) => shown(v),
+      emptyText: 'No activity has been recorded yet. Inspections scheduled before history was added have none.' }))));
 }
 
 const FIELD_LABELS = { scheduled_for: 'Date', inspector: 'Inspector' };
+// Inspection history values are short (a date or a name), so they are shown in full.
 const shown = (v) => (v === null || v === undefined || v === '' ? 'none' : String(v));
-function historyList(items) {
-  if (!items.length) return h('p', { class: 'muted' }, 'No activity has been recorded yet. Inspections scheduled before history was added have none.');
-  return h('ul', { class: 'timeline' }, items.map((x) => h('li', null,
-    h('p', { class: 'timeline-meta' }, h('strong', null, x.actor_name || 'System'), ' · ', h('time', { datetime: x.created_at }, fmtDateTime(x.created_at))),
-    h('p', null, x.summary),
-    x.reason ? h('p', { class: 'muted' }, `Reason: ${x.reason}`) : null,
-    x.changes ? h('ul', { class: 'plain-list' }, Object.entries(x.changes).map(([k, c]) => h('li', { class: 'muted' }, `${FIELD_LABELS[k] || k}: ${shown(c.from)} → ${shown(c.to)}`))) : null)));
-}
 
 // Manager only, while Scheduled. Reason required. The server records old and new date and inspector in the history.
 async function reschedule(ctx, i) {

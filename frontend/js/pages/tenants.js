@@ -2,8 +2,7 @@
 // The list and the detail only show tenants who have a lease or an application at a property the user can see.
 // The server applies that rule; the tenantId filters on leases and applications only narrow it, never widen it.
 import { get, getAll, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, money, fmtDate, nextId, section, listHref, rememberList } from '../ui.js';
-import { icon } from '../icons.js';
+import { h, pageHeader, dataTable, pager, statusBadge, money, fmtDate, section, listHref, rememberList, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { go } from '../router.js';
 
 const ROLES = ['Property Manager', 'Leasing Officer'];
@@ -13,16 +12,10 @@ async function renderList(ctx) {
   const q = ctx.query;
   const page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/tenants' + qs({ search: q.search, page, limit: 10 }));
-
-  const sId = nextId('s');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Search tenants' },
-    h('div', { class: 'field' }, h('label', { for: sId }, 'Search'),
-      h('input', { id: sId, name: 'search', type: 'search', value: q.search || '', maxlength: 100, placeholder: 'Name or email' })),
-    h('div', { class: 'filters-actions' },
-      h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), 'Search'),
-      h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/tenants') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/tenants' + qs({ search: filters.search.value.trim() })); });
-
+  const filters = filterBar({ label: 'Search tenants', path: '/tenants', query: q, fields: [
+    { name: 'search', label: 'Search', kind: 'search', placeholder: 'Name or email' },
+  ] });
+  const filtered = isFiltered(q, ['search']), noun = ['tenant', 'tenants'];
   const table = res.data.length ? dataTable({
     caption: 'Tenants',
     columns: [
@@ -30,11 +23,12 @@ async function renderList(ctx) {
       { label: 'Email', key: 'email' },
       { label: 'Phone', render: (t) => t.phone || h('span', { class: 'muted' }, 'Not given') },
     ], rows: res.data })
-    : emptyState({ title: 'No tenants found', text: q.search ? 'Try a different search.' : 'Tenants with a lease or application at your properties will appear here.' });
+    : listEmpty({ filtered, total: res.total, path: '/tenants', query: q, noun,
+        title: 'No tenants yet', text: 'Tenants with a lease or application at your properties will appear here.' });
 
   return h('div', null,
     pageHeader({ title: 'Tenants', description: 'Tenants with a lease or application at your properties.' }),
-    filters, table,
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), table,
     pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/tenants' + qs({ ...q, page: n })) }));
 }
 
@@ -82,7 +76,7 @@ async function renderDetail(ctx) {
       back: { href: listHref('/tenants'), label: 'Back to tenants' },
       breadcrumbs: [{ label: 'Tenants', href: listHref('/tenants') }, { label: t.full_name }] }),
     profile,
-    section('Leases', leaseTable),
+    h('div', { class: 'mt-8' }, section('Leases', leaseTable)),
     section('Applications', appTable));
 }
 

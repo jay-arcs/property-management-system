@@ -1,24 +1,22 @@
 // Administrator: review tenant registrations (approve, reject, request corrections).
 import { get, post, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, openDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, listHref, rememberList } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, formDialog, toast, fmtDate, fmtDateTime, alertBox, listHref, rememberList,
+  tempPasswordDialog, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
 const ADMIN = ['Administrator'];
 const STATUSES = ['Pending Approval', 'Needs Correction', 'Approved', 'Rejected'];
-const closeDialog = (e) => e.target.closest('dialog').close();
 
 async function renderList(ctx) {
   rememberList('/admin/registrations');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/admin/registrations' + qs({ status: q.status, search: q.search, page, limit: 10 }));
-  const sId = nextId('s'), tId = nextId('t');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter registrations' },
-    h('div', { class: 'field' }, h('label', { for: sId }, 'Search'), h('input', { id: sId, name: 'search', type: 'search', value: q.search || '', placeholder: 'Name, email or reference' })),
-    h('div', { class: 'field' }, h('label', { for: tId }, 'Status'), h('select', { id: tId, name: 'status', value: q.status || '' }, h('option', { value: '' }, 'All statuses'), STATUSES.map((s) => h('option', { value: s }, s)))),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), 'Apply'),
-      h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/admin/registrations') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/admin/registrations' + qs({ search: filters.search.value.trim(), status: filters.status.value })); });
+  const filters = filterBar({ label: 'Filter registrations', path: '/admin/registrations', query: q, fields: [
+    { name: 'search', label: 'Search', kind: 'search', placeholder: 'Name, email or reference' },
+    { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
+  ] });
+  const filtered = isFiltered(q, ['search', 'status']), noun = ['registration', 'registrations'];
 
   const table = res.data.length ? dataTable({
     caption: 'Tenant registrations',
@@ -29,22 +27,19 @@ async function renderList(ctx) {
       { label: 'Submitted', render: (r) => fmtDate(r.submitted_at) },
       { label: 'Status', render: (r) => statusBadge(r.status) },
     ], rows: res.data })
-    : emptyState({ title: 'No registrations found', text: q.status || q.search ? 'Try different filters.' : 'New tenant registrations will appear here.' });
+    : listEmpty({ filtered, total: res.total, path: '/admin/registrations', query: q, noun, title: 'No registrations yet', text: 'New tenant registrations will appear here.' });
   return h('div', null,
     pageHeader({ title: 'Tenant registrations', description: 'Review people who registered as tenants. Approving creates their account and tenant profile.' }),
     res.pending ? alertBox('info', `${res.pending} registration${res.pending === 1 ? ' is' : 's are'} waiting for your review.`) : null,
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/registrations' + qs({ ...q, page: n })) }));
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/registrations' + qs({ ...q, page: n })) }));
 }
 
+// Same text as before P4; the dialog itself is the shared tempPasswordDialog (also used by Users).
 function showTempPassword(email, password, onClose) {
-  const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
-    try { await navigator.clipboard.writeText(password); toast('Password copied.'); } catch { toast('Could not copy automatically. Select the password and copy it.', 'error'); }
-  } }, 'Copy password');
-  const done = h('button', { type: 'button', class: 'btn btn-primary', onClick: closeDialog }, 'Done');
-  openDialog({ title: 'Registration approved', actions: [copy, done], onClose, content: h('div', null,
-    h('p', null, `The tenant account was created. Give this temporary password to ${email}. They sign in with that email and must choose a new password at first sign-in.`),
-    h('code', { class: 'secret', 'aria-label': 'Temporary password' }, password),
-    alertBox('warn', h('strong', null, 'This is the only time it is shown. '), 'It is not stored anywhere you can read it again. If it is lost, reset the password in Users.')) });
+  tempPasswordDialog({ title: 'Registration approved', password, onClose,
+    message: `The tenant account was created. Give this temporary password to ${email}. They sign in with that email and must choose a new password at first sign-in.`,
+    lostText: 'If it is lost, reset the password in Users.' });
 }
 
 async function renderDetail(ctx) {
@@ -58,13 +53,12 @@ async function renderDetail(ctx) {
     actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => reject(ctx, r) }, 'Reject'));
   }
   return h('div', null,
-    pageHeader({ title: r.full_name, description: `Registration ${r.reference_no}`, actions,
+    pageHeader({ title: r.full_name, description: `Registration ${r.reference_no}`, actions, status: statusBadge(r.status),
       back: { href: listHref('/admin/registrations'), label: 'Back to registrations' },
       breadcrumbs: [{ label: 'Registrations', href: listHref('/admin/registrations') }, { label: r.reference_no }] }),
     r.status === 'Needs Correction' ? alertBox('info', 'Waiting for the applicant to correct and resubmit. They can do this from the public status page.') : null,
     r.status === 'Approved' ? alertBox('success', 'This registration was approved and the tenant account exists. Manage it in Users.') : null,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
-      h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(r.status))),
       h('div', null, h('dt', null, 'Email'), h('dd', null, r.email)),
       h('div', null, h('dt', null, 'Phone'), h('dd', null, r.phone)),
       h('div', null, h('dt', null, 'Date of birth'), h('dd', null, fmtDate(r.birth_date))),
@@ -72,7 +66,7 @@ async function renderDetail(ctx) {
       h('div', null, h('dt', null, 'Emergency contact'), h('dd', null, r.emergency_contact_name ? `${r.emergency_contact_name}${r.emergency_contact_phone ? ' · ' + r.emergency_contact_phone : ''}` : '—')),
       h('div', null, h('dt', null, 'Submitted'), h('dd', null, fmtDateTime(r.submitted_at))),
       r.reviewed_at ? h('div', null, h('dt', null, 'Last reviewed'), h('dd', null, `${fmtDateTime(r.reviewed_at)}${r.reviewed_by_name ? ' by ' + r.reviewed_by_name : ''}`)) : null),
-      r.review_notes ? h('div', { class: 'mt-5' }, h('h2', { class: 'section-title' }, 'Review notes'), h('p', null, r.review_notes)) : null));
+      textBlock('Review notes', r.review_notes)));
 }
 
 function approve(ctx, r) {

@@ -44,3 +44,28 @@ Requirements for any option:
 ## FR-4. Not planned now
 - Migrating the existing demo accounts to Gmail addresses.
 - Email address verification before a registration is accepted (the administrator review currently serves as the check).
+
+## FR-5. Found during Phase 4 (2026-12-10)
+Phase 4 was front-end polish only, so these were recorded, not built. Each needs a plan approved first.
+
+### Gaps found in testing
+- **Complaint assignment notification:** assigning a complaint sends no notification to the assignee (`backend/routes/complaints.js`, assign route). Maintenance and inspection assignment do notify. Existing since Phase 3 Complaints (`4093afc`).
+- **Complaints on dashboards:** the Leasing Officer dashboard has no complaint counts, so "complaints assigned to you" never appears under "Needs your attention" (`backend/routes/dashboard.js`). The Property Manager dashboard counts all open complaints, not only those assigned to the manager.
+- **Advance payments (tenant credit):** a payment must be fully applied to existing unpaid bills (server rule and database trigger), so money beyond the open bills cannot be recorded. Needs backend and database changes.
+
+### Missing filters (the API already supports them; the list page has no control)
+- Leases: property (`propertyId`).
+- Maintenance: unit (`unitId`).
+- Billing: lease (`leaseId`, used today only inside Record payment).
+
+### Filters that need backend work first
+- Available units: no search or filters (property or city, unit type, rent range).
+- Inspections: search, property and date range (only status today).
+- Complaints: category and "assigned to me".
+- Applications: property.
+- Leases: search by tenant name or unit.
+
+### Other
+- **Registration without a handed-over temporary password** (owner suggestion): instead of showing the temporary password on the status page, the recommended version is that the registrant chooses their own password when registering (stored only as a hash), and approval only activates the account. Needs backend, database and register-page changes, and a decision on separation of duties and identity checks. FR-1 and FR-2 (email with a setup link) are the other way to solve this.
+- **Reports:** the Overdue bills section lists every overdue bill whatever the period (the screen says so). A period filter needs backend work.
+- **Pager text** "Page x of y (n results)" repeats part of the new results line. It can be shortened once every list shows the results line.

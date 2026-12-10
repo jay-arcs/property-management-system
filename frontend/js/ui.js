@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
-import { ApiError } from './api.js';
+import { ApiError, qs } from './api.js';
+import { go } from './router.js';
 
 let counter = 0;
 export const nextId = (p = 'id') => `${p}-${++counter}`;
@@ -36,6 +37,18 @@ export function fmtDate(v) {
   return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 export const fmtDateTime = (v) => (v ? new Date(v).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+
+// ---------- small shared helpers (P4: were copied in several pages) ----------
+// Picklist options where the stored value and the shown label are the same text.
+export const opts = (list) => list.map((v) => ({ value: v, label: v }));
+// Today's date in the browser's own time zone, as YYYY-MM-DD (the format of date inputs).
+export const localToday = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+// "2026-10" -> "Oct 26", for chart labels (billing reports and the dashboard).
+export const monthLabel = (ym) => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString('en-PH', { month: 'short', year: '2-digit' }); };
+// Removes all spaces, for example from an authenticator code typed as "123 456".
+export const stripSpaces = (v) => String(v || '').replace(/\s+/g, '');
+// A value in the activity history: empty becomes "none", long text is cut to 80 characters.
+export const shortValue = (v) => { const s = v === null || v === undefined || v === '' ? 'none' : String(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
 
 const TONES = {
   success: ['Paid', 'Active', 'Approved', 'Completed', 'Resolved', 'Occupied', 'Available'],
@@ -88,7 +101,8 @@ export function backButton(href, label) {
   return h('div', { class: 'page-back' }, h('a', { class: 'btn btn-secondary', href }, icon('chevronL', { size: 16 }), label));
 }
 
-export function pageHeader({ title, description, actions, breadcrumbs, back }) {
+// status (optional): a badge, or a list of badges, shown beside the title on detail pages.
+export function pageHeader({ title, description, actions, breadcrumbs, back, status }) {
   const all = [back ? backButton(back.href, back.label) : null, ...(actions || [])].filter(Boolean);
   return h('header', { class: 'page-header' },
     h('div', null,
@@ -97,7 +111,10 @@ export function pageHeader({ title, description, actions, breadcrumbs, back }) {
           const last = i === breadcrumbs.length - 1;
           return h('li', last ? { 'aria-current': 'page', title: String(b.label) } : null, b.href ? h('a', { href: b.href }, b.label) : b.label);
         }))),
-      h('h1', { tabindex: '-1' }, title),
+      status
+        ? h('div', { class: 'page-title' }, h('h1', { tabindex: '-1' }, title),
+            h('span', { class: 'page-status' }, h('span', { class: 'sr-only' }, 'Status: '), status))
+        : h('h1', { tabindex: '-1' }, title),
       description && h('p', null, description)),
     all.length ? h('div', { class: 'page-actions' }, all) : null);
 }
@@ -124,6 +141,125 @@ export function timeline(items, emptyText) {
   if (!items.length) return h('p', { class: 'muted' }, emptyText);
   return h('ul', { class: 'timeline' }, items.map((i) => h('li', null,
     h('p', { class: 'timeline-meta' }, h('strong', null, i.author), ' · ', h('time', { datetime: i.time }, fmtDateTime(i.time))), h('p', null, i.body))));
+}
+
+// ---------- detail pages (P4) ----------
+// A titled block of text typed by a person (description, findings, reasons). Line breaks are kept.
+// Returns nothing when there is no text, so callers can list optional blocks without their own checks.
+export function textBlock(title, text) {
+  if (text === null || text === undefined || text === '') return null;
+  return h('div', { class: 'text-block mt-5' }, h('h2', { class: 'section-title' }, title), h('p', null, text));
+}
+
+// Activity history from record_history, one version for every module.
+// The server already removes entries and fields a tenant may not see. With tenantView the screen also shows only
+// the tenant-safe actor label and the summary: never the staff name, the reason, or old and new values.
+//   emptyText    shown when there are no entries
+//   labels       field name -> label for the old/new lines (staff view only)
+//   formatValue  (field, value) -> text; defaults to shortValue
+export function historyList(items, { emptyText, tenantView = false, labels = {}, formatValue = (k, v) => shortValue(v) } = {}) {
+  if (!items.length) return h('p', { class: 'muted' }, emptyText);
+  return h('ul', { class: 'timeline' }, items.map((i) => h('li', null,
+    h('p', { class: 'timeline-meta' }, h('strong', null, tenantView ? i.actor : (i.actor_name || 'System')), ' · ', h('time', { datetime: i.created_at }, fmtDateTime(i.created_at))),
+    h('p', null, i.summary),
+    !tenantView && i.reason ? h('p', { class: 'muted' }, `Reason: ${i.reason}`) : null,
+    !tenantView && i.changes ? h('ul', { class: 'plain-list' }, Object.entries(i.changes).map(([k, ch]) => h('li', { class: 'muted' },
+      `${labels[k] || k}: ${formatValue(k, ch.from)} → ${formatValue(k, ch.to)}`))) : null)));
+}
+
+// ---------- list pages (P4) ----------
+// The standard filter bar. Apply puts the values in the page address, so Back, reload and the remembered list keep
+// them; Reset opens the plain list. The submit button says "Search" when the bar has only a search box.
+//   fields: { name, label, kind: 'search' | 'select' | 'check' | 'date', placeholder, options (strings or {value,label}), allLabel }
+//   keep:   address values that are not filters but must stay on Apply and Reset (for example the billing tab)
+//   stayOnApply: for a filter far down a page (Property access). After Apply or Reset the page normally opens at the
+//          top; with this option it scrolls back to the filter and puts the keyboard focus on its first control.
+//          Only after Apply / Reset in this tab: opening the page normally still starts at the top.
+const STAY_KEY = 'haven.stayOnFilter';
+export function filterBar({ label, path, query, fields, keep = {}, stayOnApply = false }) {
+  const onlySearch = fields.every((f) => f.kind === 'search');
+  const controls = fields.map((f) => {
+    const id = nextId('f');
+    if (f.kind === 'check') {
+      return h('div', { class: 'check' }, h('input', { id, name: f.name, type: 'checkbox', checked: query[f.name] === 'true' }), h('label', { for: id }, f.label));
+    }
+    if (f.kind === 'select') {
+      return h('div', { class: 'field' }, h('label', { for: id }, f.label),
+        h('select', { id, name: f.name, value: query[f.name] || '' }, h('option', { value: '' }, f.allLabel),
+          f.options.map((o) => (typeof o === 'string' ? h('option', { value: o }, o) : h('option', { value: o.value }, o.label)))));
+    }
+    if (f.kind === 'date') {
+      return h('div', { class: 'field' }, h('label', { for: id }, f.label), h('input', { id, name: f.name, type: 'date', value: query[f.name] || '' }));
+    }
+    return h('div', { class: 'field' }, h('label', { for: id }, f.label),
+      h('input', { id, name: f.name, type: 'search', value: query[f.name] || '', placeholder: f.placeholder, maxlength: 100 }));
+  });
+  const form = h('form', { class: 'filters', role: 'search', 'aria-label': label }, controls,
+    h('div', { class: 'filters-actions' },
+      h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), onlySearch ? 'Search' : 'Apply'),
+      h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => { remember(); go(path + qs(keep)); } }, 'Reset')));
+  function remember() { if (stayOnApply) tabStore.set(STAY_KEY, path + '|' + label); }
+  if (stayOnApply && tabStore.get(STAY_KEY) === path + '|' + label) {
+    try { sessionStorage.removeItem(STAY_KEY); } catch { /* storage unavailable */ }
+    // Runs after the app has shown the page, scrolled to the top and focused the title.
+    setTimeout(() => {
+      if (!form.isConnected) return;
+      form.scrollIntoView({ block: 'start' });
+      const first = form.querySelector('input, select');
+      if (first) first.focus({ preventScroll: true });
+    }, 0);
+  }
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    remember();
+    const values = { ...keep };
+    for (const f of fields) {
+      const el = form.elements[f.name];
+      values[f.name] = f.kind === 'check' ? (el.checked ? 'true' : '') : el.value.trim();
+    }
+    go(path + qs(values));
+  });
+  return form;
+}
+// Links that switch between views of one page (billing sections, all / unread notices). The current one is marked
+// with aria-current, so screen readers say which view is open. items: { href, label, current }
+export function tabNav({ label, items }) {
+  return h('nav', { class: 'tabs', 'aria-label': label },
+    items.map((t) => h('a', { href: t.href, 'aria-current': t.current ? 'page' : null }, t.label)));
+}
+
+// True when any of the named filters is set in the page address.
+export const isFiltered = (query, names) => names.some((n) => query[n] !== undefined && query[n] !== '');
+
+// The line above a list: how many records there are, which ones this page shows, and whether filters are on.
+//   noun: [singular, plural], for example ['complaint', 'complaints']
+export function resultsCount({ total, page, limit, filtered, noun }) {
+  if (!total) return null;
+  const [one, many] = noun;
+  const from = (page - 1) * limit + 1, to = Math.min(total, page * limit);
+  const word = total === 1 ? one : many, match = filtered ? 'matching ' : '';
+  const text = total > limit && from <= total ? `Showing ${from}–${to} of ${total} ${match}${many}` : `${total} ${match}${word}`;
+  return h('p', { class: 'results-count' }, text);
+}
+
+// The empty state of a list, in one of three forms:
+//   filters are on   -> "No ... match these filters" with a Reset filters link
+//   page past the end -> a link back to the first page (the address names page 2 or later and it has no rows)
+//   nothing yet      -> the page's own title, text and action
+// The list APIs count the total from the rows they return, so a page past the end comes back with total 0.
+// That is why the page number in the address decides, not the total.
+//   stayLabel: the label of a filterBar with stayOnApply, so "Reset filters" also returns to that filter
+export function listEmpty({ filtered, total = 0, path, query = {}, keep = {}, noun, title, text, action, stayLabel }) {
+  if ((parseInt(query.page, 10) || 1) > 1) {
+    return emptyState({ title: 'Nothing on this page',
+      text: total > 0 ? `This page is past the end of the list. There are ${total} ${total === 1 ? noun[0] : noun[1]} in all.` : 'This page is past the end of the list.',
+      action: h('a', { class: 'btn btn-secondary', href: '#' + path + qs({ ...query, page: '' }) }, 'Go to the first page') });
+  }
+  if (filtered) {
+    return emptyState({ title: `No ${noun[1]} match these filters`, text: 'Try different filters, or reset them to see everything.',
+      action: h('a', { class: 'btn btn-secondary', href: '#' + path + qs(keep), onClick: stayLabel ? () => tabStore.set(STAY_KEY, path + '|' + stayLabel) : null }, 'Reset filters') });
+  }
+  return emptyState({ title, text, action });
 }
 
 export function dataTable({ caption, columns, rows }) {
@@ -154,6 +290,30 @@ export function toast(message, kind = 'success') {
   box.append(t);
   setTimeout(() => t.remove(), kind === 'error' ? 9000 : 5000);
 }
+// Runs a request started from a page button. On success: the message, then "after" (usually ctx.reload).
+// On failure: the error as a toast. Returns true when the request worked.
+export async function runAction(fn, success, after) {
+  try { await fn(); } catch (e) { toast(e && e.message ? e.message : 'Something went wrong. Please try again.', 'error'); return false; }
+  if (success) toast(success);
+  if (after) after();
+  return true;
+}
+
+// A page button whose click runs async work (loading a picklist, a confirmation, a request).
+// While the work runs the button is marked busy and further clicks are ignored, so nothing is sent twice.
+// aria-disabled is used instead of disabled so keyboard focus stays on the button and can return to it.
+export function actionButton({ label, icon: iconName, kind = 'secondary', size, ariaLabel, onClick }) {
+  const cls = ['btn', `btn-${kind}`, size === 'sm' ? 'btn-sm' : ''].filter(Boolean).join(' ');
+  const btn = h('button', { type: 'button', class: cls, 'aria-label': ariaLabel }, iconName ? icon(iconName, { size: 18 }) : null, label);
+  let busy = false;
+  btn.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true; btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true');
+    try { await onClick(); } finally { busy = false; btn.removeAttribute('aria-disabled'); btn.removeAttribute('aria-busy'); }
+  });
+  return btn;
+}
+
 export function announce(text) {
   const a = document.getElementById('announcer');
   if (a) { a.textContent = ''; setTimeout(() => { a.textContent = text; }, 50); }
@@ -182,16 +342,53 @@ export function openDialog({ title, content, actions, onClose, wide = false }) {
   return dlg;
 }
 
+// Click handler for a dialog button that just closes its dialog ("Close", "Done").
+export const closeDialog = (e) => e.currentTarget.closest('dialog').close();
+// The button that closes a dialog without doing anything says "Cancel". When the action itself is a cancellation
+// ("Cancel request"), it says "Go back" instead, so the two buttons are never "Cancel" and "Cancel request".
+const dismissLabel = (actionLabel) => (/^Cancel\b/.test(String(actionLabel)) ? 'Go back' : 'Cancel');
+
 export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger = false }) {
   return new Promise((resolve) => {
     let result = false;
-    const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => dlg.close() }, 'Cancel');
+    const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => dlg.close() }, dismissLabel(confirmLabel));
     const ok = h('button', { type: 'button', class: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, onClick: () => { result = true; dlg.close(); } }, confirmLabel);
     const dlg = openDialog({ title, content: h('p', null, message), actions: [cancel, ok], onClose: () => resolve(result) });
   });
 }
 
+// Shows a new temporary password once (new account, password reset, approved registration).
+//   message: who to give it to;  lostText: what to do if it is lost
+export function tempPasswordDialog({ title, message, password, lostText, onClose }) {
+  const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
+    try { await navigator.clipboard.writeText(password); toast('Password copied.'); } catch { toast('Could not copy automatically. Select the password and copy it.', 'error'); }
+  } }, 'Copy password');
+  const done = h('button', { type: 'button', class: 'btn btn-primary', onClick: closeDialog }, 'Done');
+  return openDialog({ title, actions: [copy, done], onClose, content: h('div', null,
+    h('p', null, message),
+    h('code', { class: 'secret', 'aria-label': 'Temporary password' }, password),
+    alertBox('warn', h('strong', null, 'This is the only time it is shown. '), `It is not stored anywhere you can read it again. ${lostText}`)) });
+}
+
 // ---------- forms ----------
+// The first problem with one field, or null. Checks only what the server also checks: required fields,
+// a minimum length (field option minlength) and number ranges (min / max). The server always checks again.
+function fieldProblem(f, input) {
+  if (f.type === 'file') return f.required && !input.files.length ? `${f.label} is required.` : null;
+  if (f.type === 'number' && input.validity && input.validity.badInput) return `${f.label} must be a number.`;
+  const v = input.value.trim();
+  if (!v) return f.required ? `${f.label} is required.` : null;
+  if (f.minlength && v.length < f.minlength) return `${f.label} must be at least ${f.minlength} characters.`;
+  if (f.type === 'number') {
+    const n = Number(v), lo = f.min ?? null, hi = f.max ?? null;
+    if (Number.isNaN(n)) return `${f.label} must be a number.`;
+    if ((lo !== null && n < Number(lo)) || (hi !== null && n > Number(hi))) {
+      return lo !== null && hi !== null ? `${f.label} must be between ${lo} and ${hi}.` : lo !== null ? `${f.label} must be at least ${lo}.` : `${f.label} must be at most ${hi}.`;
+    }
+  }
+  return null;
+}
+
 export function buildForm(fields, initial = {}) {
   const formId = nextId('form');
   const errBox = h('div', { class: 'alert alert-danger', role: 'alert', tabindex: '-1', hidden: true });
@@ -204,11 +401,11 @@ export function buildForm(fields, initial = {}) {
       input = h('select', common, f.placeholder !== undefined ? h('option', { value: '' }, f.placeholder) : null,
         (f.options || []).map((o) => h('option', { value: o.value }, o.label)));
     } else if (f.type === 'textarea') {
-      input = h('textarea', { ...common, rows: f.rows || 4, maxlength: f.maxlength });
+      input = h('textarea', { ...common, rows: f.rows || 4, maxlength: f.maxlength, minlength: f.minlength });
     } else if (f.type === 'file') {
       input = h('input', { ...common, type: 'file', accept: f.accept });
     } else {
-      input = h('input', { ...common, type: f.type || 'text', autocomplete: f.autocomplete || 'off', min: f.min, max: f.max, step: f.step, maxlength: f.maxlength });
+      input = h('input', { ...common, type: f.type || 'text', autocomplete: f.autocomplete || 'off', min: f.min, max: f.max, step: f.step, maxlength: f.maxlength, minlength: f.minlength });
     }
     if (f.type !== 'file' && initial[f.name] !== undefined && initial[f.name] !== null) input.value = initial[f.name];
     inputs[f.name] = input;
@@ -238,10 +435,11 @@ export function buildForm(fields, initial = {}) {
       clear();
       const problems = [];
       for (const f of fields) {
-        if (f.required && (f.type === 'file' ? !inputs[f.name].files.length : !inputs[f.name].value.trim())) {
-          problems.push(`${f.label} is required.`);
+        const msg = fieldProblem(f, inputs[f.name]);
+        if (msg) {
+          problems.push(msg);
           inputs[f.name].setAttribute('aria-invalid', 'true');
-          errEls[f.name].textContent = `${f.label} is required.`; errEls[f.name].hidden = false;
+          errEls[f.name].textContent = msg; errEls[f.name].hidden = false;
         }
       }
       if (problems.length) { showErrors(problems); inputs[fields.find((f) => inputs[f.name].getAttribute('aria-invalid')).name].focus(); }
@@ -255,7 +453,7 @@ export function buildForm(fields, initial = {}) {
 export function formDialog({ title, intro, extra, fields, initial, submitLabel = 'Save', danger = false, onSubmit }) {
   const form = buildForm(fields, initial);
   const submit = h('button', { type: 'submit', class: `btn ${danger ? 'btn-danger' : 'btn-primary'}` }, submitLabel);
-  const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => dlg.close() }, 'Cancel');
+  const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => dlg.close() }, dismissLabel(submitLabel));
   form.el.append(h('div', { class: 'dialog-actions' }, cancel, submit));
   form.el.addEventListener('submit', async (e) => {
     e.preventDefault();

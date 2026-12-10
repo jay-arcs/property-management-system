@@ -15,9 +15,17 @@ const { client, check, summary, iso, has } = require('./helpers');
   };
   const applyFor = (who, unit, extra = {}) => who.call('POST', '/api/applications', { unit_id: unit, desired_start_date: iso(10), occupants: 2, remarks: 'Original remarks ' + uniq, ...extra });
   const approve = (id) => leasing.call('POST', `/api/applications/${id}/decide`, { decision: 'Approved' });
+  // CHANGED in P4: every page is read. The server sends at most 50 rows per page (limit=100 was cut to 50), and each
+  // run adds vacant test units, so a unit can be past the first page. This also keeps the "is NOT available" checks honest.
   const available = async (who, unit) => {
-    const r = await who.call('GET', '/api/available-units?limit=100');
-    return has(r.data.data, 'unit_id', unit);
+    const rows = [];
+    for (let page = 1; page < 100; page++) {
+      const r = await who.call('GET', `/api/available-units?limit=50&page=${page}`);
+      if (r.status !== 200) throw new Error(`available-units page ${page}: HTTP ${r.status}`);
+      rows.push(...r.data.data);
+      if (rows.length >= r.data.total || !r.data.data.length) break;
+    }
+    return has(rows, 'unit_id', unit);
   };
   const auditHas = async (action, id) => {
     const r = await admin.call('GET', `/api/admin/audit-logs?action=${action}&limit=50`);

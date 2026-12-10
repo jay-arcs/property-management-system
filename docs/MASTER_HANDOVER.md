@@ -16,12 +16,13 @@ Keep this file current after every major task. It is the single place a new Clau
 
 ## 2. Latest confirmed state (checked 2026-12-10)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `5d1b924` (P3), checked 2026-12-10.
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `e662c19` (P3 docs), checked 2026-12-10. Phase 4 changes are not committed yet (the owner commits).
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
 - P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
 - P2 Quick Should and Could items, 2026-12-10: no migration; all 10 smoke tests (including the new `smoke-p2`) and the 8-item browser checklist passed (owner-reported). Commit `84d8897`, pushed by the owner.
 - P3 Shared design system, 2026-12-10: front end only, three deliveries; all 10 smoke tests and each browser checklist passed after every delivery (owner-reported). Commit `5d1b924`, pushed by the owner.
+- Phase 4 Page-by-page polish, 2026-12-10: front end only, four deliveries; all 12 regular smoke tests and each browser checklist passed (owner-reported). Commit pending (by the owner).
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -33,6 +34,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - P1 Property access: Administrator-only ownership and property creation/archiving, Property access page, readiness rule for applications, complete picklists.
 - P2: restore archived property (Administrator) and unit (manager), safer archiving, held-unit rule, inspection reschedule with history, one-tenant notices, Tenants page, billing search.
 - P3: design tokens and layout helpers, grouped menu, role dashboards with "Needs your attention" and quick links, shared sign-in and registration layout, landing on tokens, `DESIGN_SYSTEM.md`.
+- Phase 4: page-by-page polish of every module screen with shared detail, list and feedback helpers; phone layout of filters and dialogs; clearer Record payment messages.
 
 ## 4. Roles (keep all seven)
 Administrator, Property Owner, Property Manager, Leasing Officer, Accountant, Maintenance Staff, Tenant.
@@ -58,7 +60,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | P4 | Property images (migration 011 `property_images`, files on disk, browser-side resize) | Not started |
 | P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
-| 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Next, plan to be approved |
+| 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (commit pending, by the owner) |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Not started |
 
 ## 6a. Notes for the next steps
@@ -68,6 +70,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Inspections (built, P2): history goes to `record_history` (`inspection_id`); reschedule is `PUT /api/inspections/:id` (manager, reason required).
 - Tenants page (built, P2): `frontend/js/pages/tenants.js`; it uses the `tenantId` filter on leases and applications, which only narrows the normal visibility rule.
 - Design system (built, P3): tokens and layout helpers in `css/app.css` (no raw colours or fixed inline styles outside `:root`); menu groups from `nav.group` and `NAV_GROUPS` in `app.js`; dashboards built only from `/api/dashboard` data (`ATTENTION` and `QUICK` in `pages/dashboard.js`, links only when `canAccess` allows the path); sign-in and registration frame from `js/authLayout.js`. Check contrast when adding colours.
+- Page polish (built, Phase 4): list pages use `filterBar`, `resultsCount` and `listEmpty`; detail pages use `pageHeader({ status })`, `textBlock` and `historyList`; buttons that send a request use `actionButton` or `runAction`. See `DESIGN_SYSTEM.md` sections 11 to 13. `historyList` with `tenantView` must keep hiding reasons, old and new values and staff details from tenants.
+- Smoke tests: the regular list is 12 tests (admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, properties, property-access, registration). `smoke-mfa` needs `MFA_REQUIRED=true` and is run in Phase 5. List APIs return at most 50 rows per page, so tests must read every page.
 - Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
@@ -98,6 +102,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Demo data: Tomas (tenant2) has an Active lease on unit 102 (lease 13). Tests must not assume he has no lease.
 - Test label "a 10-year-old applicant" in `smoke-registration.js` is inaccurate (cosmetic).
 - Maintenance: old requests have no history and no title (they show their category). Same for old complaints.
+- Found in Phase 4 (backend gaps, not fixed; see `FUTURE_REQUIREMENTS.md` FR-5): assigning a complaint sends no notification; the Leasing Officer dashboard has no complaint counts and the manager dashboard counts all open complaints, not "assigned to me"; advance payments are not possible; some list filters are missing.
+- Pager text "Page x of y (n results)" repeats part of the new results line (cosmetic).
 
 ## 8. Before the final demo
 - Set `MFA_REQUIRED=true` and enroll all seven demo roles.

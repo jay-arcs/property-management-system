@@ -1,5 +1,6 @@
 import { get, post, put, qs, ApiError, getAll } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section, listHref, rememberList } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, alertBox, section, listHref, rememberList,
+  actionButton, runAction, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -23,31 +24,31 @@ async function renderList(ctx) {
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const showTenant = ctx.user.role !== 'Tenant', staff = STAFF.includes(ctx.user.role);
   const res = await get('/api/leases' + qs({ status: q.status, expiring: q.expiring === 'true' ? 'true' : '', page, limit: 10 }));
-  const sid = nextId('st'), eid = nextId('ex');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter leases' },
-    h('div', { class: 'field' }, h('label', { for: sid }, 'Status'),
-      h('select', { id: sid, name: 'status', value: q.status || '' }, h('option', { value: '' }, 'All statuses'), STATUSES.map((s) => h('option', { value: s }, s)))),
-    h('div', { class: 'check' }, h('input', { id: eid, name: 'expiring', type: 'checkbox', checked: q.expiring === 'true' }), h('label', { for: eid }, 'Expiring soon only')),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply filter'),
-      h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/leases') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/leases' + qs({ status: filters.status.value, expiring: filters.expiring.checked ? 'true' : '' })); });
-
+  const filters = filterBar({ label: 'Filter leases', path: '/leases', query: q, fields: [
+    { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
+    { name: 'expiring', label: 'Expiring soon only', kind: 'check' },
+  ] });
+  const filtered = isFiltered(q, ['status', 'expiring']), noun = ['lease', 'leases'];
+  const open = (l, text) => h('a', { href: `#/leases/${l.lease_id}` }, text);
   const table = res.data.length ? dataTable({
     caption: 'Leases',
     columns: [
-      ...(showTenant ? [{ label: 'Tenant', key: 'tenant_name' }] : []),
-      { label: 'Unit', render: (l) => h('a', { href: `#/leases/${l.lease_id}` }, `Unit ${l.unit_number}`) },
+      // The first column opens the lease: the tenant for staff, owners and accountants, the unit for the tenant.
+      ...(showTenant ? [{ label: 'Tenant', render: (l) => open(l, l.tenant_name) }] : []),
+      { label: 'Unit', render: (l) => (showTenant ? `Unit ${l.unit_number}` : open(l, `Unit ${l.unit_number}`)) },
       { label: 'Property', render: (l) => `${l.property}, ${l.building}` },
       { label: 'Term', render: (l) => `${fmtDate(l.start_date)} – ${fmtDate(l.end_date)}` },
       { label: 'Monthly rent', align: 'end', render: (l) => money(l.monthly_rent) },
       { label: 'Status', render: (l) => statusBadge(l.status) },
       { label: 'Time left', render: (l) => (l.status === 'Active' ? `${l.days_left} days` : null) },
     ], rows: res.data })
-    : emptyState({ title: 'No leases found', text: q.status || q.expiring ? 'Try different filters.' : 'Leases will appear here once they are created.' });
+    : listEmpty({ filtered, total: res.total, path: '/leases', query: q, noun,
+        title: 'No leases yet', text: showTenant ? 'Leases will appear here once they are created.' : 'Your lease will appear here once the leasing office prepares it.' });
   return h('div', null,
     pageHeader({ title: 'Leases', description: showTenant ? 'Lease agreements on the properties you can see.' : 'Your lease agreements.',
-      actions: staff ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => newLease(ctx) }, icon('plus', { size: 18 }), 'New lease')] : [] }),
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/leases' + qs({ ...q, page: n })) }));
+      actions: staff ? [actionButton({ label: 'New lease', icon: 'plus', kind: 'primary', onClick: () => newLease(ctx) })] : [] }),
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/leases' + qs({ ...q, page: n })) }));
 }
 
 async function newLease(ctx) {
@@ -79,17 +80,17 @@ async function renderDetail(ctx) {
   ]);
   ctx.setTitle(`Lease for unit ${l.unit_number}`);
   const iPrepared = String(l.prepared_by) === String(ctx.user.id);
-  const run = async (fn, msg) => { try { await fn(); toast(msg); ctx.reload(); } catch (e) { toast(e.message, 'error'); } };
+  const run = (fn, msg) => runAction(fn, msg, ctx.reload);
 
   const actions = [], notes = [];
   if (staff && l.status === 'Draft') {
     actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editLease(ctx, l) }, icon('edit', { size: 18 }), 'Edit draft'));
-    actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => run(() => post(`/api/leases/${l.lease_id}/submit`), 'Submitted for approval.') }, 'Submit for approval'));
+    actions.push(actionButton({ label: 'Submit for approval', kind: 'primary', onClick: () => run(() => post(`/api/leases/${l.lease_id}/submit`), 'Submitted for approval.') }));
   }
   if (l.status === 'Pending Approval' && staff) {
-    if (isMgr && !iPrepared) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: async () => {
-      if (await confirmDialog({ title: 'Approve this lease?', message: 'Once approved, the lease is locked. Changes after that need an approved amendment.', confirmLabel: 'Approve lease' })) run(() => post(`/api/leases/${l.lease_id}/approve`), 'Lease approved.');
-    } }, icon('check', { size: 18 }), 'Approve lease'));
+    if (isMgr && !iPrepared) actions.push(actionButton({ label: 'Approve lease', icon: 'check', kind: 'primary', onClick: async () => {
+      if (await confirmDialog({ title: 'Approve this lease?', message: 'Once approved, the lease is locked. Changes after that need an approved amendment.', confirmLabel: 'Approve lease' })) await run(() => post(`/api/leases/${l.lease_id}/approve`), 'Lease approved.');
+    } }));
     else if (isMgr) notes.push(alertBox('info', 'You prepared this lease, so a different property manager must approve it.'));
     else notes.push(alertBox('info', 'This lease is waiting for a property manager to approve it.'));
   }
@@ -100,7 +101,6 @@ async function renderDetail(ctx) {
   if (!['Draft'].includes(l.status) && l.approved_at) notes.push(alertBox('info', 'This lease is approved and locked. Rent and end date can only change through an approved amendment.'));
 
   const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
-    h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(l.status))),
     role !== 'Tenant' ? h('div', null, h('dt', null, 'Tenant'), h('dd', null, l.tenant_name)) : null,
     h('div', null, h('dt', null, 'Unit'), h('dd', null, `${l.unit_number}, ${l.building}`)),
     h('div', null, h('dt', null, 'Property'), h('dd', null, l.property)),
@@ -111,7 +111,7 @@ async function renderDetail(ctx) {
     h('div', null, h('dt', null, 'Rent due day'), h('dd', null, `Day ${l.rent_due_day} of each month`)),
     l.approved_at ? h('div', null, h('dt', null, 'Approved'), h('dd', null, fmtDateTime(l.approved_at))) : null,
     l.terminated_at ? h('div', null, h('dt', null, 'Terminated'), h('dd', null, fmtDateTime(l.terminated_at))) : null),
-    l.termination_reason ? h('p', { class: 'mt-4' }, h('strong', null, 'Reason: '), l.termination_reason) : null);
+    textBlock('Reason for termination', l.termination_reason));
 
   const amendSection = section('Amendments', amendments.length ? dataTable({
     caption: 'Lease amendments',
@@ -123,8 +123,8 @@ async function renderDetail(ctx) {
       ...(isMgr ? [{ label: 'Actions', actions: true, align: 'end', render: (a) => {
         if (a.approved_at) return null;
         if (String(a.requested_by) === String(ctx.user.id)) return h('span', { class: 'muted' }, 'Needs another approver');
-        return h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'aria-label': `Approve amendment requested on ${fmtDate(a.created_at)}`,
-          onClick: () => run(() => post(`/api/amendments/${a.amendment_id}/approve`), 'Amendment approved and applied.') }, 'Approve');
+        return actionButton({ label: 'Approve', kind: 'primary', size: 'sm', ariaLabel: `Approve amendment requested on ${fmtDate(a.created_at)}`,
+          onClick: () => run(() => post(`/api/amendments/${a.amendment_id}/approve`), 'Amendment approved and applied.') });
       } }] : []),
     ], rows: amendments }) : h('p', { class: 'muted' }, 'No amendments.'));
 
@@ -141,10 +141,10 @@ async function renderDetail(ctx) {
       ], rows: contracts.data }) : h('p', { class: 'muted' }, 'No contract documents yet. Uploaded versions are kept permanently.')) : null;
 
   return h('div', null,
-    pageHeader({ title: `Lease for unit ${l.unit_number}`, description: `${l.property}${role !== 'Tenant' ? ' · ' + l.tenant_name : ''}`, actions,
+    pageHeader({ title: `Lease for unit ${l.unit_number}`, description: `${l.property}${role !== 'Tenant' ? ' · ' + l.tenant_name : ''}`, actions, status: statusBadge(l.status),
       back: { href: listHref('/leases'), label: 'Back to leases' },
       breadcrumbs: [{ label: 'Leases', href: listHref('/leases') }, { label: `Unit ${l.unit_number}` }] }),
-    notes, info, h('div', { class: 'mt-8' }, amendSection), contractSection);
+    notes, info, h('div', { class: 'mt-8' }, amendSection), contractSection ? h('div', { class: 'mt-8' }, contractSection) : null);
 }
 
 function editLease(ctx, l) {

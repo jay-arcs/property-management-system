@@ -302,5 +302,44 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## 2026-12-10: Phase 4 Page-by-page polish (no migration, front end only): DONE (tested by owner 2026-12-10)
+
+**Decisions (owner, approved).**
+- Front-end polish only. All functionality, API behaviour, role permissions, property restrictions, business rules and authentication flows stay as they were. No new features, no backend or database changes.
+- Four deliveries, each tested and approved by the owner before the next. Each screen belongs to one delivery only (the Registrations list and detail are in Delivery 4).
+- Detail pages share one pattern, but each module keeps the fields that matter for its purpose.
+- Feedback is the same on every screen: success and error messages, form validation, loading states, confirmation for destructive actions, and protection against double submission.
+- When the activity-history helpers were merged, the tenant view had to stay exactly the same: tenants never see internal reasons, old and new values, or administrative details.
+- Missing filters and other improvements are recorded in `FUTURE_REQUIREMENTS.md` (FR-5), not built. Automatic browser testing: left out (owner decision).
+
+**Shared helpers added to `ui.js`** (pages no longer keep their own copies):
+- Detail pages: `pageHeader({ status })` (status badge beside the title, with "Status:" for screen readers), `textBlock` (long text such as findings, notes, reasons; hidden when empty), `historyList` (one activity-history list for all modules; output compared with the four old copies, 14 of 14 cases identical, including the tenant view).
+- Feedback: `actionButton` (shows busy state and ignores a second click while the request runs), `runAction` (error toast on failure), form validation messages for required fields, minimum length and number ranges, `dismissLabel` (the cancel button says "Go back" when the action itself is called "Cancel ...").
+- Lists: `filterBar` (search, select, checkbox and date fields; "Search" or "Apply" and "Reset"), `resultsCount` ("Showing 1-50 of 120 matching leases"), `listEmpty` (different messages for "nothing yet", "no matches, reset filters" and "nothing on this page"), `isFiltered`, `tabNav`. `stayOnApply` keeps the screen at the filter after Apply or Reset (used on Property access).
+- Other: `tempPasswordDialog` (shared by Users and Registrations, same output), `opts`, `localToday`, `shortValue`, `monthLabel`, `stripSpaces`, `closeDialog`.
+
+**Delivery 1: detail pages.** Applications, Complaints, Maintenance, Inspections, Leases, Properties: status beside the title, long text in text blocks, shared activity history, request buttons with a busy state, minimum title length 3 (same as the server). Maintenance work notes moved above the history.
+
+**Delivery 2: list pages.** Applications, Available units, Complaints, Maintenance, Inspections, Leases, Properties, Tenants: shared filter bar, results line and empty messages. Staff see the applicant or tenant name as the link in the first column. Properties: "Archived properties only" filter and the "Archived" badge (was "Closed"). Role-specific empty messages.
+
+**Delivery 3: Billing, Reports, Notices, Dashboard.** Billing tabs, filter bar and busy buttons (Record payment, new bills, Pay, Void). Record payment says which bill is over its balance, and explains when money is left over with no other unpaid bill. Payment details show the status and the reversal reason. Reports: date filter and results line; the overdue section says that it ignores the period. Notices: "All" and "Unread only" tabs, busy buttons. Dashboard uses the shared `monthLabel`; the owner "no properties" text now says to ask the Administrator.
+
+**Delivery 4: Administration and account.** Users, Property access, Audit log, Settings, Registrations, Account: shared filter bar, results line, empty messages and busy buttons; shared temporary-password dialog; Deactivate asks for confirmation with "Deactivate account". Phone layout: dialogs use less padding and full-width buttons, filter fields are full width, the Record payment rows stack, long names and text wrap.
+
+**Files added:** none.
+**Files modified:** `frontend/css/app.css`, `frontend/js/ui.js`, `frontend/js/pages/account.js`, `admin.js`, `applications.js`, `billing.js`, `complaints.js`, `dashboard.js`, `inspections.js`, `leases.js`, `maintenance.js`, `notices.js`, `properties.js`, `registrations.js`, `tenants.js`, `tests/smoke-applications.js`, `tests/smoke-leasing.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/DESIGN_SYSTEM.md`, `docs/FUTURE_REQUIREMENTS.md`.
+**Checks by Claude:** syntax check on every changed file (as ES modules); merged helpers compared with the old copies in Node (history 14/14, validation and buttons 19/19); list and detail pages rendered for every role in Node (156 + 160 + 60 renders, no errors); each role's menu unchanged (all seven roles); dashboard simulation for all seven roles with no missing data; no raw colours outside `:root`, no fixed inline styles, no helper copies or hand-built filter forms left, no request button without a busy guard.
+**Test result (owner-reported):** all 12 regular smoke tests passed (admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, properties, property-access, registration). The browser checklists of Deliveries 1 to 4 passed. `smoke-mfa` is not in the regular list: it needs `MFA_REQUIRED=true` and belongs to Phase 5.
+**Problems found during testing and fixed:**
+- A list page past the last page showed "nothing yet" (the server returns total 0 there); it now says "Nothing on this page" with a link to the first page.
+- Property access: Apply, Reset and the "Reset filters" link jumped to the top of the page; the screen now stays at the filter.
+- `smoke-leasing` and `smoke-applications` read only the first page of available units (the API returns at most 50 rows, and test data grows every run); both now read every page. Not an application bug.
+- The registration smoke test needs `REG_SUBMIT_MAX` and `REG_STATUS_MAX` raised when started with the other tests (server command corrected).
+**Owner questions answered:** a payment larger than the open bills cannot be recorded (existing server rule and database trigger; the message is now clearer); an approved application has no Cancel button once a lease exists from it (existing rule); complaint assignment sends no notification and the Leasing Officer dashboard has no complaint counts (existing backend gaps, recorded as FR-5).
+**Permissions:** unchanged; `PERMISSION_MATRIX.md` needs no update.
+**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+
+---
+
 ## Next
-Phase 4 (page-by-page UI/UX polish following `DESIGN_SYSTEM.md`) after the owner approves its plan. See `MASTER_HANDOVER.md` section 6.
+Phase 5 (integration, security and regression tests; `smoke-mfa` with `MFA_REQUIRED=true`), or one of the remaining P items (P4 property images, P5 lease workflows) if the owner chooses. Each needs its plan approved first. Improvements found in Phase 4 are listed in `FUTURE_REQUIREMENTS.md` (FR-5). See `MASTER_HANDOVER.md` section 6.

@@ -1,11 +1,9 @@
 import { get, post } from '../api.js';
-import { h, pageHeader, buildForm, toast, alertBox, formDialog, openDialog, fmtDate, nextId } from '../ui.js';
+import { h, pageHeader, buildForm, toast, alertBox, formDialog, openDialog, fmtDate, nextId, stripSpaces, closeDialog } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 import { qrBlock, recoveryCodesBlock } from '../mfaUi.js';
 
-const stripSpaces = (v) => String(v || '').replace(/\s+/g, '');
-const closeDialog = (e) => e.target.closest('dialog').close();
 
 // ---------------- Two-factor authentication card ----------------
 async function mfaCard(ctx) {
@@ -118,7 +116,7 @@ async function render(ctx) {
       ctx.state.clearMustChange();
       form.el.reset();
       if (wasLocked) go('/dashboard');
-    } catch (err) { form.showErrors([err.message]); }
+    } catch (err) { form.showErrors([err.message || 'Something went wrong. Please try again.']); }
     finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
   });
   const mfaSection = await mfaCard(ctx);

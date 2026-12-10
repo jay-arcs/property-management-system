@@ -1,12 +1,12 @@
 import { get, getAll, post, put, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, nextId, section, listHref, rememberList } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, section, listHref, rememberList,
+  opts, actionButton, runAction, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
 const READERS = ['Administrator', 'Property Owner', 'Property Manager', 'Leasing Officer', 'Accountant'];
 const PROPERTY_TYPES = ['Apartment', 'Condominium', 'Commercial', 'Mixed-Use'];
 const UNIT_TYPES = ['Studio', '1BR', '2BR', '3BR', 'Commercial', 'Other'];
-const opts = (list) => list.map((v) => ({ value: v, label: v }));
 const isManager = (u) => u.role === 'Property Manager';
 const isAdmin = (u) => u.role === 'Administrator';   // adds and archives properties, sets owners (decision P1b)
 
@@ -36,22 +36,14 @@ async function renderList(ctx) {
   const q = ctx.query;
   const page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/properties' + qs({ search: q.search, type: q.type, archived: q.archived === 'true' ? 'true' : '', page, limit: 10 }));
-
-  const sId = nextId('s'), tId = nextId('t'), aId = nextId('a');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter properties' },
-    h('div', { class: 'field' }, h('label', { for: sId }, 'Search'), h('input', { id: sId, name: 'search', type: 'search', value: q.search || '', placeholder: 'Name, address or city' })),
-    h('div', { class: 'field' }, h('label', { for: tId }, 'Type'),
-      h('select', { id: tId, name: 'type', value: q.type || '' }, h('option', { value: '' }, 'All types'), PROPERTY_TYPES.map((t) => h('option', { value: t }, t)))),
-    h('div', { class: 'check' }, h('input', { id: aId, name: 'archived', type: 'checkbox', checked: q.archived === 'true' }), h('label', { for: aId }, 'Show archived')),
-    h('div', { class: 'filters-actions' },
-      h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), 'Apply'),
-      h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/properties') }, 'Reset')));
-  filters.addEventListener('submit', (e) => {
-    e.preventDefault();
-    go('/properties' + qs({ search: filters.search.value.trim(), type: filters.type.value, archived: filters.archived.checked ? 'true' : '' }));
-  });
-
-  const actions = isAdmin(ctx.user) ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addPropertyDialog((id) => go(`/properties/${id}`)) }, icon('plus', { size: 18 }), 'Add property')] : [];
+  const filters = filterBar({ label: 'Filter properties', path: '/properties', query: q, fields: [
+    { name: 'search', label: 'Search', kind: 'search', placeholder: 'Name, address or city' },
+    { name: 'type', label: 'Type', kind: 'select', allLabel: 'All types', options: PROPERTY_TYPES },
+    // The API returns archived properties only (not active ones too) when this is ticked.
+    { name: 'archived', label: 'Archived properties only', kind: 'check' },
+  ] });
+  const filtered = isFiltered(q, ['search', 'type', 'archived']), noun = ['property', 'properties'];
+  const addButton = (withIcon, label) => actionButton({ label, icon: withIcon ? 'plus' : null, kind: 'primary', onClick: () => addPropertyDialog((id) => go(`/properties/${id}`)) });
   const table = res.data.length ? dataTable({
     caption: 'Properties',
     columns: [
@@ -61,14 +53,15 @@ async function renderList(ctx) {
       { label: 'Buildings', key: 'buildings', align: 'end' },
       { label: 'Units', key: 'units', align: 'end' },
       { label: 'Occupancy', align: 'end', render: (p) => (p.units ? `${p.occupied_units} of ${p.units} (${Math.round((p.occupied_units / p.units) * 100)}%)` : 'No units') },
-      { label: 'Status', render: (p) => (p.archived_at ? statusBadge('Closed') : statusBadge('Active')) },
+      { label: 'Status', render: (p) => (p.archived_at ? statusBadge('Archived') : statusBadge('Active')) },
     ], rows: res.data })
-    : emptyState({ title: 'No properties found', text: q.search || q.type ? 'Try different filters.' : 'There are no properties to show yet.',
-        action: isAdmin(ctx.user) && !q.search ? h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addPropertyDialog((id) => go(`/properties/${id}`)) }, 'Add your first property') : null });
+    : listEmpty({ filtered, total: res.total, path: '/properties', query: q, noun,
+        title: 'No properties yet', text: isAdmin(ctx.user) ? 'Add a property, then choose its owner and manager.' : 'Properties you are given access to will appear here.',
+        action: isAdmin(ctx.user) ? addButton(false, 'Add your first property') : null });
 
   return h('div', null,
-    pageHeader({ title: 'Properties', description: 'Buildings and units you can see.', actions }),
-    filters, table,
+    pageHeader({ title: 'Properties', description: 'Buildings and units you can see.', actions: isAdmin(ctx.user) ? [addButton(true, 'Add property')] : [] }),
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), table,
     pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/properties' + qs({ ...q, page: n })) }));
 }
 
@@ -104,23 +97,22 @@ async function renderDetail(ctx) {
   const canEdit = isManager(ctx.user) && !p.archived_at;
   const actions = [];
   if ((canEdit || isAdmin(ctx.user)) && !p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editProperty(ctx, p) }, icon('edit', { size: 18 }), 'Edit'));
-  if (isAdmin(ctx.user) && !p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => archiveProperty(ctx, p) }, icon('archive', { size: 18 }), 'Archive'));
-  if (isAdmin(ctx.user) && p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => restoreProperty(ctx, p) }, icon('refresh', { size: 18 }), 'Restore'));
+  if (isAdmin(ctx.user) && !p.archived_at) actions.push(actionButton({ label: 'Archive', icon: 'archive', onClick: () => archiveProperty(ctx, p) }));
+  if (isAdmin(ctx.user) && p.archived_at) actions.push(actionButton({ label: 'Restore', icon: 'refresh', kind: 'primary', onClick: () => restoreProperty(ctx, p) }));
 
   const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Type'), h('dd', null, p.property_type)),
     h('div', null, h('dt', null, 'Address'), h('dd', null, `${p.address_line}, ${p.city}`)),
     h('div', null, h('dt', null, 'Owner'), h('dd', null, p.owner_name || h('span', { class: 'muted' }, 'Not set (the Administrator assigns the owner)'))),
-    h('div', null, h('dt', null, 'Status'), h('dd', null, p.archived_at ? statusBadge('Closed') : statusBadge('Active'))),
     p.archived_at ? h('div', null, h('dt', null, 'Archived on'), h('dd', null, fmtDate(p.archived_at))) : null),
-    p.description ? h('p', { class: 'mt-4' }, p.description) : null);
+    textBlock('Description', p.description));
 
   const buildingSections = buildings.length ? buildings.map((b, i) => buildingCard(ctx, p, b, unitLists[i].data, canEdit))
     : [emptyState({ title: 'No buildings yet', text: canEdit ? 'Add a building, then add its units.' : isAdmin(ctx.user) ? 'The assigned property manager adds the buildings and units.' : 'Buildings will appear here once they are added.',
         action: canEdit ? h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addBuilding(ctx, p) }, 'Add building') : null })];
 
   return h('div', null,
-    pageHeader({ title: p.name, description: `${p.property_type} in ${p.city}`, actions,
+    pageHeader({ title: p.name, description: `${p.property_type} in ${p.city}`, actions, status: p.archived_at ? statusBadge('Archived') : statusBadge('Active'),
       back: { href: listHref('/properties'), label: 'Back to properties' },
       breadcrumbs: [{ label: 'Properties', href: listHref('/properties') }, { label: p.name }] }),
     info,
@@ -143,7 +135,7 @@ function archivedSection(ctx, units, canEdit) {
         { label: 'Monthly rent', align: 'end', render: (u) => money(u.rental_rate) },
         { label: 'Archived on', render: (u) => fmtDate(u.archived_at) },
         ...(canEdit ? [{ label: 'Actions', actions: true, align: 'end', render: (u) => h('div', { class: 'cell-actions' },
-          h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Restore unit ${u.unit_number}`, onClick: () => restoreUnit(ctx, u) }, 'Restore')) }] : []),
+          actionButton({ label: 'Restore', kind: 'ghost', size: 'sm', ariaLabel: `Restore unit ${u.unit_number}`, onClick: () => restoreUnit(ctx, u) })) }] : []),
       ], rows: units }));
 }
 
@@ -162,7 +154,7 @@ function buildingCard(ctx, p, b, units, canEdit) {
       { label: 'Status', render: (u) => statusBadge(u.effective_status) },
       ...(canEdit ? [{ label: 'Actions', actions: true, align: 'end', render: (u) => h('div', { class: 'cell-actions' },
         h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Edit unit ${u.unit_number}`, onClick: () => editUnit(ctx, u) }, 'Edit'),
-        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Archive unit ${u.unit_number}`, onClick: () => archiveUnit(ctx, u) }, 'Archive')) }] : []),
+        actionButton({ label: 'Archive', kind: 'ghost', size: 'sm', ariaLabel: `Archive unit ${u.unit_number}`, onClick: () => archiveUnit(ctx, u) })) }] : []),
     ], rows: units })
     : h('p', { class: 'muted' }, 'No units in this building yet.');
   return h('div', { class: 'building' }, head, body);
@@ -177,18 +169,15 @@ function editProperty(ctx, p) {
 }
 async function archiveProperty(ctx, p) {
   if (!(await confirmDialog({ title: 'Archive this property?', message: `"${p.name}" will be hidden from active lists. A property cannot be archived while any of its units has an active, draft or pending lease, or an open or approved application.`, confirmLabel: 'Archive property', danger: true }))) return;
-  try { await post(`/api/properties/${p.property_id}/archive`); toast('Property archived.'); go('/properties'); }
-  catch (e) { toast(e.message, 'error'); }
+  await runAction(() => post(`/api/properties/${p.property_id}/archive`), 'Property archived.', () => go('/properties'));
 }
 async function restoreProperty(ctx, p) {
   if (!(await confirmDialog({ title: 'Restore this property?', message: `"${p.name}" will be active again. Its units are only offered to applicants if a property manager is assigned and no lease or application still holds them.`, confirmLabel: 'Restore property' }))) return;
-  try { await post(`/api/properties/${p.property_id}/restore`); saved(ctx, 'Property restored.'); }
-  catch (e) { toast(e.message, 'error'); }
+  await runAction(() => post(`/api/properties/${p.property_id}/restore`), 'Property restored.', ctx.reload);
 }
 async function restoreUnit(ctx, u) {
   if (!(await confirmDialog({ title: `Restore unit ${u.unit_number}?`, message: 'The unit comes back with its saved status. It is not offered to applicants while a lease or application still holds it.', confirmLabel: 'Restore unit' }))) return;
-  try { await post(`/api/units/${u.unit_id}/restore`); saved(ctx, 'Unit restored.'); }
-  catch (e) { toast(e.message, 'error'); }
+  await runAction(() => post(`/api/units/${u.unit_id}/restore`), 'Unit restored.', ctx.reload);
 }
 function addBuilding(ctx, p) {
   formDialog({ title: 'Add building', fields: buildingFields, submitLabel: 'Add building',
@@ -208,8 +197,7 @@ function editUnit(ctx, u) {
 }
 async function archiveUnit(ctx, u) {
   if (!(await confirmDialog({ title: `Archive unit ${u.unit_number}?`, message: 'The unit will no longer be offered to applicants. A unit cannot be archived while it has an active, draft or pending lease, or an open or approved application.', confirmLabel: 'Archive unit', danger: true }))) return;
-  try { await post(`/api/units/${u.unit_id}/archive`); saved(ctx, 'Unit archived.'); }
-  catch (e) { toast(e.message, 'error'); }
+  await runAction(() => post(`/api/units/${u.unit_id}/archive`), 'Unit archived.', ctx.reload);
 }
 
 export const routes = [

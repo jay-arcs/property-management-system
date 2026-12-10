@@ -1,5 +1,5 @@
 import { get, qs } from '../api.js';
-import { h, money, fmtDate, fmtDateTime, section, emptyState, dataTable, statusBadge, pageHeader, alertBox } from '../ui.js';
+import { h, money, fmtDate, fmtDateTime, section, emptyState, dataTable, statusBadge, pageHeader, alertBox, monthLabel } from '../ui.js';
 import { stackedBar, barChart } from '../charts.js';
 import { canAccess } from '../router.js';
 import { icon } from '../icons.js';
@@ -17,7 +17,6 @@ function statCard(user, { label, value, hint, href, tone }) {
 }
 const stats = (user, items) => h('ul', { class: 'stat-grid' }, items.map((i) => h('li', null, statCard(user, i))));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const monthLabel = (ym) => { const [y, m] = ym.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString('en-PH', { month: 'short', year: '2-digit' }); };
 const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'; };
 
 function unitsBlock(u) {
@@ -80,7 +79,7 @@ const VIEWS = {
     ];
   },
   'Property Owner'(u, d) {
-    if (!d.portfolio.properties) return [emptyState({ title: 'No properties linked to your account', text: 'Ask the property manager to link your properties to you.' })];
+    if (!d.portfolio.properties) return [emptyState({ title: 'No properties linked to your account', text: 'Ask the Administrator to link your properties to you.' })];
     return [
       section('Portfolio', stats(u, [
         { label: 'Properties', value: d.portfolio.properties, href: '/properties' }, { label: 'Buildings', value: d.portfolio.buildings },

@@ -1,5 +1,6 @@
 import { get, post, put, qs, getAll } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline, listHref, rememberList } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, formDialog, toast, fmtDate, fmtDateTime, alertBox, section, timeline, listHref, rememberList,
+  historyList, textBlock, actionButton, opts, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -7,21 +8,18 @@ const ROLES = ['Tenant', 'Property Manager', 'Leasing Officer'];
 const CATEGORIES = ['Noise', 'Neighbor', 'Facilities', 'Billing', 'Staff', 'Other'];
 const STATUSES = ['Open', 'Under Review', 'Resolved', 'Closed', 'Withdrawn'];
 const CLOSED = ['Resolved', 'Closed', 'Withdrawn'];
-const opts = (list) => list.map((v) => ({ value: v, label: v }));
 const FIELD_LABELS = { title: 'Title', category: 'Category', description: 'Description', status: 'Status', assigned_to: 'Assigned to' };
-const short = (v) => { const s = v === null || v === undefined || v === '' ? 'none' : String(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
 
 async function renderList(ctx) {
   rememberList('/complaints');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), tenant = ctx.user.role === 'Tenant';
   const res = await get('/api/complaints' + qs({ search: q.search, status: q.status, page, limit: 10 }));
-  const tid = nextId('q'), sid = nextId('s');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter complaints' },
-    h('div', { class: 'field' }, h('label', { for: tid }, 'Search'), h('input', { id: tid, name: 'search', type: 'search', value: q.search || '', placeholder: tenant ? 'Title, category or unit' : 'Title, tenant, unit or property' })),
-    h('div', { class: 'field' }, h('label', { for: sid }, 'Status'), h('select', { id: sid, name: 'status', value: q.status || '' }, h('option', { value: '' }, 'All statuses'), STATUSES.map((s) => h('option', { value: s }, s)))),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), 'Apply'), h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/complaints') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/complaints' + qs({ search: filters.search.value.trim(), status: filters.status.value })); });
-  const filtered = q.search || q.status;
+  const filters = filterBar({ label: 'Filter complaints', path: '/complaints', query: q, fields: [
+    { name: 'search', label: 'Search', kind: 'search', placeholder: tenant ? 'Title, category or unit' : 'Title, tenant, unit or property' },
+    { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
+  ] });
+  const filtered = isFiltered(q, ['search', 'status']), noun = ['complaint', 'complaints'];
+  const fileButton = (withIcon) => actionButton({ label: 'File a complaint', icon: withIcon ? 'plus' : null, kind: 'primary', onClick: () => file(ctx) });
   const table = res.data.length ? dataTable({
     caption: 'Complaints',
     columns: [
@@ -34,14 +32,17 @@ async function renderList(ctx) {
         h('a', { class: 'btn btn-ghost btn-sm', href: `#/complaints/${c.complaint_id}`, 'aria-label': `View complaint ${c.title}` }, 'View'),
         c.can_edit ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Edit complaint ${c.title}`, onClick: () => editComplaint(ctx, c) }, 'Edit') : null) },
     ], rows: res.data })
-    : emptyState({ title: 'No complaints', text: filtered ? 'Try different filters.' : tenant ? 'You have not filed any complaints.' : 'No complaints have been filed.' });
+    : listEmpty({ filtered, total: res.total, path: '/complaints', query: q, noun,
+        title: 'No complaints yet', text: tenant ? 'You have not filed any complaints.' : 'No complaints have been filed at your properties.',
+        action: tenant ? fileButton(false) : null });
   return h('div', null,
     pageHeader({ title: 'Complaints', description: tenant ? 'Complaints you have filed and the responses to them.' : 'Review, respond to and resolve tenant complaints.',
-      actions: tenant ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => file(ctx) }, icon('plus', { size: 18 }), 'File a complaint')] : [] }),
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/complaints' + qs({ ...q, page: n })) }));
+      actions: tenant ? [fileButton(true)] : [] }),
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/complaints' + qs({ ...q, page: n })) }));
 }
 
-const titleField = { name: 'title', label: 'Short title', required: true, maxlength: 150, hint: 'For example: Loud music every night. At least 3 characters.' };
+const titleField = { name: 'title', label: 'Short title', required: true, minlength: 3, maxlength: 150, hint: 'For example: Loud music every night. At least 3 characters.' };
 
 async function file(ctx) {
   let leases;
@@ -85,15 +86,6 @@ function withdraw(ctx, c) {
     onSubmit: async (v) => { await post(`/api/complaints/${c.complaint_id}/withdraw`, v); toast('Complaint withdrawn.'); ctx.reload(); } });
 }
 
-function historyList(items, tenantView) {
-  if (!items.length) return h('p', { class: 'muted' }, 'No activity has been recorded for this complaint. Complaints filed before history was added have none.');
-  return h('ul', { class: 'timeline' }, items.map((i) => h('li', null,
-    h('p', { class: 'timeline-meta' }, h('strong', null, tenantView ? i.actor : (i.actor_name || 'System')), ' · ', h('time', { datetime: i.created_at }, fmtDateTime(i.created_at))),
-    h('p', null, i.summary),
-    !tenantView && i.reason ? h('p', { class: 'muted' }, `Reason: ${i.reason}`) : null,
-    !tenantView && i.changes ? h('ul', { class: 'plain-list' }, Object.entries(i.changes).map(([k, ch]) => h('li', { class: 'muted' }, `${FIELD_LABELS[k] || k}: ${short(ch.from)} → ${short(ch.to)}`))) : null)));
-}
-
 async function renderDetail(ctx) {
   const { data: c } = await get(`/api/complaints/${ctx.params.id}`);
   const role = ctx.user.role, isMgr = role === 'Property Manager', staff = role !== 'Tenant', closed = CLOSED.includes(c.status);
@@ -103,7 +95,7 @@ async function renderDetail(ctx) {
   if (c.can_edit) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editComplaint(ctx, c) }, icon('edit', { size: 18 }), 'Edit complaint'));
   if (c.can_follow_up) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => followUp(ctx, c) }, 'Send follow-up'));
   if (c.can_withdraw) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => withdraw(ctx, c) }, 'Withdraw complaint'));
-  if (isMgr && !closed) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => assign(ctx, c) }, c.assigned_to ? 'Reassign' : 'Assign'));
+  if (isMgr && !closed) actions.push(actionButton({ label: c.assigned_to ? 'Reassign' : 'Assign', onClick: () => assign(ctx, c) }));
   if (staff && !closed) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => respond(ctx, c) }, 'Respond'));
   if (staff && !closed && (isMgr || mine)) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => resolve(ctx, c) }, icon('check', { size: 18 }), 'Resolve'));
 
@@ -114,23 +106,23 @@ async function renderDetail(ctx) {
   if (!staff && c.can_follow_up) notes.push(alertBox('info', 'Staff have responded. Your original complaint cannot be edited now, but you can send a follow-up message.'));
 
   return h('div', null,
-    pageHeader({ title: c.title, description: `${c.category} · unit ${c.unit_number}, ${c.property}`, actions,
+    pageHeader({ title: c.title, description: `${c.category} · unit ${c.unit_number}, ${c.property}`, actions, status: statusBadge(c.status),
       back: { href: listHref('/complaints'), label: 'Back to complaints' },
       breadcrumbs: [{ label: 'Complaints', href: listHref('/complaints') }, { label: c.title }] }),
     notes,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
-      h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(c.status))),
       h('div', null, h('dt', null, 'Category'), h('dd', null, c.category)),
       staff ? h('div', null, h('dt', null, 'Tenant'), h('dd', null, c.tenant_name)) : null,
       h('div', null, h('dt', null, 'Filed'), h('dd', null, fmtDateTime(c.created_at))),
       h('div', null, h('dt', null, 'Assigned to'), h('dd', null, c.assigned_to_name || 'Not assigned yet')),
       c.resolved_at ? h('div', null, h('dt', null, 'Closed'), h('dd', null, fmtDateTime(c.resolved_at))) : null,
       c.withdrawn_at ? h('div', null, h('dt', null, 'Withdrawn'), h('dd', null, fmtDateTime(c.withdrawn_at))) : null),
-      h('h2', { class: 'section-title mt-5' }, 'What was reported'), h('p', null, c.description),
-      c.resolution ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Outcome'), h('p', null, c.resolution)) : null,
-      c.withdrawal_reason ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Reason for withdrawing'), h('p', null, c.withdrawal_reason)) : null),
+      textBlock('What was reported', c.description),
+      textBlock('Outcome', c.resolution),
+      textBlock('Reason for withdrawing', c.withdrawal_reason)),
     h('div', { class: 'mt-8' }, section('Responses', timeline(c.responses.map((r) => ({ author: r.author_role === 'Tenant' ? `${r.author} (tenant follow-up)` : r.author, time: r.created_at, body: r.body })), 'No responses yet.'))),
-    h('div', { class: 'mt-8' }, section('Activity history', historyList(c.history || [], !staff))));
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(c.history || [], { tenantView: !staff, labels: FIELD_LABELS,
+      emptyText: 'No activity has been recorded for this complaint. Complaints filed before history was added have none.' }))));
 }
 
 async function assign(ctx, c) {

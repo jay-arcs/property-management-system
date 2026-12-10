@@ -273,6 +273,11 @@ a:hover {
   cursor: not-allowed;
 }
 
+/* P4: a button whose request is running (see actionButton and formDialog in ui.js) */
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -722,6 +727,26 @@ main:focus {
 .page-header h1 {
   font-size: var(--text-xl);
   line-height: 1.25;
+  overflow-wrap: anywhere;              /* P4: long names wrap instead of widening the page */
+}
+
+.page-header > div:first-child {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* P4: detail pages show the record's status beside the title. On narrow screens the badge wraps under it. */
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.page-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .page-header h1:focus {
@@ -959,7 +984,20 @@ textarea[aria-invalid="true"] {
 
 .filters-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* P4: when a filter is scrolled into view (filterBar stayOnApply), keep it clear of the sticky top bar */
+.filters {
+  scroll-margin-top: calc(var(--topbar-h) + var(--space-4));
+}
+
+/* P4: the line above a list ("Showing 11–20 of 23 complaints") */
+.results-count {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-2);
 }
 
 /* ---------- Alerts, empty, loading ---------- */
@@ -1369,6 +1407,16 @@ details.data-details summary {
   margin-top: var(--space-2);
 }
 
+/* P4: keep the line breaks the sender typed; long words wrap on phones */
+.notice > p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.notice h3 {
+  overflow-wrap: anywhere;
+}
+
 .plain-list {
   list-style: none;
   display: grid;
@@ -1495,6 +1543,11 @@ legend {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.timeline li > p {
+  white-space: pre-line;                /* P4: keep the line breaks people type in responses and notes */
 }
 
 .timeline-meta {
@@ -1757,6 +1810,43 @@ a.attention-item:hover {
     background: transparent;
     border: 0;
     box-shadow: none;
+  }
+
+  /* P4: on phones each filter takes the full width and Apply / Reset share one row of large buttons */
+  .filters .field {
+    flex-basis: 100%;
+  }
+
+  .filters-actions {
+    flex: 1 1 100%;
+  }
+
+  .filters-actions .btn {
+    flex: 1 1 0;
+  }
+
+  /* P4: dialogs on phones: less padding, long titles wrap, each button gets a full-width row (large tap target) */
+  .dialog-inner {
+    padding: var(--space-4);
+  }
+
+  .dialog-head h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-actions .btn {
+    flex: 1 1 100%;
+  }
+
+  /* P4: Record payment on phones: the bill name above, the amount box and "Full" below it at full width */
+  .alloc-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .alloc-row input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
   }
 }
 
@@ -2039,3 +2129,7 @@ a.attention-item:hover {
 .issue-list { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .auth-icon { display: inline-block; color: var(--accent); margin-bottom: var(--space-2); }
 .noscript-note { padding: var(--space-4); }
+
+/* P4: text typed by people on detail pages (textBlock in ui.js): keep line breaks, wrap long words */
+.text-block p { white-space: pre-line; overflow-wrap: anywhere; }
+.kv dd { overflow-wrap: anywhere; }

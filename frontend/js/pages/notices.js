@@ -1,6 +1,5 @@
 import { get, post, qs, getAll } from '../api.js';
-import { h, pageHeader, pager, statusBadge, emptyState, formDialog, toast, fmtDateTime, dataTable, section } from '../ui.js';
-import { icon } from '../icons.js';
+import { h, pageHeader, pager, statusBadge, formDialog, toast, fmtDateTime, dataTable, section, tabNav, actionButton, runAction, resultsCount, listEmpty } from '../ui.js';
 import { go } from '../router.js';
 
 const TYPES = ['General', 'Maintenance', 'Inspection', 'Rent Due', 'Lease Expiry'];
@@ -15,9 +14,9 @@ async function render(ctx) {
     isMgr ? get('/api/notices/sent') : Promise.resolve(null),
   ]);
 
-  const tabs = h('nav', { 'aria-label': 'Filter notices', class: 'btn-row mb-4' },
-    h('a', { class: `btn btn-sm ${unreadOnly ? 'btn-secondary' : 'btn-primary'}`, href: '#/notices', 'aria-current': unreadOnly ? null : 'page' }, 'All'),
-    h('a', { class: `btn btn-sm ${unreadOnly ? 'btn-primary' : 'btn-secondary'}`, href: '#/notices?unread=true', 'aria-current': unreadOnly ? 'page' : null }, 'Unread only'));
+  const tabs = tabNav({ label: 'Show notices', items: [
+    { href: '#/notices', label: 'All', current: !unreadOnly }, { href: '#/notices?unread=true', label: 'Unread only', current: unreadOnly }] });
+  const noun = unreadOnly ? ['unread notice', 'unread notices'] : ['notice', 'notices'];
 
   const list = res.data.length
     ? h('ul', { class: 'notice-list' }, res.data.map((n) => h('li', { class: 'notice', 'data-unread': n.read_at ? 'false' : 'true' },
@@ -25,15 +24,15 @@ async function render(ctx) {
           n.read_at ? null : statusBadge('Unread'), h('time', { datetime: n.created_at }, fmtDateTime(n.created_at))),
         h('p', null, n.body),
         n.read_at ? null : h('div', { class: 'notice-foot' },
-          h('button', { type: 'button', class: 'btn btn-secondary btn-sm', 'aria-label': `Mark "${n.title}" as read`,
-            onClick: async () => { try { await post(`/api/notices/${n.notice_id}/read`); window.dispatchEvent(new Event('notices-changed')); ctx.reload(); } catch (e) { toast(e.message, 'error'); } } },
-            icon('check', { size: 16 }), 'Mark as read')))))
-    : emptyState({ title: unreadOnly ? 'You are all caught up' : 'No notices yet', text: unreadOnly ? 'There are no unread notices.' : 'Notices about rent, leases, maintenance and inspections will appear here.' });
+          actionButton({ label: 'Mark as read', icon: 'check', size: 'sm', ariaLabel: `Mark "${n.title}" as read`,
+            onClick: () => runAction(() => post(`/api/notices/${n.notice_id}/read`), null, () => { window.dispatchEvent(new Event('notices-changed')); ctx.reload(); }) })))))
+    : listEmpty({ path: '/notices', query: q, noun, title: unreadOnly ? 'You are all caught up' : 'No notices yet',
+        text: unreadOnly ? 'There are no unread notices.' : 'Notices about rent, leases, maintenance and inspections will appear here.' });
 
   const parts = [
     pageHeader({ title: 'Notices', description: 'Messages about your rent, lease, maintenance and inspections.',
-      actions: isMgr ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => sendNotice(ctx) }, icon('plus', { size: 18 }), 'Send notice')] : [] }),
-    tabs, list, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/notices' + qs({ ...q, page: n })) }),
+      actions: isMgr ? [actionButton({ label: 'Send notice', icon: 'plus', kind: 'primary', onClick: () => sendNotice(ctx) })] : [] }),
+    tabs, resultsCount({ total: res.total, page, limit: res.limit, filtered: false, noun }), list, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/notices' + qs({ ...q, page: n })) }),
   ];
   if (sent) {
     parts.push(h('div', { class: 'mt-10' }, section('Notices you sent', sent.data.length

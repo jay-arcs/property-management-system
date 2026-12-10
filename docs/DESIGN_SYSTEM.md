@@ -1,7 +1,7 @@
 # Design System: Haven
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
-Phase 4 (page-by-page polish) and later phases follow these rules.
+Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
 
 ## 1. Ground rules
 - **Identity:** navy and teal. Do not add new brand colours.
@@ -89,6 +89,9 @@ Build screens from these helpers in `frontend/js/ui.js`. Their signatures are st
 | `openDialog`, `confirmDialog`, `formDialog`, `buildForm` | Dialogs and forms with built-in validation messages |
 | `toast(message, kind)`, `announce(text)` | Short messages; screen-reader announcements |
 | `rememberList`, `listHref`, `backButton` | Back behaviour for list and detail pages (add new lists to `LIST_PATHS`) |
+| `textBlock(title, text)`, `historyList(items, options)` | Long text on detail pages; activity history (section 11) |
+| `filterBar`, `resultsCount`, `listEmpty`, `isFiltered`, `tabNav` | List pages (section 12) |
+| `actionButton`, `runAction`, `tempPasswordDialog` | Request buttons and feedback (section 13) |
 
 CSS classes used with them: `.btn` with `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`, `.btn-sm`; `.icon-btn`; `.card`; `.stat-grid` and `.stat-card` (with `.tone-warn` or `.tone-danger`); `.kv` (key and value list); `.filters` (search and filter bar); `.tabs`; `.btn-row`; `.cell-actions`; `.badge-*`; `.alert-*`.
 
@@ -168,4 +171,36 @@ Rules:
 
 ## 10. Not part of the design system
 - Dark mode (decided: not in P3).
-- Page-by-page polish of the module screens is Phase 4. It must follow this document.
+- Automatic browser testing (decided: left out in Phase 4).
+
+## 11. Detail pages (Phase 4)
+Every detail page uses the same order. Each module still shows only the fields that matter for it.
+1. **Header:** `pageHeader({ title, back, breadcrumbs, status, actions })`. The status badge sits beside the title (screen readers hear "Status: ..."). Actions are the buttons the role may use now.
+2. **Main facts:** a `.kv` list in a card.
+3. **Long text:** `textBlock(title, text)` for descriptions, findings, notes and reasons. It returns nothing when the text is empty and keeps line breaks.
+4. **Related records** (contracts, units, responses, work notes), each in its own section with `.mt-8` between sections.
+5. **Activity history** last: `historyList(items, { emptyText, tenantView, labels, formatValue })`.
+
+Rules:
+- `historyList` with `tenantView: true` shows only who acted (as the server labels it for tenants), what happened and the date. Never show tenants internal reasons, old and new values, or staff and administrative details.
+- Long names and text must wrap on phones (the CSS already does this for headers, `.kv`, timelines, text blocks and notices).
+
+## 12. List pages (Phase 4)
+Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
+- `filterBar({ label, path, query, fields, keep, stayOnApply })`: field kinds `search`, `select`, `check` and `date`. The button says "Search" when the bar has only a search box, otherwise "Apply". "Reset" keeps the values in `keep` (for example the current tab). `stayOnApply: true` keeps the screen at the filter after Apply or Reset instead of jumping to the top; use it when the list sits low on the page.
+- `resultsCount({ total, page, limit, filtered, noun })`: "12 leases", "3 matching leases" or "Showing 51-100 of 120 leases".
+- `listEmpty({ filtered, total, path, query, keep, noun, title, text, action, stayLabel })` picks the message:
+  - page number above 1: "Nothing on this page" with a link to the first page (the server returns total 0 past the last page);
+  - filters in use: "No ... match these filters" with "Reset filters";
+  - otherwise the page's own "nothing yet" title and text, written for the role (for example tenant versus staff).
+- Only offer filters the API already supports. Missing filters are listed in `FUTURE_REQUIREMENTS.md` (FR-5).
+- On phones each filter field is full width and Apply and Reset share one row.
+
+## 13. Feedback (Phase 4)
+- **Buttons that send a request** use `actionButton({ label, icon, kind, onClick })` or `runAction(fn, success, after)`: the button is marked busy (`aria-busy`, `aria-disabled`), a second click is ignored until the request ends, success shows a toast, failure shows an error toast.
+- **Forms** (`buildForm`, `formDialog`) check before sending: required fields, minimum length (`minlength`, for example titles of at least 3 characters, the same as the server) and number ranges ("must be between 1 and 20", "must be a number"). The server still checks everything.
+- **Destructive actions** (archive, void, deactivate, cancel, withdraw) always ask first: `confirmDialog`, or a `formDialog` with `danger: true` when a reason must be entered, with a danger button that names the action (for example "Deactivate account").
+- **Dismiss button:** "Cancel", except when the action itself starts with "Cancel" (for example "Cancel inspection"); then it says "Go back", so two buttons never say "Cancel".
+- **Loading and errors:** `loading()` while a page loads; `errorState(err, retry)` when it fails.
+- **Temporary passwords** are shown only with `tempPasswordDialog` (Users and Registrations).
+- **Dialogs on phones:** smaller padding, the title wraps, and every button is full width.

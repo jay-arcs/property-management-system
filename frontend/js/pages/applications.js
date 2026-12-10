@@ -1,5 +1,6 @@
 import { get, post, put, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section, listHref, rememberList } from '../ui.js';
+import { h, pageHeader, dataTable, pager, statusBadge, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, alertBox, section, listHref, rememberList,
+  historyList, textBlock, actionButton, runAction, localToday as today, shortValue, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -7,15 +8,16 @@ const ROLES = ['Tenant', 'Property Manager', 'Leasing Officer'];
 const STAFF = ['Property Manager', 'Leasing Officer'];
 const STATUSES = ['Pending', 'Under Review', 'Approved', 'Rejected', 'Withdrawn', 'Cancelled'];
 const isStaff = (u) => STAFF.includes(u.role);
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);   // local date
 const FIELD_LABELS = { desired_start_date: 'Move-in date', occupants: 'Occupants', remarks: 'Remarks', status: 'Status' };
-const short = (v) => { const s = v === null || v === undefined || v === '' ? 'none' : String(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
+// History values: the move-in date is shown as a date; everything else as stored (cut to 80 characters).
+const historyValue = (k, v) => shortValue(k === 'desired_start_date' && v ? fmtDate(v) : v);
 
 // ---------------- available units ----------------
 async function renderUnits(ctx) {
   const page = Math.max(1, parseInt(ctx.query.page, 10) || 1);
   const res = await get('/api/available-units' + qs({ page, limit: 10 }));
-  const tenant = ctx.user.role === 'Tenant';
+  const tenant = ctx.user.role === 'Tenant', noun = ['unit', 'units'];
+  // No filters: the available-units API has none (recorded as a future improvement).
   const table = res.data.length ? dataTable({
     caption: 'Available units',
     columns: [
@@ -26,9 +28,11 @@ async function renderUnits(ctx) {
       ...(tenant ? [{ label: 'Actions', actions: true, align: 'end', render: (u) =>
         h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'aria-label': `Apply for unit ${u.unit_number} at ${u.property}`, onClick: () => apply(ctx, u) }, 'Apply') }] : []),
     ], rows: res.data })
-    : emptyState({ title: 'No units available right now', text: 'Check back soon. New units appear here as soon as they are free.' });
+    : listEmpty({ total: res.total, path: '/available-units', query: ctx.query, noun, title: 'No units available right now',
+        text: tenant ? 'Check back soon. New units appear here as soon as they are free.' : 'No units on your properties are open for applications right now.' });
   return h('div', null,
-    pageHeader({ title: 'Available units', description: tenant ? 'Choose a unit and send your application.' : 'Vacant units on your properties.' }),
+    pageHeader({ title: 'Available units', description: tenant ? 'Choose a unit and send your application.' : 'Units on your properties that tenants can apply for now.' }),
+    resultsCount({ total: res.total, page, limit: res.limit, filtered: false, noun }),
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/available-units' + qs({ page: n })) }));
 }
 
@@ -51,24 +55,20 @@ function apply(ctx, u) {
 // ---------------- list ----------------
 async function renderList(ctx) {
   rememberList('/applications');
-  const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), staff = isStaff(ctx.user);
+  const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), staff = isStaff(ctx.user), tenant = ctx.user.role === 'Tenant';
   const res = await get('/api/applications' + qs({ search: q.search, status: q.status, page, limit: 10 }));
-  const tid = nextId('q'), sid = nextId('st');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter applications' },
-    h('div', { class: 'field' }, h('label', { for: tid }, 'Search'),
-      h('input', { id: tid, name: 'search', type: 'search', value: q.search || '', placeholder: staff ? 'Applicant, unit, building or property' : 'Unit, building or property' })),
-    h('div', { class: 'field' }, h('label', { for: sid }, 'Status'),
-      h('select', { id: sid, name: 'status', value: q.status || '' }, h('option', { value: '' }, 'All statuses'), STATUSES.map((s) => h('option', { value: s }, s)))),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), 'Apply'),
-      h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/applications') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/applications' + qs({ search: filters.search.value.trim(), status: filters.status.value })); });
-
-  const filtered = q.search || q.status;
+  const filters = filterBar({ label: 'Filter applications', path: '/applications', query: q, fields: [
+    { name: 'search', label: 'Search', kind: 'search', placeholder: staff ? 'Applicant, unit, building or property' : 'Unit, building or property' },
+    { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
+  ] });
+  const filtered = isFiltered(q, ['search', 'status']), noun = ['application', 'applications'];
+  const open = (a, text) => h('a', { href: `#/applications/${a.application_id}` }, text);
   const table = res.data.length ? dataTable({
     caption: 'Rental applications',
     columns: [
-      ...(staff ? [{ label: 'Applicant', key: 'applicant_name' }] : []),
-      { label: 'Unit', render: (a) => h('a', { href: `#/applications/${a.application_id}` }, `Unit ${a.unit_number}`) },
+      // The first column opens the application: the applicant for staff, the unit for the tenant.
+      ...(staff ? [{ label: 'Applicant', render: (a) => open(a, a.applicant_name) }] : []),
+      { label: 'Unit', render: (a) => (staff ? `Unit ${a.unit_number}` : open(a, `Unit ${a.unit_number}`)) },
       { label: 'Property', render: (a) => `${a.property}, ${a.building}` },
       { label: 'Move-in', render: (a) => fmtDate(a.desired_start_date) }, { label: 'Submitted', render: (a) => fmtDate(a.submitted_at) },
       { label: 'Status', render: (a) => statusBadge(a.status) },
@@ -76,39 +76,31 @@ async function renderList(ctx) {
         h('a', { class: 'btn btn-ghost btn-sm', href: `#/applications/${a.application_id}`, 'aria-label': `View application for unit ${a.unit_number}` }, 'View'),
         a.can_edit ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Edit application for unit ${a.unit_number}`, onClick: () => editApplication(ctx, a) }, 'Edit') : null) },
     ], rows: res.data })
-    : emptyState({ title: 'No applications found', text: filtered ? 'Try different filters.' : (staff ? 'New applications will appear here.' : 'You have not applied for a unit yet.'),
-        action: ctx.user.role === 'Tenant' ? h('a', { class: 'btn btn-primary', href: '#/available-units' }, 'Browse available units') : null });
+    : listEmpty({ filtered, total: res.total, path: '/applications', query: q, noun,
+        title: 'No applications yet', text: staff ? 'New applications will appear here.' : 'You have not applied for a unit yet.',
+        action: tenant ? h('a', { class: 'btn btn-primary', href: '#/available-units' }, 'Browse available units') : null });
   return h('div', null,
     pageHeader({ title: 'Applications', description: staff ? 'Review and decide on rental applications.' : 'The status of your rental applications.',
-      actions: ctx.user.role === 'Tenant' ? [h('a', { class: 'btn btn-primary', href: '#/available-units' }, icon('plus', { size: 18 }), 'Apply for a unit')] : [] }),
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/applications' + qs({ ...q, page: n })) }));
+      actions: tenant ? [h('a', { class: 'btn btn-primary', href: '#/available-units' }, icon('plus', { size: 18 }), 'Apply for a unit')] : [] }),
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/applications' + qs({ ...q, page: n })) }));
 }
 
 // ---------------- detail ----------------
-function historyList(items, tenantView) {
-  if (!items.length) return h('p', { class: 'muted' }, 'No activity has been recorded for this application. Applications sent before history was added have none.');
-  return h('ul', { class: 'timeline' }, items.map((i) => h('li', null,
-    h('p', { class: 'timeline-meta' }, h('strong', null, tenantView ? i.actor : (i.actor_name || 'System')), ' · ', h('time', { datetime: i.created_at }, fmtDateTime(i.created_at))),
-    h('p', null, i.summary),
-    !tenantView && i.reason ? h('p', { class: 'muted' }, `Reason: ${i.reason}`) : null,
-    !tenantView && i.changes ? h('ul', { class: 'plain-list' }, Object.entries(i.changes).map(([k, ch]) => h('li', { class: 'muted' },
-      `${FIELD_LABELS[k] || k}: ${short(k === 'desired_start_date' && ch.from ? fmtDate(ch.from) : ch.from)} → ${short(k === 'desired_start_date' && ch.to ? fmtDate(ch.to) : ch.to)}`))) : null)));
-}
-
 async function renderDetail(ctx) {
   const { data: a } = await get(`/api/applications/${ctx.params.id}`);
   const staff = isStaff(ctx.user), tenant = ctx.user.role === 'Tenant', open = ['Pending', 'Under Review'].includes(a.status);
   ctx.setTitle(`Application for unit ${a.unit_number}`);
-  const done = (msg) => { toast(msg); ctx.reload(); };
-  const run = async (fn, msg) => { try { await fn(); done(msg); } catch (e) { toast(e.message, 'error'); } };
 
   // Buttons follow the flags the server sends (can_edit, can_withdraw, can_cancel, can_create_lease). The server checks again.
   const actions = [];
   if (a.can_edit) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editApplication(ctx, a) }, icon('edit', { size: 18 }), 'Edit application'));
-  if (a.can_withdraw) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
-    if (await confirmDialog({ title: 'Withdraw this application?', message: 'The unit will be offered to other applicants. A withdrawn application cannot be reopened.', confirmLabel: 'Withdraw application', danger: true })) run(() => post(`/api/applications/${a.application_id}/withdraw`), 'Application withdrawn.');
-  } }, 'Withdraw application'));
-  if (staff && a.status === 'Pending') actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => run(() => post(`/api/applications/${a.application_id}/review`), 'Moved to review.') }, 'Start review'));
+  if (a.can_withdraw) actions.push(actionButton({ label: 'Withdraw application', onClick: async () => {
+    if (await confirmDialog({ title: 'Withdraw this application?', message: 'The unit will be offered to other applicants. A withdrawn application cannot be reopened.', confirmLabel: 'Withdraw application', danger: true })) {
+      await runAction(() => post(`/api/applications/${a.application_id}/withdraw`), 'Application withdrawn.', ctx.reload);
+    }
+  } }));
+  if (staff && a.status === 'Pending') actions.push(actionButton({ label: 'Start review', onClick: () => runAction(() => post(`/api/applications/${a.application_id}/review`), 'Moved to review.', ctx.reload) }));
   if (staff && open) {
     actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => decide(ctx, a, 'Approved') }, icon('check', { size: 18 }), 'Approve'));
     actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => decide(ctx, a, 'Rejected') }, 'Reject'));
@@ -127,14 +119,12 @@ async function renderDetail(ctx) {
     ? (tenant ? 'You cancelled this approved application. The unit was released. It cannot be reopened; you can apply again if the unit is still available.' : 'The applicant cancelled this approved application. The unit was released.')
     : (tenant ? 'The leasing office cancelled this approved application and released the unit. The reason is shown below.' : 'Staff released the unit and cancelled this approved application.')));
 
-  const block = (title, text) => h('div', { class: 'mt-5' }, h('h2', { class: 'section-title' }, title), h('p', null, text));
   return h('div', null,
-    pageHeader({ title: `Application for unit ${a.unit_number}`, description: `${a.property}, ${a.building}`, actions,
+    pageHeader({ title: `Application for unit ${a.unit_number}`, description: `${a.property}, ${a.building}`, actions, status: statusBadge(a.status),
       back: { href: listHref('/applications'), label: 'Back to applications' },
       breadcrumbs: [{ label: 'Applications', href: listHref('/applications') }, { label: `Unit ${a.unit_number}` }] }),
     notes,
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
-      h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(a.status))),
       staff ? h('div', null, h('dt', null, 'Applicant'), h('dd', null, `${a.applicant_name} (${a.applicant_email})`)) : null,
       h('div', null, h('dt', null, 'Move-in date'), h('dd', null, fmtDate(a.desired_start_date))),
       h('div', null, h('dt', null, 'Occupants'), h('dd', null, String(a.occupants))),
@@ -144,10 +134,11 @@ async function renderDetail(ctx) {
       a.cancelled_at ? h('div', null, h('dt', null, 'Cancelled by'), h('dd', null,
         a.cancellation_source === 'Tenant' ? (tenant ? 'You' : 'The applicant') : (staff && a.cancelled_by_name ? `${a.cancelled_by_name} (staff)` : 'Leasing office'))) : null,
       a.lease_id && staff ? h('div', null, h('dt', null, 'Lease'), h('dd', null, h('a', { href: `#/leases/${a.lease_id}` }, `Lease #${a.lease_id}`))) : null),
-      a.remarks ? block('Applicant remarks', a.remarks) : null,
-      a.decision_notes ? block('Decision notes', a.decision_notes) : null,
-      a.cancellation_reason ? block('Reason for cancelling', a.cancellation_reason) : null),
-    h('div', { class: 'mt-8' }, section('Activity history', historyList(a.history || [], tenant))));
+      textBlock('Applicant remarks', a.remarks),
+      textBlock('Decision notes', a.decision_notes),
+      textBlock('Reason for cancelling', a.cancellation_reason)),
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(a.history || [], { tenantView: tenant, labels: FIELD_LABELS, formatValue: historyValue,
+      emptyText: 'No activity has been recorded for this application. Applications sent before history was added have none.' }))));
 }
 
 // Tenant: own application while Pending (move-in date, occupants, remarks).
