@@ -377,7 +377,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Files modified:** `tests/helpers.js`, `smoke-finance.js`, `smoke-maintenance.js`, `smoke-ops.js`, `smoke-properties.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
 **Checks by Claude:** `node --check` on every test file; `unit-mfa` 37 passed / 0 failed and `unit-mfa-flow` 29 passed / 0 failed (run by Claude, no server needed); runner argument handling and summary checked against an unreachable address (no request reached the app).
 **Test result (owner-reported):** `node tests/run-all.js` with `ENFORCE_PASSWORD_CHANGE=true` and `MFA_REQUIRED=false`: all 16 tests passed. No browser checks (no screen or server code changed).
-**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+**Commit:** `863241a` (by the owner) | **Pushed:** by the owner
 
 ---
 

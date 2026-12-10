@@ -16,7 +16,7 @@ Keep this file current after every major task. It is the single place a new Clau
 
 ## 2. Latest confirmed state (checked 2026-12-10)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `b21e25a` (Phase 5 Deliveries 1 and 2) plus the docs commit that records this hash, checked 2026-12-10.
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `863241a` (Phase 5 Delivery 3) plus the docs commit that records this hash, checked 2026-12-10.
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
 - P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
@@ -24,7 +24,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - P3 Shared design system, 2026-12-10: front end only, three deliveries; all 10 smoke tests and each browser checklist passed after every delivery (owner-reported). Commit `5d1b924`, pushed by the owner.
 - Phase 4 Page-by-page polish, 2026-12-10: front end only, four deliveries; all 12 regular smoke tests and each browser checklist passed (owner-reported). Commit `a110d97`, pushed by the owner.
 - Phase 5 (in progress), 2026-12-10: Delivery 1 security review (`docs/SECURITY_REVIEW.md`); Delivery 2 fixed M-1 and M-2 and removed three leftovers; all 13 smoke tests (including the new `smoke-permissions`) and browser checks B1 to B3 passed with `ENFORCE_PASSWORD_CHANGE=true` (owner-reported). Commit `b21e25a`, pushed by the owner.
-- Phase 5 Delivery 3, 2026-12-10: end-to-end test `smoke-e2e`, test runner `tests/run-all.js`, every-page reads in five tests, `smoke-properties` on the shared helpers; all 16 tests in the runner passed (owner-reported). Commit pending (by the owner).
+- Phase 5 Delivery 3, 2026-12-10: end-to-end test `smoke-e2e`, test runner `tests/run-all.js`, every-page reads in five tests, `smoke-properties` on the shared helpers; all 16 tests in the runner passed (owner-reported). Commit `863241a`, pushed by the owner.
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
