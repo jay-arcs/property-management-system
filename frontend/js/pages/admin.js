@@ -41,7 +41,7 @@ async function renderUsers(ctx) {
     columns: [
       { label: 'Name', render: (u) => h('span', null, h('strong', null, u.full_name), String(u.user_id) === String(ctx.user.id) ? ' (you)' : '', h('div', { class: 'muted' }, u.email)) },
       { label: 'Role', key: 'role' },
-      { label: 'Status', render: (u) => h('span', { style: 'display:inline-flex;flex-wrap:wrap;gap:.35rem' }, u.is_active ? statusBadge('Active') : statusBadge('Inactive'), isLocked(u) ? statusBadge('Locked') : null,
+      { label: 'Status', render: (u) => h('span', { class: 'badge-group' }, u.is_active ? statusBadge('Active') : statusBadge('Inactive'), isLocked(u) ? statusBadge('Locked') : null,
         u.must_change_password ? h('span', { class: 'badge badge-warn' }, 'Temporary password') : null,
         isMfaLocked(u) ? h('span', { class: 'badge badge-danger' }, icon('alert', { size: 14 }), 'MFA locked') : null,
         u.mfa_enabled ? h('span', { class: 'badge badge-success' }, icon('checkCircle', { size: 14 }), 'MFA on') : h('span', { class: 'badge badge-warn' }, icon('alert', { size: 14 }), 'MFA off')) },
@@ -136,8 +136,8 @@ async function renderStaff(ctx) {
       { label: 'Managers', render: (p) => names(p.managers) },
       { label: 'Leasing officers', render: (p) => names(p.leasing_officers) },
       { label: 'Accountants', render: (p) => names(p.accountants) },
-      { label: 'Status', render: (p) => h('div', null, readyBadge(p), p.issues.length ? h('ul', { class: 'muted', style: 'margin:.35rem 0 0;padding-left:1.1rem' }, p.issues.map((i) => h('li', null, i))) : null,
-          h('div', { class: 'muted', style: 'margin-top:.25rem' }, p.open_for_applications ? 'Open for applications' : 'Not open for applications')) },
+      { label: 'Status', render: (p) => h('div', null, readyBadge(p), p.issues.length ? h('ul', { class: 'muted issue-list' }, p.issues.map((i) => h('li', null, i))) : null,
+          h('div', { class: 'muted mt-1' }, p.open_for_applications ? 'Open for applications' : 'Not open for applications')) },
       { label: 'Actions', actions: true, align: 'end', render: (p) => h('div', { class: 'cell-actions' },
         h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Set the owner of ${p.name}`, onClick: () => setOwner(ctx, p) }, 'Set owner'),
         h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Assign staff to ${p.name}`, onClick: () => assignStaff(ctx, props, p.property_id) }, 'Assign staff')) },
@@ -256,12 +256,12 @@ async function renderSettings(ctx) {
     finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
   });
   ctx.setTitle('Settings');
-  return h('div', null, pageHeader({ title: 'Settings', description: 'System-wide settings. Each change is written to the audit log.' }), h('div', { class: 'card', style: 'max-width:640px' }, form.el));
+  return h('div', null, pageHeader({ title: 'Settings', description: 'System-wide settings. Each change is written to the audit log.' }), h('div', { class: 'card max-w-form' }, form.el));
 }
 
 export const routes = [
-  { path: '/admin/users', title: 'Users', roles: ADMIN, nav: { label: 'Users', icon: 'users' }, render: renderUsers },
-  { path: '/admin/staff', title: 'Property access', roles: ADMIN, nav: { label: 'Property access', icon: 'building' }, render: renderStaff },
-  { path: '/admin/audit', title: 'Audit log', roles: ADMIN, nav: { label: 'Audit log', icon: 'shield' }, render: renderAudit },
-  { path: '/admin/settings', title: 'Settings', roles: ADMIN, nav: { label: 'Settings', icon: 'settings' }, render: renderSettings },
+  { path: '/admin/users', title: 'Users', roles: ADMIN, nav: { label: 'Users', icon: 'users', group: 'admin' }, render: renderUsers },
+  { path: '/admin/staff', title: 'Property access', roles: ADMIN, nav: { label: 'Property access', icon: 'building', group: 'admin' }, render: renderStaff },
+  { path: '/admin/audit', title: 'Audit log', roles: ADMIN, nav: { label: 'Audit log', icon: 'shield', group: 'admin' }, render: renderAudit },
+  { path: '/admin/settings', title: 'Settings', roles: ADMIN, nav: { label: 'Settings', icon: 'settings', group: 'admin' }, render: renderSettings },
 ];

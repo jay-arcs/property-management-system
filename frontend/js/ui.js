@@ -109,7 +109,7 @@ export function emptyState({ title, text, action }) {
 export function errorState(err, retry) {
   return h('div', { class: 'alert alert-danger', role: 'alert' }, icon('alert'),
     h('div', null, h('strong', null, 'We could not load this page. '), err && err.message ? err.message : '',
-      retry ? h('div', { style: 'margin-top:.6rem' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: retry }, icon('refresh', { size: 16 }), 'Try again')) : null));
+      retry ? h('div', { class: 'mt-2' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: retry }, icon('refresh', { size: 16 }), 'Try again')) : null));
 }
 export function alertBox(kind, ...content) {
   return h('div', { class: `alert alert-${kind}`, role: kind === 'danger' ? 'alert' : 'status' },
@@ -267,6 +267,6 @@ export function formDialog({ title, intro, extra, fields, initial, submitLabel =
     } finally { submit.disabled = false; submit.removeAttribute('aria-busy'); }
   });
   // CHANGED in C1 (line 2 of 2): "extra" is shown between the intro and the form
-  const dlg = openDialog({ title, content: [intro ? h('p', { class: 'muted', style: 'margin-bottom:1rem' }, intro) : null, extra || null, form.el] });
+  const dlg = openDialog({ title, content: [intro ? h('p', { class: 'muted mb-4' }, intro) : null, extra || null, form.el] });
   return dlg;
 }

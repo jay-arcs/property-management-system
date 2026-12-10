@@ -9,7 +9,7 @@ const closeDialog = (e) => e.target.closest('dialog').close();
 
 // ---------------- Two-factor authentication card ----------------
 async function mfaCard(ctx) {
-  const wrap = (...kids) => h('div', { class: 'card', style: 'margin-top:1rem' }, h('h2', { class: 'section-title' }, 'Two-factor authentication'), ...kids);
+  const wrap = (...kids) => h('div', { class: 'card mt-4' }, h('h2', { class: 'section-title' }, 'Two-factor authentication'), ...kids);
 
   // While a temporary password is still in use, the server does not answer MFA requests, so we do not ask.
   if (ctx.state.mustChange) {
@@ -22,7 +22,7 @@ async function mfaCard(ctx) {
   if (!s.enabled) {
     return wrap(
       h('p', null, h('span', { class: 'badge badge-warn' }, icon('alert', { size: 14 }), 'Turned off')),
-      h('p', { class: 'muted', style: 'margin-top:.6rem' }, s.required
+      h('p', { class: 'muted mt-2' }, s.required
         ? 'Two-factor authentication is required. You will be asked to set it up the next time you sign in.'
         : 'Your account is not using two-factor authentication. It is not required at the moment.'));
   }
@@ -34,10 +34,10 @@ async function mfaCard(ctx) {
       h('div', null, h('dt', null, 'Status'), h('dd', null, h('span', { class: 'badge badge-success' }, icon('checkCircle', { size: 14 }), 'Turned on'))),
       h('div', null, h('dt', null, 'Set up on'), h('dd', null, fmtDate(s.enrolledAt))),
       h('div', null, h('dt', null, 'Recovery codes left'), h('dd', null, `${left} of 10`))),
-    h('div', { class: 'btn-row', style: 'margin-top:1.25rem' },
+    h('div', { class: 'btn-row mt-5' },
       h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => regenerateCodes(ctx) }, 'Create new recovery codes'),
       h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => replaceAuthenticator(ctx) }, 'Replace authenticator')),
-    h('p', { class: 'muted', style: 'margin-top:1rem' }, 'Lost your phone and your recovery codes? Contact an administrator. They confirm who you are first, and the reset is recorded in the audit log.'));
+    h('p', { class: 'muted mt-4' }, 'Lost your phone and your recovery codes? Contact an administrator. They confirm who you are first, and the reset is recorded in the audit log.'));
 }
 
 // Both sensitive actions ask for the password AND a current code again.
@@ -128,7 +128,7 @@ async function render(ctx) {
     ctx.state.mustChange ? alertBox('warn', h('strong', null, 'Please choose a new password. '), 'You are using a temporary password. Set your own before continuing.') : null,
     h('div', { class: 'two-col' },
       h('div', { class: 'card' }, h('h2', { class: 'section-title' }, 'Details'),
-        h('dl', { class: 'kv', style: 'grid-template-columns:1fr' },
+        h('dl', { class: 'kv kv-single' },
           h('div', null, h('dt', null, 'Name'), h('dd', null, ctx.user.name)),
           h('div', null, h('dt', null, 'Email'), h('dd', null, ctx.user.email)),
           h('div', null, h('dt', null, 'Role'), h('dd', null, ctx.user.role)))),

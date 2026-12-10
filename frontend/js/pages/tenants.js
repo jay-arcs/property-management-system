@@ -87,6 +87,6 @@ async function renderDetail(ctx) {
 }
 
 export const routes = [
-  { path: '/tenants', title: 'Tenants', roles: ROLES, nav: { label: 'Tenants', icon: 'users' }, render: renderList },
+  { path: '/tenants', title: 'Tenants', roles: ROLES, nav: { label: 'Tenants', icon: 'users', group: 'leasing' }, render: renderList },
   { path: '/tenants/:id', title: 'Tenant', roles: ROLES, render: renderDetail },
 ];

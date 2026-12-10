@@ -33,7 +33,7 @@ export function barChart({ title, categories, series, format = money }) {
     svg.append(el('text', { x: L + groupW * i + groupW / 2, y: H - 12, 'text-anchor': 'middle' }, c));
   });
   const legend = h('ul', { class: 'legend' }, series.map((s) => h('li', null,
-    h('span', { class: 'dot', style: `background:${s.cls === 'bar-1' ? 'var(--navy-700)' : 'var(--teal-700)'}`, 'aria-hidden': 'true' }), s.name)));
+    h('span', { class: `dot dot-${s.cls === 'bar-1' ? 1 : 2}`, 'aria-hidden': 'true' }), s.name)));
   const table = dataTable({ caption: `${title} (data table)`, columns: [{ label: 'Month', render: (r) => r.c },
     ...series.map((s, j) => ({ label: s.name, align: 'end', render: (r) => format(r.v[j]) }))],
     rows: categories.map((c, i) => ({ c, v: series.map((s) => s.values[i]) })) });

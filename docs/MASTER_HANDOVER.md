@@ -12,14 +12,16 @@ Keep this file current after every major task. It is the single place a new Clau
 - Source priority: current source > requirements/rules > handover documents.
 - The Claude Project's GitHub connection may lag behind. Obtain current files from the owner's working copy when needed.
 - Documents live in `docs/` only (the copies in Git were stale before 2026-12-07).
+- Front-end look: follow `docs/DESIGN_SYSTEM.md` (tokens, components, layout helpers, menu groups, dashboards, accessibility checklist).
 
 ## 2. Latest confirmed state (checked 2026-12-10)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `84d8897` (P2), checked 2026-12-10.
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `f55095c` (P2 docs) before P3 (P3 committed by the owner afterwards).
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
 - P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
 - P2 Quick Should and Could items, 2026-12-10: no migration; all 10 smoke tests (including the new `smoke-p2`) and the 8-item browser checklist passed (owner-reported). Commit `84d8897`, pushed by the owner.
+- P3 Shared design system, 2026-12-10: front end only, three deliveries; all 10 smoke tests and each browser checklist passed after every delivery (owner-reported). Committed and pushed by the owner.
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -30,6 +32,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Phase 3 Must 2 to 4: Complaints, Applications (migration 010), Shared navigation.
 - P1 Property access: Administrator-only ownership and property creation/archiving, Property access page, readiness rule for applications, complete picklists.
 - P2: restore archived property (Administrator) and unit (manager), safer archiving, held-unit rule, inspection reschedule with history, one-tenant notices, Tenants page, billing search.
+- P3: design tokens and layout helpers, grouped menu, role dashboards with "Needs your attention" and quick links, shared sign-in and registration layout, landing on tokens, `DESIGN_SYSTEM.md`.
 
 ## 4. Roles (keep all seven)
 Administrator, Property Owner, Property Manager, Leasing Officer, Accountant, Maintenance Staff, Tenant.
@@ -51,11 +54,11 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | 3 Must 4 | Shared navigation: Back buttons and breadcrumbs (minimal, before the full Phase 4 redesign) | Done (`e9fef24`) |
 | P1 (+P1b) | Property access and visibility: Administrator decides ownership, adds and archives properties; Property access page; open-for-applications rule; complete picklists (no migration) | Done (`5538ce0`) |
 | P2 | Without migrations: individual-tenant notice screen, inspection reschedule, Tenants page, billing text search, restore archived property/unit, safer archiving, held-unit rule | Done (`84d8897`) |
-| P3 | Shared design system: tokens, shell, components, role dashboards, landing and login | Next, plan to be approved |
+| P3 | Shared design system: tokens, shell, components, role dashboards, landing, sign-in and registration (front end only) | Done (owner commit) |
 | P4 | Property images (migration 011 `property_images`, files on disk, browser-side resize) | Not started |
 | P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
-| 4 | Complete UI/UX (shared UI kit, dashboards, sidebar, forms) | Not started |
+| 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Next, plan to be approved |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Not started |
 
 ## 6a. Notes for the next steps
@@ -64,6 +67,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Held units and archiving (built, P2): `unitHeldSql()` in `routes/leasing.js` decides whether a unit is held (Draft or Pending Approval lease, Active lease not yet ended, Approved application without a started lease); `archiveBlockers()` in `routes/properties.js` decides whether a property or unit can be archived and looks at every unit, archived ones included. Restore never changes `manual_status`; availability is always worked out from leases and applications. Building archive and restore are not built.
 - Inspections (built, P2): history goes to `record_history` (`inspection_id`); reschedule is `PUT /api/inspections/:id` (manager, reason required).
 - Tenants page (built, P2): `frontend/js/pages/tenants.js`; it uses the `tenantId` filter on leases and applications, which only narrows the normal visibility rule.
+- Design system (built, P3): tokens and layout helpers in `css/app.css` (no raw colours or fixed inline styles outside `:root`); menu groups from `nav.group` and `NAV_GROUPS` in `app.js`; dashboards built only from `/api/dashboard` data (`ATTENTION` and `QUICK` in `pages/dashboard.js`, links only when `canAccess` allows the path); sign-in and registration frame from `js/authLayout.js`. Check contrast when adding colours.
 - Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
@@ -78,7 +82,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - `schema.sql` lacks migrations 001 to 010 (a consolidated schema is a documentation task).
 - Applications: rows from before migration 010 have no history (same as old maintenance requests and complaints). Smoke tests leave a property named "Applications scope test" (reused on every run).
 - `/api/admin/ping` leftover in `backend/server.js`.
-- Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design). `smoke-property-access` leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account per run.
+- Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design). Test data grows with every run (for example tenant1 gains a lease per run of several tests), so tests must read every page of a list instead of assuming one page is enough. `smoke-property-access` leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account per run.
 - Unit 101 (unit id 1, Sampaguita Residences) was restored on 2026-12-10 (P2). It stays unavailable while lease 14 is Pending Approval; that lease can only be closed once lease cancellation exists (P5).
 - Lease drafting does not lock the property row, so a lease drafted at the exact moment the property is archived could slip past the archive check (very small window).
 - Each `smoke-p2` run leaves an archived "P2 test" property (terminated lease, withdrawn application, cancelled inspection, voided bill, history, one notice to tenant1). The `smoke-leasing` second test unit stays Under Maintenance with a Pending Approval lease until P5.

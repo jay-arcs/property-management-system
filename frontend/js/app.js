@@ -65,8 +65,18 @@ window.addEventListener('session-expired', () => {
 // ---------------- shell ----------------
 function initials(name) { return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join(''); }
 
+// Menu groups (P3), in display order. Each route's nav entry names its group; the role filter (canAccess) is unchanged,
+// and a group is only shown when the signed-in role has at least one item in it.
+const NAV_GROUPS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'leasing', label: 'Properties and leasing' },
+  { id: 'operations', label: 'Operations' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'admin', label: 'Administration' },
+];
+
 function buildShell() {
-  const nav = h('ul', { class: 'nav' });
+  const nav = h('div', { class: 'nav-groups' });
   const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'sidebar-head' },
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 20 })), h('span', { class: 'brand-text' }, 'Haven')),
@@ -82,7 +92,8 @@ function buildShell() {
     h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(state.user.name)),
     h('span', { class: 'user-meta' }, state.user.name, h('small', null, state.user.role)), icon('chevronDown', { size: 16 }));
   const panel = h('div', { class: 'user-panel', id: 'user-panel', hidden: true },
-    h('div', { class: 'who' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email)),
+    h('div', { class: 'who' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email),
+      h('span', { class: 'badge badge-neutral who-role' }, state.user.role)),
     h('a', { href: '#/account' }, icon('user', { size: 18 }), 'Account and password'),
     h('button', { type: 'button', onClick: logout }, icon('logout', { size: 18 }), 'Sign out'));
   const menu = h('div', { class: 'user-menu' }, userBtn, panel);
@@ -108,8 +119,17 @@ function buildShell() {
 function renderNav() {
   if (!shell) return;
   const items = state.mustChange ? [] : allRoutes().filter((r) => r.nav && canAccess(r.path, state.user));
-  shell.nav.replaceChildren(...items.map((r) => h('li', null,
-    h('a', { href: '#' + r.path, title: r.nav.label, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label)))));
+  const known = new Set(NAV_GROUPS.map((g) => g.id));
+  const groups = [...NAV_GROUPS, { id: 'other', label: 'More' }]
+    .map((g) => ({ ...g, items: items.filter((r) => (known.has(r.nav.group) ? r.nav.group : 'other') === g.id) }))
+    .filter((g) => g.items.length);
+  shell.nav.replaceChildren(...groups.map((g) => {
+    const hid = 'nav-h-' + g.id;
+    return h('div', { class: 'nav-group' },
+      h('p', { class: 'nav-heading', id: hid }, g.label),
+      h('ul', { class: 'nav', 'aria-labelledby': hid }, g.items.map((r) => h('li', null,
+        h('a', { href: '#' + r.path, title: r.nav.label, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label))))));
+  }));
   markCurrent();
 }
 function markCurrent() {

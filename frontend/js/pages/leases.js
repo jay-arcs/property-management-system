@@ -111,7 +111,7 @@ async function renderDetail(ctx) {
     h('div', null, h('dt', null, 'Rent due day'), h('dd', null, `Day ${l.rent_due_day} of each month`)),
     l.approved_at ? h('div', null, h('dt', null, 'Approved'), h('dd', null, fmtDateTime(l.approved_at))) : null,
     l.terminated_at ? h('div', null, h('dt', null, 'Terminated'), h('dd', null, fmtDateTime(l.terminated_at))) : null),
-    l.termination_reason ? h('p', { style: 'margin-top:1rem' }, h('strong', null, 'Reason: '), l.termination_reason) : null);
+    l.termination_reason ? h('p', { class: 'mt-4' }, h('strong', null, 'Reason: '), l.termination_reason) : null);
 
   const amendSection = section('Amendments', amendments.length ? dataTable({
     caption: 'Lease amendments',
@@ -129,7 +129,7 @@ async function renderDetail(ctx) {
     ], rows: amendments }) : h('p', { class: 'muted' }, 'No amendments.'));
 
   const contractSection = contracts ? section('Contracts and documents',
-    staff ? h('div', { style: 'margin-bottom:.75rem' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => uploadContract(ctx, l) }, icon('plus', { size: 16 }), 'Upload contract')) : null,
+    staff ? h('div', { class: 'mb-3' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => uploadContract(ctx, l) }, icon('plus', { size: 16 }), 'Upload contract')) : null,
     contracts.data.length ? dataTable({
       caption: 'Contract documents',
       columns: [
@@ -144,7 +144,7 @@ async function renderDetail(ctx) {
     pageHeader({ title: `Lease for unit ${l.unit_number}`, description: `${l.property}${role !== 'Tenant' ? ' · ' + l.tenant_name : ''}`, actions,
       back: { href: listHref('/leases'), label: 'Back to leases' },
       breadcrumbs: [{ label: 'Leases', href: listHref('/leases') }, { label: `Unit ${l.unit_number}` }] }),
-    notes, info, h('div', { style: 'margin-top:2rem' }, amendSection), contractSection);
+    notes, info, h('div', { class: 'mt-8' }, amendSection), contractSection);
 }
 
 function editLease(ctx, l) {
@@ -183,6 +183,6 @@ function uploadContract(ctx, l) {
 }
 
 export const routes = [
-  { path: '/leases', title: 'Leases', roles: READERS, nav: { label: 'Leases', icon: 'file' }, render: renderList },
+  { path: '/leases', title: 'Leases', roles: READERS, nav: { label: 'Leases', icon: 'file', group: 'leasing' }, render: renderList },
   { path: '/leases/:id', title: 'Lease', roles: READERS, render: renderDetail },
 ];

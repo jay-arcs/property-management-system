@@ -15,7 +15,7 @@ async function render(ctx) {
     isMgr ? get('/api/notices/sent') : Promise.resolve(null),
   ]);
 
-  const tabs = h('nav', { 'aria-label': 'Filter notices', style: 'display:flex;gap:.5rem;margin-bottom:1rem' },
+  const tabs = h('nav', { 'aria-label': 'Filter notices', class: 'btn-row mb-4' },
     h('a', { class: `btn btn-sm ${unreadOnly ? 'btn-secondary' : 'btn-primary'}`, href: '#/notices', 'aria-current': unreadOnly ? null : 'page' }, 'All'),
     h('a', { class: `btn btn-sm ${unreadOnly ? 'btn-primary' : 'btn-secondary'}`, href: '#/notices?unread=true', 'aria-current': unreadOnly ? 'page' : null }, 'Unread only'));
 
@@ -36,7 +36,7 @@ async function render(ctx) {
     tabs, list, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/notices' + qs({ ...q, page: n })) }),
   ];
   if (sent) {
-    parts.push(h('div', { style: 'margin-top:2.5rem' }, section('Notices you sent', sent.data.length
+    parts.push(h('div', { class: 'mt-10' }, section('Notices you sent', sent.data.length
       ? dataTable({ caption: 'Notices you sent', columns: [{ label: 'Title', key: 'title' }, { label: 'Type', key: 'notice_type' }, { label: 'Sent', render: (n) => fmtDateTime(n.created_at) },
         { label: 'Recipients', key: 'recipients', align: 'end' }, { label: 'Read', align: 'end', render: (n) => `${n.read_count} of ${n.recipients}` }], rows: sent.data })
       : h('p', { class: 'muted' }, 'You have not sent any notices yet.'))));
@@ -77,4 +77,4 @@ async function sendNotice(ctx) {
   });
 }
 
-export const routes = [{ path: '/notices', title: 'Notices', roles: null, nav: { label: 'Notices', icon: 'bell' }, render }];
+export const routes = [{ path: '/notices', title: 'Notices', roles: null, nav: { label: 'Notices', icon: 'bell', group: 'overview' }, render }];

@@ -88,20 +88,22 @@ const { client, check, summary, iso, has } = require('./helpers');
 
     // ======================= 2. tenantId filters =======================
     console.log('tenantId filters only narrow what the user may already see');
-    r = await manager.call('GET', `/api/leases?tenantId=${tinaTid}&limit=50`);
+    // CHANGED in P3: every page is read (allRows). Lists are sorted by end date and hold 50 rows per page, and the
+    // other smoke tests add a lease for tenant1 on every run, so the test lease (ending in a year) can be on page 2.
+    let all = await allRows(manager, `/api/leases?tenantId=${tinaTid}`);
     check('manager: leases of tenant1 include the test lease, and only tenant1 leases',
-      r.status === 200 && has(r.data.data, 'lease_id', leaseId) && r.data.data.every((l) => Number(l.tenant_id) === Number(tinaTid)), r.status);
-    r = await leasing.call('GET', `/api/applications?tenantId=${tinaTid}&limit=50`);
+      all.status === 200 && has(all.rows, 'lease_id', leaseId) && all.rows.every((l) => Number(l.tenant_id) === Number(tinaTid)), all.status + ' rows ' + all.rows.length);
+    all = await allRows(leasing, `/api/applications?tenantId=${tinaTid}`);
     check('leasing officer: applications of tenant1 include the test application, and only tenant1 ones',
-      r.status === 200 && has(r.data.data, 'application_id', appId) && r.data.data.every((a) => Number(a.applicant_user_id) === Number(tinaUid)), r.status);
-    r = await acct.call('GET', `/api/leases?tenantId=${tinaTid}&limit=50`);
-    check('unassigned accountant: the filter does not reveal the test lease', r.status === 200 && !has(r.data.data, 'lease_id', leaseId), r.status);
+      all.status === 200 && has(all.rows, 'application_id', appId) && all.rows.every((a) => Number(a.applicant_user_id) === Number(tinaUid)), all.status + ' rows ' + all.rows.length);
+    all = await allRows(acct, `/api/leases?tenantId=${tinaTid}`);
+    check('unassigned accountant: the filter does not reveal the test lease', all.status === 200 && !has(all.rows, 'lease_id', leaseId), all.status);
     r = await acct.call('GET', `/api/applications?tenantId=${tinaTid}`);
     check('accountant cannot list applications at all (403)', r.status === 403, r.status);
-    r = await tenant2.call('GET', `/api/leases?tenantId=${tinaTid}&limit=50`);
-    check('tenant2 asking for tenant1 leases sees none of them', r.status === 200 && !r.data.data.some((l) => Number(l.tenant_id) === Number(tinaTid)), r.status);
-    r = await tenant2.call('GET', `/api/applications?tenantId=${tinaTid}&limit=50`);
-    check('tenant2 asking for tenant1 applications sees none of them', r.status === 200 && !r.data.data.some((a) => Number(a.applicant_user_id) === Number(tinaUid)), r.status);
+    all = await allRows(tenant2, `/api/leases?tenantId=${tinaTid}`);
+    check('tenant2 asking for tenant1 leases sees none of them', all.status === 200 && !all.rows.some((l) => Number(l.tenant_id) === Number(tinaTid)), all.status);
+    all = await allRows(tenant2, `/api/applications?tenantId=${tinaTid}`);
+    check('tenant2 asking for tenant1 applications sees none of them', all.status === 200 && !all.rows.some((a) => Number(a.applicant_user_id) === Number(tinaUid)), all.status);
     r = await manager.call('GET', '/api/leases?tenantId=abc');
     check('invalid tenantId is refused (400)', r.status === 400, r.status);
     r = await manager.call('GET', `/api/tenants/${tinaTid}`);

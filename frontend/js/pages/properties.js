@@ -113,7 +113,7 @@ async function renderDetail(ctx) {
     h('div', null, h('dt', null, 'Owner'), h('dd', null, p.owner_name || h('span', { class: 'muted' }, 'Not set (the Administrator assigns the owner)'))),
     h('div', null, h('dt', null, 'Status'), h('dd', null, p.archived_at ? statusBadge('Closed') : statusBadge('Active'))),
     p.archived_at ? h('div', null, h('dt', null, 'Archived on'), h('dd', null, fmtDate(p.archived_at))) : null),
-    p.description ? h('p', { style: 'margin-top:1rem' }, p.description) : null);
+    p.description ? h('p', { class: 'mt-4' }, p.description) : null);
 
   const buildingSections = buildings.length ? buildings.map((b, i) => buildingCard(ctx, p, b, unitLists[i].data, canEdit))
     : [emptyState({ title: 'No buildings yet', text: canEdit ? 'Add a building, then add its units.' : isAdmin(ctx.user) ? 'The assigned property manager adds the buildings and units.' : 'Buildings will appear here once they are added.',
@@ -124,7 +124,7 @@ async function renderDetail(ctx) {
       back: { href: listHref('/properties'), label: 'Back to properties' },
       breadcrumbs: [{ label: 'Properties', href: listHref('/properties') }, { label: p.name }] }),
     info,
-    h('div', { class: 'section', style: 'margin-top:2rem' },
+    h('div', { class: 'section mt-8' },
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Buildings and units'),
         canEdit && buildings.length ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => addBuilding(ctx, p) }, icon('plus', { size: 16 }), 'Add building') : null),
       buildingSections),
@@ -134,7 +134,7 @@ async function renderDetail(ctx) {
 // Archived units. Restoring does not change the unit's status: a unit still held by a lease or an application
 // stays unavailable, because availability is always worked out from the leases and applications.
 function archivedSection(ctx, units, canEdit) {
-  return h('div', { class: 'section', style: 'margin-top:2rem' },
+  return h('div', { class: 'section mt-8' },
     h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Archived units')),
     dataTable({
       caption: 'Archived units',
@@ -213,6 +213,6 @@ async function archiveUnit(ctx, u) {
 }
 
 export const routes = [
-  { path: '/properties', title: 'Properties', roles: READERS, nav: { label: 'Properties', icon: 'building' }, render: renderList },
+  { path: '/properties', title: 'Properties', roles: READERS, nav: { label: 'Properties', icon: 'building', group: 'leasing' }, render: renderList },
   { path: '/properties/:id', title: 'Property', roles: READERS, render: renderDetail },
 ];

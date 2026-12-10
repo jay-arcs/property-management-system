@@ -109,13 +109,13 @@ async function paymentDetails(p) {
   try { d = (await get(`/api/payments/${p.payment_id}`)).data; } catch (e) { toast(e.message, 'error'); return; }
   openDialog({ title: 'Payment details', actions: [h('button', { type: 'button', class: 'btn btn-secondary', onClick: (e) => e.target.closest('dialog').close() }, 'Close')],
     content: h('div', null,
-      h('dl', { class: 'kv', style: 'margin-bottom:1rem' },
+      h('dl', { class: 'kv mb-4' },
         h('div', null, h('dt', null, 'Amount'), h('dd', null, money(d.amount))), h('div', null, h('dt', null, 'Method'), h('dd', null, d.method)),
         h('div', null, h('dt', null, 'Date received'), h('dd', null, fmtDate(d.paid_on))), h('div', null, h('dt', null, 'Reference'), h('dd', null, d.reference_no || '—')),
         d.recorded_by_name ? h('div', null, h('dt', null, 'Recorded by'), h('dd', null, d.recorded_by_name)) : null,
         d.reversed_at ? h('div', null, h('dt', null, 'Reversed'), h('dd', null, fmtDateTime(d.reversed_at))) : null),
-      d.reversal_reason ? h('p', { style: 'margin-bottom:1rem' }, h('strong', null, 'Reason for reversal: '), d.reversal_reason) : null,
-      h('h3', { style: 'margin-bottom:.4rem' }, 'Applied to'),
+      d.reversal_reason ? h('p', { class: 'mb-4' }, h('strong', null, 'Reason for reversal: '), d.reversal_reason) : null,
+      h('h3', { class: 'mb-2' }, 'Applied to'),
       h('ul', { class: 'plain-list' }, d.allocations.map((a) => h('li', null, `${a.rent_bill_id ? 'Rent bill' : 'Utility bill'} #${a.rent_bill_id || a.utility_bill_id}: ${money(a.amount)}`)))) });
 }
 
@@ -179,7 +179,7 @@ async function recordPayment(ctx, preset = {}) {
   const rows = h('div', null, h('p', { class: 'muted' }, 'Choose a lease to see its unpaid bills.'));
   const summary = h('p', { class: 'alloc-summary', role: 'status', 'aria-live': 'polite' });
   const autoBtn = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', disabled: true }, 'Fill automatically (oldest first)');
-  const box = h('fieldset', null, h('legend', null, 'Apply this payment to'), rows, h('div', { style: 'margin-top:.5rem' }, autoBtn), summary);
+  const box = h('fieldset', null, h('legend', null, 'Apply this payment to'), rows, h('div', { class: 'mt-2' }, autoBtn), summary);
   let bills = [];
 
   const allocated = () => bills.reduce((s, b) => s + toCents(b.input.value), 0);
@@ -233,7 +233,7 @@ async function recordPayment(ctx, preset = {}) {
     catch (err) { form.showErrors(err.details && err.details.length ? err.details : [err.message]); }
     finally { submit.disabled = false; submit.removeAttribute('aria-busy'); }
   });
-  const dlg = openDialog({ title: 'Record payment', wide: true, content: [h('p', { class: 'muted', style: 'margin-bottom:1rem' }, 'Record money you have received. It cannot be edited later, only reversed.'), form.el] });
+  const dlg = openDialog({ title: 'Record payment', wide: true, content: [h('p', { class: 'muted mb-4' }, 'Record money you have received. It cannot be edited later, only reversed.'), form.el] });
   if (leaseSel.value) loadBills();
 }
 
@@ -253,7 +253,7 @@ async function renderReports(ctx) {
 
   const t = col.totals;
   const stat = (label, value, hint) => h('li', null, h('div', { class: 'stat-card' }, h('p', { class: 'stat-label' }, label), h('p', { class: 'stat-value' }, money(value)), hint ? h('p', { class: 'stat-hint' }, hint) : null));
-  const chart = col.rows.length ? h('div', { class: 'card', style: 'margin-top:1rem' }, barChart({ title: 'Billed and collected by month', categories: col.rows.map((r) => monthLabel(r.month)),
+  const chart = col.rows.length ? h('div', { class: 'card mt-4' }, barChart({ title: 'Billed and collected by month', categories: col.rows.map((r) => monthLabel(r.month)),
     series: [{ name: 'Billed', values: col.rows.map((r) => Number(r.rent_billed) + Number(r.utility_billed)), cls: 'bar-1' }, { name: 'Collected', values: col.rows.map((r) => Number(r.collected)), cls: 'bar-2' }] }))
     : emptyState({ title: 'No billing activity in this period', text: 'Try a wider date range.' });
   const csvHref = '/api/reports/payments' + qs({ ...range, format: 'csv' });
@@ -262,12 +262,12 @@ async function renderReports(ctx) {
     pageHeader({ title: 'Reports', description: `Billing and collections from ${fmtDate(col.from)} to ${fmtDate(col.to)}.` }),
     filters,
     section('Collections summary', h('ul', { class: 'stat-grid' }, stat('Rent billed', t.rent_billed), stat('Utilities billed', t.utility_billed), stat('Collected', t.collected), stat('Still outstanding', t.outstanding, 'On bills due in this period')), chart),
-    section('Overdue bills', over.data.length ? h('div', null, h('p', { class: 'muted', style: 'margin-bottom:.6rem' }, `${over.count} overdue bill${over.count === 1 ? '' : 's'}, ${money(over.total_outstanding)} outstanding in total.`),
+    section('Overdue bills', over.data.length ? h('div', null, h('p', { class: 'muted mb-2' }, `${over.count} overdue bill${over.count === 1 ? '' : 's'}, ${money(over.total_outstanding)} outstanding in total.`),
       dataTable({ caption: 'Overdue bills', columns: [
         { label: 'Type', render: (r) => (r.bill_type === 'Utility' ? r.detail : 'Rent') }, { label: 'Tenant', key: 'tenant_name' }, { label: 'Unit', render: (r) => `${r.unit_number}, ${r.property}` },
         { label: 'Due', render: (r) => fmtDate(r.due_date) }, { label: 'Days overdue', align: 'end', key: 'days_overdue' }, { label: 'Balance', align: 'end', render: (r) => h('strong', null, money(r.outstanding)) },
       ], rows: over.data })) : emptyState({ title: 'Nothing overdue', text: 'All bills on your properties are paid or not yet due.' })),
-    section('Payments report', h('div', { class: 'btn-row', style: 'margin-bottom:.75rem' },
+    section('Payments report', h('div', { class: 'btn-row mb-3' },
       h('a', { class: 'btn btn-secondary btn-sm', href: csvHref }, icon('download', { size: 16 }), 'Download CSV', h('span', { class: 'sr-only' }, ' of payments in this period'))),
       pay.data.length ? dataTable({ caption: 'Payments in period', columns: [
         { label: 'Date', render: (p) => fmtDate(p.paid_on) }, { label: 'Tenant', key: 'tenant_name' }, { label: 'Unit', render: (p) => `${p.unit_number}, ${p.property}` },
@@ -277,6 +277,6 @@ async function renderReports(ctx) {
 }
 
 export const routes = [
-  { path: '/billing', title: 'Billing', roles: ROLES, nav: { label: 'Billing', icon: 'receipt' }, render: renderBilling },
-  { path: '/reports', title: 'Reports', roles: ['Accountant'], nav: { label: 'Reports', icon: 'chart' }, render: renderReports },
+  { path: '/billing', title: 'Billing', roles: ROLES, nav: { label: 'Billing', icon: 'receipt', group: 'finance' }, render: renderBilling },
+  { path: '/reports', title: 'Reports', roles: ['Accountant'], nav: { label: 'Reports', icon: 'chart', group: 'finance' }, render: renderReports },
 ];

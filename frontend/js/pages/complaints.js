@@ -126,11 +126,11 @@ async function renderDetail(ctx) {
       h('div', null, h('dt', null, 'Assigned to'), h('dd', null, c.assigned_to_name || 'Not assigned yet')),
       c.resolved_at ? h('div', null, h('dt', null, 'Closed'), h('dd', null, fmtDateTime(c.resolved_at))) : null,
       c.withdrawn_at ? h('div', null, h('dt', null, 'Withdrawn'), h('dd', null, fmtDateTime(c.withdrawn_at))) : null),
-      h('h2', { class: 'section-title', style: 'margin-top:1.25rem' }, 'What was reported'), h('p', null, c.description),
-      c.resolution ? h('div', null, h('h2', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Outcome'), h('p', null, c.resolution)) : null,
-      c.withdrawal_reason ? h('div', null, h('h2', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Reason for withdrawing'), h('p', null, c.withdrawal_reason)) : null),
-    h('div', { style: 'margin-top:2rem' }, section('Responses', timeline(c.responses.map((r) => ({ author: r.author_role === 'Tenant' ? `${r.author} (tenant follow-up)` : r.author, time: r.created_at, body: r.body })), 'No responses yet.'))),
-    h('div', { style: 'margin-top:2rem' }, section('Activity history', historyList(c.history || [], !staff))));
+      h('h2', { class: 'section-title mt-5' }, 'What was reported'), h('p', null, c.description),
+      c.resolution ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Outcome'), h('p', null, c.resolution)) : null,
+      c.withdrawal_reason ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Reason for withdrawing'), h('p', null, c.withdrawal_reason)) : null),
+    h('div', { class: 'mt-8' }, section('Responses', timeline(c.responses.map((r) => ({ author: r.author_role === 'Tenant' ? `${r.author} (tenant follow-up)` : r.author, time: r.created_at, body: r.body })), 'No responses yet.'))),
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(c.history || [], !staff))));
 }
 
 async function assign(ctx, c) {
@@ -156,6 +156,6 @@ function resolve(ctx, c) {
 }
 
 export const routes = [
-  { path: '/complaints', title: 'Complaints', roles: ROLES, nav: { label: 'Complaints', icon: 'message' }, render: renderList },
+  { path: '/complaints', title: 'Complaints', roles: ROLES, nav: { label: 'Complaints', icon: 'message', group: 'operations' }, render: renderList },
   { path: '/complaints/:id', title: 'Complaint', roles: ROLES, render: renderDetail },
 ];

@@ -1,0 +1,171 @@
+# Design System: Haven
+
+The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
+Phase 4 (page-by-page polish) and later phases follow these rules.
+
+## 1. Ground rules
+- **Identity:** navy and teal. Do not add new brand colours.
+- **No frameworks or libraries.** Plain HTML, CSS and JavaScript only. Icons are inline SVG from `frontend/js/icons.js`.
+- **System fonts only.** The security policy (Helmet defaults) blocks external fonts and images, so never link to Google Fonts, CDNs or remote images.
+- **Tokens, not raw values.** Colours, spacing, font sizes, radii and shadows come from the CSS variables in `:root` at the top of `frontend/css/app.css`. A raw colour (`#...`, `rgb(...)`) outside `:root` is a bug.
+- **No inline styles** for layout. Use the layout helpers (section 4). The only allowed inline styles are values computed from data, such as chart bar widths in `charts.js`.
+- **Accessibility is part of the design:** visible focus, keyboard use, `prefers-reduced-motion`, `forced-colors` and touch targets of at least 44px for main navigation (section 7).
+- **Only one stylesheet for the app:** `frontend/css/app.css`. The landing page adds `frontend/css/landing.css` on top of it and uses the same tokens.
+
+## 2. Tokens
+All tokens live in `:root` in `frontend/css/app.css`.
+
+### 2.1 Colour
+| Token | Use |
+|---|---|
+| `--navy-900`, `--navy-800`, `--navy-700` | Brand navy: sidebar, dark sections, toasts, avatar |
+| `--teal-700`, `--teal-800`, `--teal-100`, `--teal-300` | Brand teal (prefer the `--accent` names below in components) |
+| `--accent`, `--accent-hover`, `--accent-soft` | Primary buttons, links, the current menu item, ghost-button hover |
+| `--bg` | Page background |
+| `--surface` | Cards, tables, dialogs, inputs |
+| `--surface-alt` | Table header row |
+| `--surface-hover` | Hover on menu items and secondary buttons; code and key boxes |
+| `--border`, `--border-hover`, `--border-strong` | Card and table lines; hovered cards; inputs and secondary buttons |
+| `--text`, `--muted` | Main text; secondary text, hints, labels |
+| `--focus` | Focus ring (on light backgrounds) |
+| `--white` | Text on navy, teal and red backgrounds; focus ring on dark backgrounds |
+| `--on-dark`, `--on-dark-muted`, `--on-dark-subtle` | Text on navy, from strongest to weakest |
+| `--on-dark-line`, `--on-dark-hover` | Lines and hover background on navy |
+| `--success-*`, `--warn-*`, `--danger-*`, `--info-*`, `--neutral-*` | Status colours: `-bg` background, `-fg` text, `-border` border. `--danger-hover` for the danger button |
+| `--chart-1` to `--chart-4` | Chart series, in this order |
+
+### 2.2 Spacing
+| Token | Value | Typical use |
+|---|---|---|
+| `--space-1` | .25rem | Tiny gaps: label to hint, badge groups |
+| `--space-2` | .5rem | Gaps between buttons, inside compact items |
+| `--space-3` | .75rem | Gaps between list items, table cell padding |
+| `--space-4` | 1rem | Default gap between blocks, card padding on phones |
+| `--space-5` | 1.25rem | Card padding |
+| `--space-6` | 1.5rem | Page padding, page header bottom margin |
+| `--space-8` | 2rem | Between page sections |
+| `--space-10` | 2.5rem | Large separation (for example "Notices you sent") |
+| `--space-12` | 3rem | Hero and brand panels |
+| `--space-14`, `--space-18`, `--space-20` | 3.5, 4.5, 5rem | Landing page sections only |
+
+Values under .25rem (hairlines such as `.15rem`) and fixed component sizes (for example 42px control height) are not spacing and may stay as they are.
+
+### 2.3 Type
+Font stacks: `--font-sans` (system UI fonts) and `--font-mono` (codes, keys, JSON).
+
+| Token | Value | Use |
+|---|---|---|
+| `--text-xs` | .8rem | Badges, table headings, menu group headings, captions |
+| `--text-sm` | .875rem | Hints, secondary lines, small buttons |
+| `--text-base` | 1rem | Body text |
+| `--text-md` | 1.1rem | Section titles, card headings |
+| `--text-lg` | 1.25rem | Dialog titles, page titles on phones, big numbers on phones |
+| `--text-xl` | 1.6rem | Page titles, dashboard numbers |
+| `--text-2xl` | 2rem | Brand panel headline |
+| `--text-3xl` | 1.6 to 2.2rem (grows with the screen) | Landing section headings |
+| `--text-display` | 2.1 to 3.4rem (grows with the screen) | Landing hero heading |
+
+### 2.4 Shape, elevation and sizes
+- Radius: `--radius-sm` (6px, menu rows), `--radius-md` (8px, buttons and inputs), `--radius` (10px, cards and tables), `--radius-lg` (12px, dialogs and the sign-in card), `--radius-xl` (14px, landing cards), `--radius-2xl` (28px, landing hero picture), `--radius-pill` (badges).
+- Shadows: `--shadow` (cards), `--shadow-md` (menus), `--shadow-lg` (dialogs), `--shadow-toast`, `--shadow-drawer` (mobile menu); landing only: `--shadow-header`, `--shadow-menu`, `--shadow-raised`, `--shadow-art`.
+- Overlays: `--hover-tint` (icon buttons), `--overlay` (dialog backdrop), `--scrim` (behind the mobile menu), `--brand-glow` (the soft teal light on navy brand panels).
+- Sizes: `--control-h` (42px buttons and inputs), `--control-h-sm` (36px small buttons), `--touch-min` (44px menu links and tabs), `--sidebar-w`, `--sidebar-w-collapsed`, `--topbar-h`, `--content-max` (1280px page width).
+
+## 3. Components
+Build screens from these helpers in `frontend/js/ui.js`. Their signatures are stable; pages should not re-create them.
+
+| Helper | What it gives you |
+|---|---|
+| `h(tag, props, ...children)` | Creates DOM elements. Text is always set as text, never as HTML. |
+| `pageHeader({ title, description, actions, breadcrumbs, back })` | The page title (h1), description, action buttons, breadcrumbs and the shared Back button |
+| `section(title, ...children)` | A titled page section (h2) |
+| `dataTable({ caption, columns, rows })` | A table; on phones each row becomes a card with labels |
+| `pager({ page, limit, total, onPage })` | Previous and next page controls |
+| `statusBadge(status)` | A coloured badge for a record status |
+| `alertBox(kind, ...content)` | `info`, `success`, `warn` or `danger` message |
+| `emptyState({ title, text, action })` | Shown when a list has nothing to show |
+| `loading()`, `errorState(err, retry)` | Loading and error states |
+| `timeline(items)` | A list of dated entries (responses, notes) |
+| `openDialog`, `confirmDialog`, `formDialog`, `buildForm` | Dialogs and forms with built-in validation messages |
+| `toast(message, kind)`, `announce(text)` | Short messages; screen-reader announcements |
+| `rememberList`, `listHref`, `backButton` | Back behaviour for list and detail pages (add new lists to `LIST_PATHS`) |
+
+CSS classes used with them: `.btn` with `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`, `.btn-sm`; `.icon-btn`; `.card`; `.stat-grid` and `.stat-card` (with `.tone-warn` or `.tone-danger`); `.kv` (key and value list); `.filters` (search and filter bar); `.tabs`; `.btn-row`; `.cell-actions`; `.badge-*`; `.alert-*`.
+
+Rules:
+- One primary button per area. Destructive actions use `.btn-danger` and a confirmation dialog.
+- Every table has a caption (`dataTable` shows it to screen readers only) and is a keyboard-scrollable region. Every form field has a label.
+- Status is never shown by colour alone: badges and alerts always carry text.
+
+## 4. Layout helpers
+Small classes that replace inline styles. Use them for the space between blocks; components keep their own inner spacing.
+
+| Class | Effect |
+|---|---|
+| `.mt-1` to `.mt-10`, `.mb-1` to `.mb-6` | Margin top or bottom from the spacing scale (`.mt-4` = `--space-4`) |
+| `.my-2`, `.my-4` | Margin top and bottom |
+| `.w-full` | Full width (for example the sign-in button) |
+| `.max-w-form` | Limits a form card to 640px |
+| `.focus-heading` | A heading that receives focus from code shows no outline |
+| `.kv-single` | A `.kv` list with one pair per row |
+| `.badge-group` | Several badges side by side |
+| `.issue-list` | A short indented list under a status |
+| `.auth-icon` | The shield icon above sign-in and MFA headings |
+| `.noscript-note` | The "JavaScript is needed" message in the HTML pages |
+
+The helpers are at the end of `app.css`, so they win over component margins.
+
+## 5. Shell and menu
+- The sidebar menu is grouped. Each route's `nav` entry names its group: `nav: { label, icon, group }`.
+- Groups, in order: `overview` (Overview), `leasing` (Properties and leasing), `operations` (Operations), `finance` (Finance), `admin` (Administration). They are defined in `NAV_GROUPS` in `frontend/js/app.js`. An unknown group shows under "More".
+- Who sees an item is still decided only by the route's `roles` (`canAccess`). A group is shown only when the role has at least one item in it.
+- Collapsed sidebar: group headings are hidden visually (they still label the lists for screen readers) and a thin line separates the groups. On phones the menu is a drawer with headings shown.
+- The account menu shows the user's name, email and role.
+
+**Adding a page:** add the route with `roles` and, if it belongs in the menu, `nav: { label, icon, group }`. Use an icon that exists in `icons.js`. If it is a list with detail pages, call `rememberList` and add the path to `LIST_PATHS` in `ui.js`.
+
+## 6. Menu items per role (checked 2026-12-10, unchanged by P3)
+| Role | Overview | Properties and leasing | Operations | Finance | Administration |
+|---|---|---|---|---|---|
+| Administrator | Dashboard, Notices | Properties | | | Users, Property access, Audit log, Settings, Registrations |
+| Property Owner | Dashboard, Notices | Properties, Leases | | | |
+| Property Manager | Dashboard, Notices | Properties, Available units, Applications, Leases, Tenants | Maintenance, Complaints, Inspections | Billing | |
+| Leasing Officer | Dashboard, Notices | Properties, Available units, Applications, Leases, Tenants | Complaints | | |
+| Accountant | Dashboard, Notices | Properties, Leases | | Billing, Reports | |
+| Maintenance Staff | Dashboard, Notices | | Maintenance, Inspections | | |
+| Tenant | Dashboard, Notices | Available units, Applications, Leases | Maintenance, Complaints | Billing | |
+
+## 7. Accessibility checklist for every screen
+- Text contrast at least 4.5:1, and 3:1 for borders, focus rings and chart colours. All token pairs in use were checked on 2026-12-10 (39 of 39 pass).
+- Visible focus on every interactive element (`:focus-visible` ring; white on navy).
+- Everything works with the keyboard: Tab order follows the screen, Escape closes menus and dialogs, focus returns to the button that opened them.
+- After navigation, focus moves to the page heading and the page title is announced.
+- Motion is off when the user asks for reduced motion. In forced-colours mode, buttons and badges keep a border and the current menu item keeps an outline.
+- Layouts must work on phones (the browser checklist uses about 375px). Tables turn into cards under 720px; the sidebar becomes a drawer under 900px.
+
+## 8. Dashboards (P3 Delivery 2)
+Every role's dashboard (`frontend/js/pages/dashboard.js`) has the same order:
+1. **Greeting** (page header).
+2. **Needs your attention**: one row per item, most urgent first (`danger`, then `warn`, then `info`). An item appears only when its count is above zero. When nothing needs attention, a green "Nothing needs your attention right now" message is shown. Each row has a coloured edge and icon, and the tone is also said in words for screen readers ("Urgent", "To do", "For your information").
+3. **The role's sections**: number cards, charts and tables as before.
+4. **Quick links**: the role's most used pages as tiles.
+
+Rules:
+- Dashboards use **only** the data `/api/dashboard` already sends to the role. Do not add requests or show anything the role cannot already see.
+- Links (attention rows, number cards, quick links) are shown only when the role may open the page: `mayOpen(href, user)` checks the path part with `canAccess`, the same rule as the menu. Otherwise the row or card is plain text.
+- Attention links open the list already filtered (for example `/leases?status=Pending+Approval`). Use only filters the list page supports.
+- Staff roles without any property (manager, leasing officer, owner) see only the "no properties" message.
+- To change what a role sees, edit `ATTENTION` and `QUICK` in `dashboard.js`.
+
+## 9. Sign-in, registration and landing pages (P3 Delivery 3)
+- **Sign-in (`app.html`) and registration (`register.html`)** share one layout, `authLayout()` in `frontend/js/authLayout.js`:
+  - left: the navy brand panel (brand, headline, short lead, then key points or numbered steps, and a footer line);
+  - right: `<main>` with the page's card (`.auth-card`; `.auth-card.wide` for the MFA setup and registration forms).
+  - Under 900px the brand panel becomes a short bar above the form (points and footer hidden). Under 600px the form sits directly on the page, without the card frame.
+  - The layout is presentation only. The sign-in, MFA, recovery-code and registration steps stay in `pages/login.js` and `register.js`.
+- **Landing page (`index.html` + `css/landing.css`)**: static HTML that uses the same tokens. Landing-only classes start with `l-`. Its text is the public description of the system; change it only on purpose.
+- Brand text on navy, including over the teal glow, was checked for contrast (lowest: `--on-dark-subtle` at 5.05:1 where the glow is strongest).
+
+## 10. Not part of the design system
+- Dark mode (decided: not in P3).
+- Page-by-page polish of the module screens is Phase 4. It must follow this document.

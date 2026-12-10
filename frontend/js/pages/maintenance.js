@@ -161,7 +161,7 @@ async function renderDetail(ctx) {
     h('div', null, h('dt', null, 'Reported'), h('dd', null, fmtDateTime(m.created_at))),
     h('div', null, h('dt', null, 'Assigned to'), h('dd', null, m.assigned_to_name || 'Not assigned yet')),
     m.completed_at ? h('div', null, h('dt', null, 'Completed'), h('dd', null, fmtDateTime(m.completed_at))) : null),
-    h('h2', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Description'), h('p', null, m.description));
+    h('h2', { class: 'section-title mt-5' }, 'Description'), h('p', null, m.description));
 
   return h('div', null,
     pageHeader({ title: m.title, description: `${m.category} · unit ${m.unit_number}, ${m.property}`, actions,
@@ -169,8 +169,8 @@ async function renderDetail(ctx) {
       breadcrumbs: [{ label: 'Maintenance', href: listHref('/maintenance') }, { label: m.title }] }),
     isTenant && m.status === 'Pending' ? alertBox('info', 'Your request is waiting to be assigned to a maintenance team member. You can still edit or cancel it until then.') : null,
     info,
-    h('div', { style: 'margin-top:2rem' }, section('Activity history', historyList(m.history || [], isTenant))),
-    m.notes ? h('div', { style: 'margin-top:2rem' }, section('Work notes', timeline(m.notes.map((n) => ({ author: n.author, time: n.created_at, body: n.body })), 'No notes yet.'))) : null);
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(m.history || [], isTenant))),
+    m.notes ? h('div', { class: 'mt-8' }, section('Work notes', timeline(m.notes.map((n) => ({ author: n.author, time: n.created_at, body: n.body })), 'No notes yet.'))) : null);
 }
 
 async function assign(ctx, m) {
@@ -201,6 +201,6 @@ function addNote(ctx, m) {
 }
 
 export const routes = [
-  { path: '/maintenance', title: 'Maintenance', roles: ROLES, nav: { label: 'Maintenance', icon: 'wrench' }, render: renderList },
+  { path: '/maintenance', title: 'Maintenance', roles: ROLES, nav: { label: 'Maintenance', icon: 'wrench', group: 'operations' }, render: renderList },
   { path: '/maintenance/:id', title: 'Maintenance request', roles: ROLES, render: renderDetail },
 ];

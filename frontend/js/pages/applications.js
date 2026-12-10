@@ -127,7 +127,7 @@ async function renderDetail(ctx) {
     ? (tenant ? 'You cancelled this approved application. The unit was released. It cannot be reopened; you can apply again if the unit is still available.' : 'The applicant cancelled this approved application. The unit was released.')
     : (tenant ? 'The leasing office cancelled this approved application and released the unit. The reason is shown below.' : 'Staff released the unit and cancelled this approved application.')));
 
-  const block = (title, text) => h('div', { style: 'margin-top:1.25rem' }, h('h2', { class: 'section-title' }, title), h('p', null, text));
+  const block = (title, text) => h('div', { class: 'mt-5' }, h('h2', { class: 'section-title' }, title), h('p', null, text));
   return h('div', null,
     pageHeader({ title: `Application for unit ${a.unit_number}`, description: `${a.property}, ${a.building}`, actions,
       back: { href: listHref('/applications'), label: 'Back to applications' },
@@ -147,7 +147,7 @@ async function renderDetail(ctx) {
       a.remarks ? block('Applicant remarks', a.remarks) : null,
       a.decision_notes ? block('Decision notes', a.decision_notes) : null,
       a.cancellation_reason ? block('Reason for cancelling', a.cancellation_reason) : null),
-    h('div', { style: 'margin-top:2rem' }, section('Activity history', historyList(a.history || [], tenant))));
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(a.history || [], tenant))));
 }
 
 // Tenant: own application while Pending (move-in date, occupants, remarks).
@@ -220,7 +220,7 @@ function createLease(ctx, a) {
 }
 
 export const routes = [
-  { path: '/available-units', title: 'Available units', roles: ROLES, nav: { label: 'Available units', icon: 'door' }, render: renderUnits },
-  { path: '/applications', title: 'Applications', roles: ROLES, nav: { label: 'Applications', icon: 'clipboard' }, render: renderList },
+  { path: '/available-units', title: 'Available units', roles: ROLES, nav: { label: 'Available units', icon: 'door', group: 'leasing' }, render: renderUnits },
+  { path: '/applications', title: 'Applications', roles: ROLES, nav: { label: 'Applications', icon: 'clipboard', group: 'leasing' }, render: renderList },
   { path: '/applications/:id', title: 'Application', roles: ROLES, render: renderDetail },
 ];

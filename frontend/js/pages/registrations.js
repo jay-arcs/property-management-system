@@ -72,7 +72,7 @@ async function renderDetail(ctx) {
       h('div', null, h('dt', null, 'Emergency contact'), h('dd', null, r.emergency_contact_name ? `${r.emergency_contact_name}${r.emergency_contact_phone ? ' · ' + r.emergency_contact_phone : ''}` : '—')),
       h('div', null, h('dt', null, 'Submitted'), h('dd', null, fmtDateTime(r.submitted_at))),
       r.reviewed_at ? h('div', null, h('dt', null, 'Last reviewed'), h('dd', null, `${fmtDateTime(r.reviewed_at)}${r.reviewed_by_name ? ' by ' + r.reviewed_by_name : ''}`)) : null),
-      r.review_notes ? h('div', { style: 'margin-top:1.25rem' }, h('h2', { class: 'section-title' }, 'Review notes'), h('p', null, r.review_notes)) : null));
+      r.review_notes ? h('div', { class: 'mt-5' }, h('h2', { class: 'section-title' }, 'Review notes'), h('p', null, r.review_notes)) : null));
 }
 
 function approve(ctx, r) {
@@ -99,6 +99,6 @@ function reject(ctx, r) {
 }
 
 export const routes = [
-  { path: '/admin/registrations', title: 'Registrations', roles: ADMIN, nav: { label: 'Registrations', icon: 'clipboard' }, render: renderList },
+  { path: '/admin/registrations', title: 'Registrations', roles: ADMIN, nav: { label: 'Registrations', icon: 'clipboard', group: 'admin' }, render: renderList },
   { path: '/admin/registrations/:id', title: 'Registration', roles: ADMIN, render: renderDetail },
 ];

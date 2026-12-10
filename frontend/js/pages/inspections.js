@@ -66,9 +66,9 @@ async function renderDetail(ctx) {
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
       h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(i.status))), h('div', null, h('dt', null, 'Scheduled for'), h('dd', null, fmtDate(i.scheduled_for))),
       h('div', null, h('dt', null, 'Inspector'), h('dd', null, i.inspector_name)), h('div', null, h('dt', null, 'Created'), h('dd', null, fmtDateTime(i.created_at)))),
-      i.findings ? h('div', null, h('h2', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Findings'), h('p', null, i.findings)) : null,
-      i.notes ? h('div', null, h('h2', { class: 'section-title', style: 'margin-top:1.25rem' }, 'Notes'), h('p', null, i.notes)) : null),
-    h('div', { style: 'margin-top:2rem' }, section('Activity history', historyList(i.history || []))));
+      i.findings ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Findings'), h('p', null, i.findings)) : null,
+      i.notes ? h('div', null, h('h2', { class: 'section-title mt-5' }, 'Notes'), h('p', null, i.notes)) : null),
+    h('div', { class: 'mt-8' }, section('Activity history', historyList(i.history || []))));
 }
 
 const FIELD_LABELS = { scheduled_for: 'Date', inspector: 'Inspector' };
@@ -108,6 +108,6 @@ function record(ctx, i) {
 }
 
 export const routes = [
-  { path: '/inspections', title: 'Inspections', roles: ROLES, nav: { label: 'Inspections', icon: 'search' }, render: renderList },
+  { path: '/inspections', title: 'Inspections', roles: ROLES, nav: { label: 'Inspections', icon: 'search', group: 'operations' }, render: renderList },
   { path: '/inspections/:id', title: 'Inspection', roles: ROLES, render: renderDetail },
 ];

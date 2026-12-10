@@ -12,7 +12,7 @@ export function qrBlock(info) {
     h('img', { class: 'qr', src: info.qrDataUrl, width: '200', height: '200', alt: `QR code that adds ${info.issuer} to your authenticator app` }),
     h('details', { class: 'manual-key' },
       h('summary', null, "Can't scan? Enter the key by hand"),
-      h('p', { class: 'muted', style: 'margin:.5rem 0' }, `In your authenticator app choose "Enter a setup key". Use "${info.account}" as the account name, keep the type as "time based", and type this key:`),
+      h('p', { class: 'muted my-2' }, `In your authenticator app choose "Enter a setup key". Use "${info.account}" as the account name, keep the type as "time based", and type this key:`),
       h('code', { class: 'secret', 'aria-label': 'Setup key' }, info.secret),
       h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => copyText(info.secret.replace(/\s/g, ''), 'Setup key copied.') }, 'Copy key')));
 }

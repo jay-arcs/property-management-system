@@ -274,5 +274,33 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## 2026-12-10: P3 Shared design system (no migration, front end only): DONE (tested by owner 2026-12-10)
+
+**Decisions (owner, approved).**
+- P3 sets up the shared design system, shell, dashboards, landing, sign-in and registration. Phase 4 becomes page-by-page polish of the module screens afterwards.
+- Three deliveries, each tested and approved by the owner before the next.
+- No dark mode. Dashboards are front end only and use only the `/api/dashboard` data each role already receives. Sign-in uses the two-column layout with a brand panel.
+- Keep all functionality, API behaviour, permissions, navigation, Back behaviour, validation, dialogs and authentication flows; navy and teal identity, system fonts, inline SVG, the existing security policy; no frameworks or libraries; no backend or database changes.
+
+**Delivery 1: foundation, components, shell.**
+- `css/app.css`: one token block (colours by meaning with the old values kept, spacing scale, type scale, radii, shadows, overlays, sizes). Every hard-coded colour (59) replaced by a token; spacing and font sizes moved onto the scales (small value changes, for example .6rem to .5rem). Layout helper classes at the end of the file. `css/landing.css`: colours and shadows to tokens.
+- 66 fixed inline styles in the JavaScript replaced by helper classes; the chart legend colour moved to a class. Only data-driven chart widths stay inline.
+- Menu grouped (Overview, Properties and leasing, Operations, Finance, Administration) through a `group` field on each route's `nav` entry and `NAV_GROUPS` in `app.js`. Notices moved under Overview. The account menu shows the role.
+- New `docs/DESIGN_SYSTEM.md`.
+
+**Delivery 2: role dashboards (`pages/dashboard.js`).** Same order for all seven roles: greeting, "Needs your attention" (items with a count above zero, most urgent first, linked to the filtered list when the role may open it), the existing sections, quick links. Fixed: number cards whose link has a filter (`/leases?expiring=true`, `/billing?status=Overdue`) were never links, because the access check compared the whole link with the routes; "Overdue utilities" now opens the utility tab.
+
+**Delivery 3: sign-in, registration, landing.** New `js/authLayout.js` shared by `pages/login.js` and `register.js` (brand panel with points or numbered steps; the form on a card; short brand bar on phones). The sign-in, MFA and registration steps are unchanged. `landing.css` spacing, radii and heading sizes moved to tokens (text and HTML unchanged). The noscript notes in `app.html` and `register.html` use a class.
+
+**Files added:** `docs/DESIGN_SYSTEM.md`, `frontend/js/authLayout.js`.
+**Files modified:** `frontend/app.html`, `frontend/register.html`, `frontend/css/app.css`, `frontend/css/landing.css`, `frontend/js/app.js`, `charts.js`, `mfaUi.js`, `register.js`, `ui.js`, `frontend/js/pages/account.js`, `admin.js`, `applications.js`, `billing.js`, `complaints.js`, `dashboard.js`, `inspections.js`, `leases.js`, `login.js`, `maintenance.js`, `notices.js`, `properties.js`, `registrations.js`, `tenants.js`, `tests/smoke-p2.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
+**Checks by Claude:** `node --check` on every changed file; CSS brace balance; no raw colours outside `:root` and no fixed inline styles left; every token used is defined and every token defined is used; WCAG AA contrast 39 of 39 token pairs (and brand text over the teal glow, lowest 5.05:1); each role's menu items compared with the previous commit in Node (identical for all seven roles); dashboard attention items and quick links simulated for all seven roles with each role's real data shape (no missing data, every link opens a page the role may open).
+**Test result (owner-reported):** after each delivery all 10 smoke tests passed and the browser checklist passed. Delivery 3 run: `smoke-p2` first had 1 failure (62 passed), then all passed after the test fix below.
+**Problem found during testing and fixed:** `smoke-p2` read only the first page (50 rows, sorted by end date) of tenant1's leases; the other smoke tests add a lease for tenant1 on every run, so the test lease (ending in a year) moved to page 2. All tenantId checks now read every page. Not an application bug.
+**Permissions:** unchanged; `PERMISSION_MATRIX.md` needs no update.
+**Commit:** by the owner (hash to be recorded) | **Pushed:** by the owner
+
+---
+
 ## Next
-P3 (shared design system) after the owner approves its plan. See `MASTER_HANDOVER.md` section 6.
+Phase 4 (page-by-page UI/UX polish following `DESIGN_SYSTEM.md`) after the owner approves its plan. See `MASTER_HANDOVER.md` section 6.
