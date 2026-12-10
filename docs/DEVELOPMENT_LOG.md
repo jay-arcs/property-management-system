@@ -270,7 +270,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Problem found during testing and fixed:** `smoke-applications` crashed because the "Applications scope test" property already existed but the manager could no longer see it (test-data state, not a P2 bug).
 **Side effects:** unit 101 (unit id 1, Sampaguita Residences) was restored by the owner in the browser; it stays unavailable because lease 14 is still Pending Approval. Each `smoke-p2` run leaves an archived "P2 test" property with a terminated lease, a withdrawn application, a cancelled inspection, a voided bill, history and audit rows, and one notice to tenant1 (marked read). The `smoke-leasing` second unit stays Under Maintenance with a Pending Approval lease.
 **Known limitation:** lease drafting does not lock the property, so a lease drafted at the exact moment a property is archived could slip through (very small window).
-**Commit:** by the owner (hash to be recorded) | **Pushed:** by the owner
+**Commit:** `84d8897` (by the owner) | **Pushed:** by the owner
 
 ---
 
