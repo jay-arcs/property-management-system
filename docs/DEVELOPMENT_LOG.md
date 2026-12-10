@@ -365,5 +365,21 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## 2026-12-10: Phase 5 Delivery 3: end-to-end test and test runner (tests only): DONE (tested by owner 2026-12-10)
+
+**Built.**
+- New `tests/smoke-e2e.js` (61 checks): one new tenant from registration to approval, forced password change, application, review and approval, lease from the application (manager approval; the leasing officer cannot approve), contract upload and byte-exact download, rent bill and full payment, payments report, maintenance request to completion, complaint to resolution with a follow-up, a notice with unread counts, three dashboards, the Administrator still refused the lease, four audit rows. Checks along the way that the tenant never sees reasons, old and new values, internal work notes or who recorded a payment. Own test property; clean-up always runs (lease terminated, property archived, staff removed, test tenant deactivated). Each run leaves the paid bill and payment, the registration, history, notices and audit rows.
+- New `tests/run-all.js`: runs the unit tests and the 14 smoke tests one at a time with live output and a summary table; `--only`, `--mfa`; exit code 1 when anything failed.
+- `tests/helpers.js`: shared `readAll` (every page, same shape as `call`). Used where a record may not be on page 1: `smoke-finance` (tenant bills), `smoke-maintenance` (tenant requests), `smoke-ops` (staff jobs and inspections), `smoke-properties` (manager and owner properties). Every other list check was reviewed: newest-first lists, searches or unpaged lists.
+- `tests/smoke-properties.js` now uses the shared `client`, `check` and `summary`: its own copy could not complete MFA and would have failed with `MFA_REQUIRED=true`.
+
+**Files added:** `tests/smoke-e2e.js`, `tests/run-all.js`.
+**Files modified:** `tests/helpers.js`, `smoke-finance.js`, `smoke-maintenance.js`, `smoke-ops.js`, `smoke-properties.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
+**Checks by Claude:** `node --check` on every test file; `unit-mfa` 37 passed / 0 failed and `unit-mfa-flow` 29 passed / 0 failed (run by Claude, no server needed); runner argument handling and summary checked against an unreachable address (no request reached the app).
+**Test result (owner-reported):** `node tests/run-all.js` with `ENFORCE_PASSWORD_CHANGE=true` and `MFA_REQUIRED=false`: all 16 tests passed. No browser checks (no screen or server code changed).
+**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+
+---
+
 ## Next
-Phase 5 Delivery 3 (integration test `smoke-e2e`, test runner `run-all`, single-page reads in the tests), then Delivery 4 (MFA on for all seven roles, final regression). Each after the owner's approval.
+Phase 5 Delivery 4 (MFA on for all seven roles with option A, `smoke-mfa`, final regression with `run-all --mfa`, demo-day checklist), after the owner's approval.

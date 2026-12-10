@@ -1,4 +1,4 @@
-const { client, check, summary, iso, has } = require('./helpers');
+const { client, check, summary, iso, has, readAll } = require('./helpers');
 
 (async () => {
   const tenant1 = client(), tenant2 = client(), manager = client(), maint = client(), leasing = client(), acct = client(), admin = client();
@@ -51,7 +51,8 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('search with no match returns nothing', r.status === 200 && r.data.total === 0, r.status);
   r = await tenant2.call('GET', `/api/maintenance?search=${uniq}`);
   check("other tenant's search does not find the request", r.status === 200 && !has(r.data.data, 'request_id', R), r.status);
-  r = await tenant1.call('GET', '/api/maintenance?limit=50');
+  // CHANGED in Phase 5: every page is read (readAll); this list is not sorted newest first.
+  r = await readAll(tenant1, '/api/maintenance');
   check('tenant list marks own Pending request as editable', r.status === 200 && r.data.data.some((x) => Number(x.request_id) === Number(R) && x.can_edit === true), r.status);
 
   console.log('Tenant editing (Pending only)');

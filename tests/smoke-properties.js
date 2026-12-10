@@ -1,32 +1,6 @@
-const BASE = process.env.BASE || 'http://localhost:3000';
-const PASSWORD = process.argv[2];
-if (!PASSWORD) { console.error('Pass the demo password as the first argument.'); process.exit(1); }
-
-function client() {
-  let cookie = '', csrf = '';
-  async function call(method, path, body, opts = {}) {
-    const headers = { 'Content-Type': 'application/json' };
-    if (cookie) headers.Cookie = cookie;
-    if (csrf && !opts.noCsrf) headers['x-csrf-token'] = csrf;
-    const res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-    const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
-    if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
-    let data = null; try { data = await res.json(); } catch {}
-    return { status: res.status, data };
-  }
-  async function login(email) {
-    csrf = (await call('GET', '/api/auth/csrf')).data.csrfToken;
-    const r = await call('POST', '/api/auth/login', { email, password: PASSWORD });
-    if (r.status !== 200) throw new Error(`Login failed for ${email}: ${r.status} ${JSON.stringify(r.data)}`);
-    csrf = r.data.csrfToken;
-  }
-  return { call, login };
-}
-
-let pass = 0, fail = 0;
-function check(name, cond, extra = '') {
-  if (cond) { pass++; console.log('  PASS ', name); } else { fail++; console.log('  FAIL ', name, extra); }
-}
+// CHANGED in Phase 5: uses the shared client, check and summary from helpers.js (the same calls; the shared client
+// also completes the MFA step, which the old local copy could not do once MFA_REQUIRED=true).
+const { client, check, summary, readAll } = require('./helpers');
 
 (async () => {
   const anon = client();
@@ -46,12 +20,13 @@ function check(name, cond, extra = '') {
   check('maintenance staff cannot list properties (403)', r.status === 403, r.status);
 
   console.log('Visibility scoping');
-  r = await manager.call('GET', '/api/properties');
+  // CHANGED in Phase 5: every page is read (readAll); the list is sorted by name and test properties can come first.
+  r = await readAll(manager, '/api/properties');
   check('manager sees assigned property', r.status === 200 && r.data.data.some((p) => Number(p.property_id) === 1), r.status);
   // Look up property 1 by id: the list is sorted by name, so other test properties can come first.
   const p1 = r.data.data.find((p) => Number(p.property_id) === 1);
   check('property list shows unit counts', p1 && p1.units >= 4 && p1.occupied_units >= 1, JSON.stringify(p1));
-  r = await owner.call('GET', '/api/properties');
+  r = await readAll(owner, '/api/properties');
   check('owner sees owned property', r.status === 200 && r.data.data.some((p) => Number(p.property_id) === 1), r.status);
   r = await acct.call('GET', '/api/properties/1');
   check('unassigned accountant gets 404 on property 1 (no existence leak)', r.status === 404, r.status);
@@ -117,6 +92,5 @@ function check(name, cond, extra = '') {
   r = await admin.call('POST', `/api/properties/${pid}/archive`);
   check('administrator archives the test property (200)', r.status === 200, r.status);
 
-  console.log(`\n${pass} passed, ${fail} failed`);
-  process.exit(fail ? 1 : 0);
+  summary();
 })().catch((e) => { console.error('Test run crashed:', e.message); process.exit(1); });

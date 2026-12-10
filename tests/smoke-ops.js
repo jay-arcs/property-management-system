@@ -1,4 +1,4 @@
-const { client, check, summary, iso, has } = require('./helpers');
+const { client, check, summary, iso, has, readAll } = require('./helpers');
 
 (async () => {
   const tenant1 = client(), tenant2 = client(), manager = client(), leasing = client(), maint = client(), acct = client();
@@ -38,7 +38,8 @@ const { client, check, summary, iso, has } = require('./helpers');
   check("tenant cannot open another tenant's request (404)", r.status === 404, r.status);
   r = await maint.call('GET', `/api/maintenance/${R}`);
   check('unassigned maintenance staff cannot open request (404)', r.status === 404, r.status);
-  r = await maint.call('GET', '/api/maintenance?limit=50');
+  // CHANGED in Phase 5: every page is read (readAll); this list is not sorted newest first.
+  r = await readAll(maint, '/api/maintenance');
   check('unassigned staff list excludes request', r.status === 200 && !has(r.data.data, 'request_id', R), r.status);
 
   console.log('Maintenance: assignment and work');
@@ -50,7 +51,7 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('cannot assign to a non-maintenance user (400)', r.status === 400, r.status);
   r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId, notes: 'Bring spare washers' });
   check('manager assigns request (200)', r.status === 200, r.status + JSON.stringify(r.data));
-  r = await maint.call('GET', '/api/maintenance?limit=50');
+  r = await readAll(maint, '/api/maintenance');
   check('assigned staff now sees request', r.status === 200 && has(r.data.data, 'request_id', R), r.status);
   r = await maint.call('POST', `/api/maintenance/${R}/status`, { status: 'Completed' });
   check('cannot skip In Progress (409)', r.status === 409, r.status);
@@ -124,7 +125,7 @@ const { client, check, summary, iso, has } = require('./helpers');
   r = await manager.call('POST', '/api/inspections', { unit_id: U, inspector_id: maintId, scheduled_for: iso(3) });
   check('manager schedules inspection (201)', r.status === 201, r.status + JSON.stringify(r.data));
   const I = r.data.data && r.data.data.inspection_id;
-  r = await maint.call('GET', '/api/inspections?limit=50');
+  r = await readAll(maint, '/api/inspections');
   check('inspector sees assigned inspection', r.status === 200 && has(r.data.data, 'inspection_id', I), r.status);
   r = await tenant1.call('GET', '/api/inspections');
   check('tenant cannot list inspections (403)', r.status === 403, r.status);

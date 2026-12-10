@@ -24,6 +24,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - P3 Shared design system, 2026-12-10: front end only, three deliveries; all 10 smoke tests and each browser checklist passed after every delivery (owner-reported). Commit `5d1b924`, pushed by the owner.
 - Phase 4 Page-by-page polish, 2026-12-10: front end only, four deliveries; all 12 regular smoke tests and each browser checklist passed (owner-reported). Commit `a110d97`, pushed by the owner.
 - Phase 5 (in progress), 2026-12-10: Delivery 1 security review (`docs/SECURITY_REVIEW.md`); Delivery 2 fixed M-1 and M-2 and removed three leftovers; all 13 smoke tests (including the new `smoke-permissions`) and browser checks B1 to B3 passed with `ENFORCE_PASSWORD_CHANGE=true` (owner-reported). Commit `b21e25a`, pushed by the owner.
+- Phase 5 Delivery 3, 2026-12-10: end-to-end test `smoke-e2e`, test runner `tests/run-all.js`, every-page reads in five tests, `smoke-properties` on the shared helpers; all 16 tests in the runner passed (owner-reported). Commit pending (by the owner).
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -62,7 +63,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
 | 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (`a110d97`) |
-| 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | In progress: Delivery 1 (security review) and 2 (fixes, permission test) done; 3 (integration test, runner) and 4 (MFA on) next |
+| 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | In progress: Deliveries 1 (security review), 2 (fixes, permission test) and 3 (end-to-end test, runner) done; 4 (MFA on, final regression) next |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
@@ -72,7 +73,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Tenants page (built, P2): `frontend/js/pages/tenants.js`; it uses the `tenantId` filter on leases and applications, which only narrows the normal visibility rule.
 - Design system (built, P3): tokens and layout helpers in `css/app.css` (no raw colours or fixed inline styles outside `:root`); menu groups from `nav.group` and `NAV_GROUPS` in `app.js`; dashboards built only from `/api/dashboard` data (`ATTENTION` and `QUICK` in `pages/dashboard.js`, links only when `canAccess` allows the path); sign-in and registration frame from `js/authLayout.js`. Check contrast when adding colours.
 - Page polish (built, Phase 4): list pages use `filterBar`, `resultsCount` and `listEmpty`; detail pages use `pageHeader({ status })`, `textBlock` and `historyList`; buttons that send a request use `actionButton` or `runAction`. See `DESIGN_SYSTEM.md` sections 11 to 13. `historyList` with `tenantView` must keep hiding reasons, old and new values and staff details from tenants.
-- Smoke tests: the regular list is 13 tests (admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, permissions, properties, property-access, registration), run one after another with `ENFORCE_PASSWORD_CHANGE=true`. `smoke-mfa` needs `MFA_REQUIRED=true` and is run in Phase 5. List APIs return at most 50 rows per page, so tests must read every page.
+- Tests: run them all with `node tests/run-all.js $pw` (one at a time, summary table at the end; `--only a,b` for some, `--mfa` adds `smoke-mfa` when `MFA_REQUIRED=true`). It runs `unit-mfa`, `unit-mfa-flow` and 14 smoke tests: admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, permissions, properties, property-access, registration, e2e. Start the server with `LOGIN_RATE_MAX`, `REG_SUBMIT_MAX` and `REG_STATUS_MAX` raised and `ENFORCE_PASSWORD_CHANGE=true`; do not sign in by hand during the run. List APIs return at most 50 rows per page: use `readAll` from `tests/helpers.js` when a record may not be on page 1. Every test must use the shared `client` from `helpers.js` (it completes MFA).
 - Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).

@@ -1,4 +1,4 @@
-const { client, check, summary, iso, has } = require('./helpers');
+const { client, check, summary, iso, has, readAll } = require('./helpers');
 
 (async () => {
   const tenant1 = client(), tenant2 = client(), manager = client(), leasing = client();
@@ -52,9 +52,10 @@ const { client, check, summary, iso, has } = require('./helpers');
   const UB = r.data.data && r.data.data.bill_id;
 
   console.log('Who can see bills');
-  r = await tenant1.call('GET', '/api/rent-bills?limit=50');
+  // CHANGED in Phase 5: every page is read (readAll); this list is not sorted newest first.
+  r = await readAll(tenant1, '/api/rent-bills');
   check('tenant sees own overdue bill', r.status === 200 && r.data.data.some((b) => Number(b.bill_id) === Number(B1) && b.status === 'Overdue'), r.status);
-  r = await tenant2.call('GET', '/api/rent-bills?limit=50');
+  r = await readAll(tenant2, '/api/rent-bills');
   check("other tenant's list excludes it", r.status === 200 && !has(r.data.data, 'bill_id', B1), r.status);
   r = await tenant2.call('GET', `/api/rent-bills/${B1}`);
   check("tenant cannot open another tenant's bill (404)", r.status === 404, r.status);

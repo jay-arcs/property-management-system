@@ -107,5 +107,18 @@ function check(name, cond, extra = '') {
 function summary() { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
 const iso = (offsetDays) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offsetDays); return d.toISOString().slice(0, 10); };
 const has = (list, key, id) => Array.isArray(list) && list.some((x) => Number(x[key]) === Number(id));
+// Phase 5: reads EVERY page of a list (the server sends at most 50 rows per page) and answers in the same shape as
+// call(), so a check can stay as it is: r.status and r.data.data (all rows). Test data grows with every run, so a
+// record is not always on page 1 of a list that is not sorted newest first.
+async function readAll(c, path) {
+  const rows = [];
+  for (let page = 1; page < 200; page++) {
+    const r = await c.call('GET', `${path}${path.includes('?') ? '&' : '?'}limit=50&page=${page}`);
+    if (r.status !== 200) return { status: r.status, data: r.data };
+    rows.push(...r.data.data);
+    if (rows.length >= r.data.total || !r.data.data.length) break;
+  }
+  return { status: 200, data: { data: rows, total: rows.length } };
+}
 
-module.exports = { client, check, summary, iso, has, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp };
+module.exports = { client, check, summary, iso, has, readAll, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp };
