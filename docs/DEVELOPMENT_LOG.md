@@ -361,7 +361,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Test result (owner-reported):** all 13 smoke tests passed (the 12 regular tests plus `smoke-permissions`) with `ENFORCE_PASSWORD_CHANGE=true`. Browser checks: B1 (lease refusal for a tenant without a record at the property), B2 (temporary password opens only Account until changed), B3 (complaints list and detail) passed.
 **Found during testing:** the first B1 attempt (Tina, unit 101, Example Property) was correctly allowed, because Tina has the Pending application 35 there; it created draft lease 146, which stays until drafts can be cancelled (P5). Owner database check: joshuatenant@demo.test and test.reg2@demo.test are active tenants still on a temporary password (not used by the tests).
 **Permissions:** `PERMISSION_MATRIX.md` updated (lease drafting rule, temporary-password rule).
-**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+**Commit:** `b21e25a` (by the owner) | **Pushed:** by the owner
 
 ---
 
