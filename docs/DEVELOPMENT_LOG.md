@@ -298,7 +298,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Test result (owner-reported):** after each delivery all 10 smoke tests passed and the browser checklist passed. Delivery 3 run: `smoke-p2` first had 1 failure (62 passed), then all passed after the test fix below.
 **Problem found during testing and fixed:** `smoke-p2` read only the first page (50 rows, sorted by end date) of tenant1's leases; the other smoke tests add a lease for tenant1 on every run, so the test lease (ending in a year) moved to page 2. All tenantId checks now read every page. Not an application bug.
 **Permissions:** unchanged; `PERMISSION_MATRIX.md` needs no update.
-**Commit:** by the owner (hash to be recorded) | **Pushed:** by the owner
+**Commit:** `5d1b924` (by the owner) | **Pushed:** by the owner
 
 ---
 
