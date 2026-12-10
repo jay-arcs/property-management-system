@@ -23,6 +23,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - P2 Quick Should and Could items, 2026-12-10: no migration; all 10 smoke tests (including the new `smoke-p2`) and the 8-item browser checklist passed (owner-reported). Commit `84d8897`, pushed by the owner.
 - P3 Shared design system, 2026-12-10: front end only, three deliveries; all 10 smoke tests and each browser checklist passed after every delivery (owner-reported). Commit `5d1b924`, pushed by the owner.
 - Phase 4 Page-by-page polish, 2026-12-10: front end only, four deliveries; all 12 regular smoke tests and each browser checklist passed (owner-reported). Commit `a110d97`, pushed by the owner.
+- Phase 5 (in progress), 2026-12-10: Delivery 1 security review (`docs/SECURITY_REVIEW.md`); Delivery 2 fixed M-1 and M-2 and removed three leftovers; all 13 smoke tests (including the new `smoke-permissions`) and browser checks B1 to B3 passed with `ENFORCE_PASSWORD_CHANGE=true` (owner-reported). Commit pending (by the owner).
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -61,7 +62,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
 | 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (`a110d97`) |
-| 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Not started |
+| 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | In progress: Delivery 1 (security review) and 2 (fixes, permission test) done; 3 (integration test, runner) and 4 (MFA on) next |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
@@ -71,7 +72,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Tenants page (built, P2): `frontend/js/pages/tenants.js`; it uses the `tenantId` filter on leases and applications, which only narrows the normal visibility rule.
 - Design system (built, P3): tokens and layout helpers in `css/app.css` (no raw colours or fixed inline styles outside `:root`); menu groups from `nav.group` and `NAV_GROUPS` in `app.js`; dashboards built only from `/api/dashboard` data (`ATTENTION` and `QUICK` in `pages/dashboard.js`, links only when `canAccess` allows the path); sign-in and registration frame from `js/authLayout.js`. Check contrast when adding colours.
 - Page polish (built, Phase 4): list pages use `filterBar`, `resultsCount` and `listEmpty`; detail pages use `pageHeader({ status })`, `textBlock` and `historyList`; buttons that send a request use `actionButton` or `runAction`. See `DESIGN_SYSTEM.md` sections 11 to 13. `historyList` with `tenantView` must keep hiding reasons, old and new values and staff details from tenants.
-- Smoke tests: the regular list is 12 tests (admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, properties, property-access, registration). `smoke-mfa` needs `MFA_REQUIRED=true` and is run in Phase 5. List APIs return at most 50 rows per page, so tests must read every page.
+- Smoke tests: the regular list is 13 tests (admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, permissions, properties, property-access, registration), run one after another with `ENFORCE_PASSWORD_CHANGE=true`. `smoke-mfa` needs `MFA_REQUIRED=true` and is run in Phase 5. List APIs return at most 50 rows per page, so tests must read every page.
 - Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
@@ -80,12 +81,11 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Billing: partly paid bills need a controlled correction process (reverse and re-enter with a linked note); ordinary editing stays prohibited.
 - Run migrations as `postgres`, one at a time, and keep a rollback script outside `database/migrations`.
 - The registration test needs `REG_SUBMIT_MAX` and `REG_STATUS_MAX` raised. Other smoke tests need `LOGIN_RATE_MAX` raised (for example 500) when run together.
-- Complaints: the old complaints block inside `operations.js` is dead code now (`complaints.js` is mounted first). Delete it in a cleanup step once Complaints is tested.
+- Security (Phase 5): `ENFORCE_PASSWORD_CHANGE` is on unless set to `false` (a temporary password only opens Account). A lease without an application needs the tenant to have an application or lease at the same property (`tenantAtProperty` in `routes/leasing.js`). Before turning enforcement on anywhere, check for active accounts with `must_change_password`; demo accounts used by the tests must not be on a temporary password. Low findings: `FUTURE_REQUIREMENTS.md` FR-6.
 
 ## 7. Open issues
 - `schema.sql` lacks migrations 001 to 010 (a consolidated schema is a documentation task).
 - Applications: rows from before migration 010 have no history (same as old maintenance requests and complaints). Smoke tests leave a property named "Applications scope test" (reused on every run).
-- `/api/admin/ping` leftover in `backend/server.js`.
 - Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design). Test data grows with every run (for example tenant1 gains a lease per run of several tests), so tests must read every page of a list instead of assuming one page is enough. `smoke-property-access` leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account per run.
 - Unit 101 (unit id 1, Sampaguita Residences) was restored on 2026-12-10 (P2). It stays unavailable while lease 14 is Pending Approval; that lease can only be closed once lease cancellation exists (P5).
 - Lease drafting does not lock the property row, so a lease drafted at the exact moment the property is archived could slip past the archive check (very small window).
@@ -99,6 +99,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - `listen_addresses = '*'` in PostgreSQL (localhost-only rules in `pg_hba.conf` protect it); consider `localhost`, needs a service restart.
 - No HTTPS yet.
 - Temporary password hand-over is manual until the email phase (`docs/FUTURE_REQUIREMENTS.md`).
+- Lease 146 (Draft, Tina, unit 101, Example Property) was created during the Phase 5 browser check B1 (allowed, because Tina has the Pending application 35 for that unit). It holds unit 101 and blocks archiving Example Property until drafts can be cancelled (P5).
+- Active tenant accounts still on a temporary password (2026-12-10): joshuatenant@demo.test and test.reg2@demo.test; they must change it at their next sign-in.
 - Demo data: Tomas (tenant2) has an Active lease on unit 102 (lease 13). Tests must not assume he has no lease.
 - Test label "a 10-year-old applicant" in `smoke-registration.js` is inaccurate (cosmetic).
 - Maintenance: old requests have no history and no title (they show their category). Same for old complaints.

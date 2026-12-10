@@ -516,6 +516,17 @@ const leaseRules = {
   rent_due_day: { type: 'int', min: 1, max: 28, label: 'Rent due day' },
 };
 
+// Does this tenant have an application or a lease (any status) on a unit of this property?
+async function tenantAtProperty(tenantId, propertyId) {
+  const r = await pool.query(
+    `SELECT 1 FROM tenants t WHERE t.tenant_id = $1 AND (
+       EXISTS (SELECT 1 FROM leases l JOIN units ul ON ul.unit_id = l.unit_id JOIN buildings bl ON bl.building_id = ul.building_id
+               WHERE l.tenant_id = t.tenant_id AND bl.property_id = $2)
+       OR EXISTS (SELECT 1 FROM rental_applications a JOIN units ua ON ua.unit_id = a.unit_id JOIN buildings ba ON ba.building_id = ua.building_id
+               WHERE a.applicant_user_id = t.user_id AND ba.property_id = $2))`, [tenantId, propertyId]);
+  return r.rowCount > 0;
+}
+
 async function overlaps(db, unitId, start, end, excludeLeaseId) {
   const r = await db.query(
     `SELECT 1 FROM leases WHERE unit_id = $1 AND status IN ('Active','Pending Approval')
@@ -585,7 +596,13 @@ router.post('/leases', requireRole(...STAFF), async (req, res, next) => {
     const unit = await loadVisibleUnit(me(req), unitId);        // staff: only units on their assigned properties
     if (!unit) return res.status(404).json({ error: 'Unit not found.' });
     if (unit.archived_at) return res.status(409).json({ error: 'That unit is archived.' });
-    if (!(await pool.query('SELECT 1 FROM tenants WHERE tenant_id = $1', [tenantId])).rowCount) return bad(res, ['Tenant not found.']);
+    // Phase 5 (M-1): a lease drafted WITHOUT an application only for a tenant who already has an application or a lease
+    // at the SAME property as the unit. Unknown and unrelated tenant ids get the same 404, and the attempt is audited.
+    if (!v.application_id && !(await tenantAtProperty(tenantId, unit.property_id))) {
+      await audit({ actorId: me(req).id, action: 'ACCESS_DENIED', outcome: 'DENIED', ip: req.ip, entityType: 'tenant', entityId: tenantId,
+                    details: { attempted: 'draft a lease for a tenant with no application or lease at this property', unit_id: unitId, property_id: unit.property_id } });
+      return res.status(404).json({ error: 'Tenant not found. The tenant must already have an application or a lease at this property.' });
+    }
     if (await overlaps(pool, unitId, v.start_date, v.end_date)) return res.status(409).json({ error: 'The unit already has an active or pending lease in that period.' });
 
     const lease = await withTx(async (c) => {

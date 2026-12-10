@@ -77,6 +77,13 @@ const { client, check, summary } = require('./helpers');
   r = await admin.call('GET', '/api/admin/property-staff?propertyId=1');
   check('assignment listed', r.status === 200 && r.data.data.some((x) => Number(x.user_id) === Number(uid)), r.status);
   const acc = client(); await acc.login(email, temp2);
+  // Phase 5 (M-2): enforcement is on unless ENFORCE_PASSWORD_CHANGE=false, so the temporary password only opens Account.
+  r = await acc.call('GET', '/api/properties');
+  check('temporary password: ordinary API routes are refused until it is changed (403 PASSWORD_CHANGE_REQUIRED)', r.status === 403 && r.data && r.data.code === 'PASSWORD_CHANGE_REQUIRED', r.status + JSON.stringify(r.data));
+  r = await acc.call('GET', '/api/auth/me');
+  check('temporary password: /api/auth/me still answers and says a change is needed', r.status === 200 && r.data.mustChangePassword === true, r.status);
+  r = await acc.call('POST', '/api/auth/change-password', { currentPassword: temp2, newPassword: 'QaChanged#' + uniq + 'y' });
+  check('temporary password replaced (200)', r.status === 200, r.status + JSON.stringify(r.data));
   r = await acc.call('GET', '/api/properties');
   check('assigned accountant now sees the property', r.status === 200 && r.data.total >= 1, r.status);
   r = await admin.call('POST', '/api/admin/property-staff', { user_id: adminId, property_id: 1 });

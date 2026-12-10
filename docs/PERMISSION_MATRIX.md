@@ -1,6 +1,6 @@
 # Permission Matrix (Access Control Matrix)
 
-Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1), complaint editing (Phase 3 step 2) and application editing and cancellation (Phase 3 step 3), property access (P1 and P1b, 2026-12-10) and the P2 items (restore, held units, inspection reschedule, one-tenant notices, Tenants page, billing search; 2026-12-10).
+Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1), complaint editing (Phase 3 step 2) and application editing and cancellation (Phase 3 step 3), property access (P1 and P1b, 2026-12-10) and the P2 items (restore, held units, inspection reschedule, one-tenant notices, Tenants page, billing search; 2026-12-10) and the Phase 5 security fixes (2026-12-10).
 All checks are enforced on the server. The browser hides buttons for convenience only.
 
 Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = only properties, requests or inspections assigned to the user. **Own props** = only properties the user owns. Blank = no access (the server answers 403, or 404 when the record would reveal that it exists).
@@ -29,7 +29,7 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Cancel an approved application / release the unit (reason required; only if no lease exists) | | | Assigned | Assigned | | | Own |
 | View tenant list and profiles (Tenants page: profile, leases and applications) | | | Assigned | Assigned | | | Own profile (API) |
 | View leases | | Own props | Assigned | Assigned | Assigned | | Own |
-| Draft, edit draft, submit lease | | | Assigned | Assigned | | | |
+| Draft, edit draft, submit lease (without an application: only for a tenant who already has an application or lease at the same property; Phase 5) | | | Assigned | Assigned | | | |
 | Approve lease (not the preparer) | | | Assigned | | | | |
 | Terminate lease | | | Assigned | | | | |
 | Request lease amendment | | | Assigned | Assigned | | | |
@@ -108,4 +108,6 @@ The Administrator can read and decide on **tenant registration records only**. A
 - **Inspection reschedule.** Assigned manager only, reason required, date not in the past. The history keeps the old and new date, the old and new inspector, the reason and the acting user (`record_history`, insert-only). Completed and Cancelled inspections are locked. Audited as `INSPECTION_RESCHEDULED`.
 - **One-tenant notice.** Only to a tenant with an Active lease at one of the manager's properties; former tenants are refused (404) and not offered in the screen.
 - **Tenants page and tenantId filter.** `tenantId` on `GET /api/leases` and `GET /api/applications` only narrows the normal visibility rule; it never widens it (another tenant's id returns nothing, an unassigned role sees nothing more). The Tenants page is for the Property Manager and Leasing Officer only.
+- **Lease without an application (Phase 5, M-1).** The tenant must already have an application or a lease (any status) at the same property as the unit. Other or unknown tenant ids get 404 and an `ACCESS_DENIED` audit row.
+- **Temporary passwords (Phase 5, M-2).** The server refuses every API route except Account, sign-out and change-password (403 `PASSWORD_CHANGE_REQUIRED`) until a temporary password is changed. On unless `ENFORCE_PASSWORD_CHANGE=false`.
 - **Billing search.** Applied on top of the existing role and property rules; tenants still see only their own bills and payments.

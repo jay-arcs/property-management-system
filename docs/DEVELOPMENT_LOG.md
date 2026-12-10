@@ -341,5 +341,29 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## 2026-12-10: Phase 5 Deliveries 1 and 2: security review and fixes (no migration): DONE (tested by owner 2026-12-10)
+
+**Decisions (owner, approved).** Phase 5 in four deliveries (security review; approved fixes and permission test; integration test and runner; MFA on). Fix High and Medium findings after showing each one; record Low findings. Remove leftovers only after checking they are unused. MFA option A for Delivery 4. HTTPS out of scope for the local demo but required for public use. No MFA bypass, isolated test data, clean-up that always runs, no deletion of financial or audit records.
+
+**Delivery 1: security review** (code reading only). New `docs/SECURITY_REVIEW.md`: 0 High, 2 Medium (M-1, M-2), 8 Low (L-1 to L-8), 3 leftovers (C-1), deployment notes (D-1).
+
+**Delivery 2: fixes.**
+- M-1 (`routes/leasing.js`): a lease drafted without an application is accepted only if the tenant already has an application or lease at the same property as the unit (`tenantAtProperty`); otherwise 404 and an `ACCESS_DENIED` audit row. Stricter than first proposed (owner condition: the same property, not any property of the staff member).
+- M-2 (`middleware/passwordChange.js`): temporary-password enforcement is on unless `ENFORCE_PASSWORD_CHANGE=false`; `.env.example` says `true`. The owner set `true` in `.env` after checking that no account used by the tests was on a temporary password.
+- Removed: `/api/admin/ping` (`server.js`), `backend/server.old.js`, the unreachable complaints block in `routes/operations.js` (147 lines, 7 routes; `complaints.js` answers those paths).
+- Tests: new `tests/smoke-permissions.js` (67 checks: no session or CSRF token, 18 role checks, M-1 with a manager on two test properties, tenant-to-tenant and staff-to-other-property ID tampering; own test properties; clean-up always runs). `smoke-admin`: 3 checks for M-2. `smoke-p2`: tenant1 applies at the test property before the lease is drafted (needed by M-1).
+- Low findings recorded in `FUTURE_REQUIREMENTS.md` FR-6.
+
+**Files added:** `docs/SECURITY_REVIEW.md`, `tests/smoke-permissions.js`.
+**Files modified:** `.env.example`, `backend/server.js`, `backend/middleware/passwordChange.js`, `backend/routes/leasing.js`, `operations.js`, `complaints.js` (comment), `tests/smoke-admin.js`, `tests/smoke-p2.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/PERMISSION_MATRIX.md`, `docs/FUTURE_REQUIREMENTS.md`.
+**Files deleted:** `backend/server.old.js`.
+**Checks by Claude:** `node --check` on every backend file and changed test; every router loads (operations 14 routes, was 21); no remaining reference to the removed code.
+**Test result (owner-reported):** all 13 smoke tests passed (the 12 regular tests plus `smoke-permissions`) with `ENFORCE_PASSWORD_CHANGE=true`. Browser checks: B1 (lease refusal for a tenant without a record at the property), B2 (temporary password opens only Account until changed), B3 (complaints list and detail) passed.
+**Found during testing:** the first B1 attempt (Tina, unit 101, Example Property) was correctly allowed, because Tina has the Pending application 35 there; it created draft lease 146, which stays until drafts can be cancelled (P5). Owner database check: joshuatenant@demo.test and test.reg2@demo.test are active tenants still on a temporary password (not used by the tests).
+**Permissions:** `PERMISSION_MATRIX.md` updated (lease drafting rule, temporary-password rule).
+**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+
+---
+
 ## Next
-Phase 5 (integration, security and regression tests; `smoke-mfa` with `MFA_REQUIRED=true`), or one of the remaining P items (P4 property images, P5 lease workflows) if the owner chooses. Each needs its plan approved first. Improvements found in Phase 4 are listed in `FUTURE_REQUIREMENTS.md` (FR-5). See `MASTER_HANDOVER.md` section 6.
+Phase 5 Delivery 3 (integration test `smoke-e2e`, test runner `run-all`, single-page reads in the tests), then Delivery 4 (MFA on for all seven roles, final regression). Each after the owner's approval.

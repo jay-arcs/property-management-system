@@ -69,3 +69,14 @@ Phase 4 was front-end polish only, so these were recorded, not built. Each needs
 - **Registration without a handed-over temporary password** (owner suggestion): instead of showing the temporary password on the status page, the recommended version is that the registrant chooses their own password when registering (stored only as a hash), and approval only activates the account. Needs backend, database and register-page changes, and a decision on separation of duties and identity checks. FR-1 and FR-2 (email with a setup link) are the other way to solve this.
 - **Reports:** the Overdue bills section lists every overdue bill whatever the period (the screen says so). A period filter needs backend work.
 - **Pager text** "Page x of y (n results)" repeats part of the new results line. It can be shortened once every list shows the results line.
+
+## FR-6. Low security findings (Phase 5 security review, 2026-12-10)
+Recorded, not fixed (owner decision: only High and Medium findings are fixed in Phase 5). Details, files and suggested fixes: `SECURITY_REVIEW.md` section 3.
+- **L-1:** changing your own password does not sign out your other sessions.
+- **L-2:** `LOGIN_RATE_MAX` is raised to 200 in `.env` for the tests; set it back to about 20 for the demo and any deployment.
+- **L-3:** the "account locked" answer and the registration "already exists" answer show that an email has an account; 5 wrong passwords lock any account for 15 minutes.
+- **L-4:** lease and amendment answers give tenants staff user ids and the amendment reason.
+- **L-5:** voiding a bill checks for payments outside a transaction (very small race with a payment recorded at the same moment).
+- **L-6:** every anonymous visit to the sign-in page stores a session row.
+- **L-7:** audit writes are best-effort; a failed write is only printed to the console.
+- **L-8:** the same accountant can record and reverse a payment (business decision on a second person).

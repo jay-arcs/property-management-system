@@ -64,6 +64,11 @@ const { client, check, summary, iso, has } = require('./helpers');
 
     // ======================= 1. held units =======================
     console.log('Held units: a draft, pending or active lease holds the unit');
+    // CHANGED in Phase 5 (M-1): a lease without an application can only be drafted for a tenant who already has an
+    // application or a lease at the same property, so tenant1 applies for unit B first.
+    r = await tenant1.call('POST', '/api/applications', { unit_id: UB, desired_start_date: iso(10), occupants: 1 });
+    check('tenant1 applies for unit B (201)', r.status === 201, r.status + JSON.stringify(r.data));
+    appId = r.data.data && r.data.data.application_id;
     r = await leasing.call('POST', '/api/leases', { tenant_id: tinaTid, unit_id: UA, start_date: iso(0), end_date: iso(365), monthly_rent: '6000' });
     check('leasing officer drafts a lease on unit A (201)', r.status === 201, r.status + JSON.stringify(r.data));
     leaseId = r.data.data && r.data.data.lease_id;
@@ -81,10 +86,6 @@ const { client, check, summary, iso, has } = require('./helpers');
     check('unit A with an ACTIVE lease is not offered', !(await offered(UA)));
     r = await tenant2.call('POST', '/api/applications', { unit_id: UA, desired_start_date: iso(7), occupants: 1 });
     check('application for a unit with an active lease is refused (409)', r.status === 409, r.status);
-
-    r = await tenant1.call('POST', '/api/applications', { unit_id: UB, desired_start_date: iso(10), occupants: 1 });
-    check('tenant1 applies for unit B (201)', r.status === 201, r.status + JSON.stringify(r.data));
-    appId = r.data.data && r.data.data.application_id;
 
     // ======================= 2. tenantId filters =======================
     console.log('tenantId filters only narrow what the user may already see');

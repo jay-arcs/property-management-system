@@ -1,6 +1,6 @@
 // Complaints. Tenants file, edit (only while Open and unanswered), follow up and withdraw.
-// Managers and leasing officers assign, respond and resolve. Mounted at /api BEFORE operations.js,
-// so these routes answer first (the older complaints block inside operations.js is no longer reached).
+// Managers and leasing officers assign, respond and resolve. Mounted at /api. (The older, unreachable copy of these
+// routes in operations.js was removed in Phase 5.)
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');

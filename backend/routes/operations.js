@@ -1,4 +1,4 @@
-// Maintenance requests/assignments, complaints and inspections. 
+// Maintenance requests/assignments and inspections. Complaints are in complaints.js.
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -8,7 +8,7 @@ const { propertyFilter, loadVisibleUnit } = require('../services/access');
 const { validate, paging, toId } = require('../validators/common');
 
 const router = express.Router();
-const MANAGER = 'Property Manager', STAFFM = 'Maintenance Staff', LEASING = 'Leasing Officer', TENANT = 'Tenant';
+const MANAGER = 'Property Manager', STAFFM = 'Maintenance Staff', TENANT = 'Tenant';
 
 router.param('id', (req, res, next, val) => {
   const n = toId(val);
@@ -393,153 +393,6 @@ router.post('/maintenance/:id/notes', requireRole(MANAGER, STAFFM), async (req, 
     await pool.query('INSERT INTO maintenance_notes (request_id, author_id, body) VALUES ($1,$2,$3)', [req.recordId, me(req).id, v.body]);
     await audit({ actorId: me(req).id, action: 'MAINTENANCE_NOTE_ADDED', entityType: 'maintenance_request', entityId: req.recordId, ip: req.ip });
     res.status(201).json({ ok: true });
-  } catch (e) { next(e); }
-});
-
-// ======================= COMPLAINTS =======================
-const COMPLAINT_CATEGORIES = ['Noise', 'Neighbor', 'Facilities', 'Billing', 'Staff', 'Other'];
-const CSTATUSES = ['Open', 'Under Review', 'Resolved', 'Closed'];
-const COMPLAINT_ROLES = [TENANT, MANAGER, LEASING];
-
-const COMPLAINT_SELECT = `
-  SELECT c.complaint_id, c.tenant_id, c.unit_id, c.category, c.description, c.status, c.assigned_to, c.resolution,
-         c.created_at, c.resolved_at, tu.full_name AS tenant_name, un.unit_number, p.property_id, p.name AS property,
-         au.full_name AS assigned_to_name
-  FROM complaints c
-  JOIN tenants t ON t.tenant_id = c.tenant_id
-  JOIN users tu ON tu.user_id = t.user_id
-  JOIN units un ON un.unit_id = c.unit_id
-  JOIN buildings b ON b.building_id = un.building_id
-  JOIN properties p ON p.property_id = b.property_id
-  LEFT JOIN users au ON au.user_id = c.assigned_to`;
-function complaintVisibility(user, idx) {
-  if (user.role === TENANT) return { sql: `t.user_id = $${idx}`, params: [user.id] };
-  return propertyFilter(user, idx);
-}
-async function loadComplaint(user, id) {
-  const v = complaintVisibility(user, 2);
-  const r = await pool.query(`${COMPLAINT_SELECT} WHERE c.complaint_id = $1 AND ${v.sql}`, [id, ...v.params]);
-  return r.rows[0] || null;
-}
-
-router.post('/complaints', requireRole(TENANT), async (req, res, next) => {
-  try {
-    const { values: v, errors } = validate(req.body, {
-      unit_id: { type: 'id', label: 'Unit' },
-      category: { type: 'enum', values: COMPLAINT_CATEGORIES, required: true, label: 'Category' },
-      description: { type: 'text', max: 2000, required: true, label: 'Description' },
-    });
-    if (errors.length) return bad(res, errors);
-    const leases = await pool.query(
-      `SELECT t.tenant_id, l.unit_id FROM tenants t JOIN leases l ON l.tenant_id = t.tenant_id AND l.status = 'Active'
-       WHERE t.user_id = $1`, [me(req).id]);
-    if (!leases.rowCount) return res.status(403).json({ error: 'Only tenants with an active lease can file complaints.' });
-    let unitId = v.unit_id;
-    if (unitId) {
-      if (!leases.rows.some((l) => String(l.unit_id) === String(unitId))) return res.status(403).json({ error: 'You can only file complaints about a unit you currently lease.' });
-    } else if (leases.rowCount === 1) unitId = leases.rows[0].unit_id;
-    else return bad(res, ['Choose which unit this complaint is about.']);
-    const r = await pool.query(
-      `INSERT INTO complaints (tenant_id, unit_id, category, description) VALUES ($1,$2,$3,$4) RETURNING complaint_id, status`,
-      [leases.rows[0].tenant_id, unitId, v.category, v.description]);
-    await audit({ actorId: me(req).id, action: 'COMPLAINT_FILED', entityType: 'complaint', entityId: r.rows[0].complaint_id, ip: req.ip });
-    res.status(201).json({ data: r.rows[0] });
-  } catch (e) { next(e); }
-});
-
-router.get('/complaints', requireRole(...COMPLAINT_ROLES), async (req, res, next) => {
-  try {
-    const { page, limit, offset } = paging(req.query);
-    const vis = complaintVisibility(me(req), 1);
-    const params = [...vis.params];
-    const where = [vis.sql];
-    if (req.query.status) {
-      if (!CSTATUSES.includes(req.query.status)) return bad(res, ['Unknown status.']);
-      params.push(req.query.status); where.push(`c.status = $${params.length}`);
-    }
-    params.push(limit, offset);
-    const { rows } = await pool.query(
-      `${COMPLAINT_SELECT.replace('SELECT c.complaint_id', 'SELECT COUNT(*) OVER()::int AS total, c.complaint_id')}
-       WHERE ${where.join(' AND ')} ORDER BY c.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
-    res.json({ data: rows.map(({ total, ...r }) => r), page, limit, total: rows[0] ? rows[0].total : 0 });
-  } catch (e) { next(e); }
-});
-
-router.get('/complaints/:id', requireRole(...COMPLAINT_ROLES), async (req, res, next) => {
-  try {
-    const c = await loadComplaint(me(req), req.recordId);
-    if (!c) return notFound(res);
-    const resp = await pool.query(
-      `SELECT r.response_id, r.body, r.created_at, u.full_name AS author FROM complaint_responses r
-       JOIN users u ON u.user_id = r.author_id WHERE r.complaint_id = $1 ORDER BY r.created_at`, [req.recordId]);
-    res.json({ data: { ...c, responses: resp.rows } });
-  } catch (e) { next(e); }
-});
-
-router.get('/complaints/:id/assignees', requireRole(MANAGER), async (req, res, next) => {
-  try {
-    const c = await loadComplaint(me(req), req.recordId);
-    if (!c) return notFound(res);
-    const r = await pool.query(
-      `SELECT u.user_id, u.full_name, r.name AS role FROM property_staff ps JOIN users u ON u.user_id = ps.user_id JOIN roles r ON r.role_id = u.role_id
-       WHERE ps.property_id = $1 AND u.is_active AND r.name IN ('Property Manager','Leasing Officer') ORDER BY u.full_name`, [c.property_id]);
-    res.json({ data: r.rows });
-  } catch (e) { next(e); }
-});
-
-router.post('/complaints/:id/assign', requireRole(MANAGER), async (req, res, next) => {
-  try {
-    const { values: v, errors } = validate(req.body, { user_id: { type: 'id', required: true, label: 'Assignee' } });
-    if (errors.length) return bad(res, errors);
-    const c = await loadComplaint(me(req), req.recordId);
-    if (!c) return notFound(res);
-    if (['Resolved', 'Closed'].includes(c.status)) return res.status(409).json({ error: 'This complaint is already closed.' });
-    const ok = await pool.query(
-      `SELECT 1 FROM property_staff ps JOIN users u ON u.user_id = ps.user_id JOIN roles r ON r.role_id = u.role_id
-       WHERE ps.user_id = $1 AND ps.property_id = $2 AND u.is_active AND r.name IN ('Property Manager','Leasing Officer')`, [v.user_id, c.property_id]);
-    if (!ok.rowCount) return bad(res, ['The assignee must be an active manager or leasing officer of this property.']);
-    await pool.query(`UPDATE complaints SET assigned_to = $1, status = 'Under Review' WHERE complaint_id = $2 AND status IN ('Open','Under Review')`, [v.user_id, req.recordId]);
-    await audit({ actorId: me(req).id, action: 'COMPLAINT_ASSIGNED', entityType: 'complaint', entityId: req.recordId, ip: req.ip, details: { assignee: v.user_id } });
-    res.json({ ok: true });
-  } catch (e) { next(e); }
-});
-
-router.post('/complaints/:id/respond', requireRole(MANAGER, LEASING), async (req, res, next) => {
-  try {
-    const { values: v, errors } = validate(req.body, { body: { type: 'text', max: 2000, required: true, label: 'Response' } });
-    if (errors.length) return bad(res, errors);
-    const c = await loadComplaint(me(req), req.recordId);
-    if (!c) return notFound(res);
-    if (['Resolved', 'Closed'].includes(c.status)) return res.status(409).json({ error: 'This complaint is already closed.' });
-    await pool.query('INSERT INTO complaint_responses (complaint_id, author_id, body) VALUES ($1,$2,$3)', [req.recordId, me(req).id, v.body]);
-    await pool.query(`UPDATE complaints SET status = 'Under Review' WHERE complaint_id = $1 AND status = 'Open'`, [req.recordId]);
-    await audit({ actorId: me(req).id, action: 'COMPLAINT_RESPONDED', entityType: 'complaint', entityId: req.recordId, ip: req.ip });
-    const t = await pool.query('SELECT user_id FROM tenants WHERE tenant_id = $1', [c.tenant_id]);
-    await notifySafe({ type: 'General', title: 'Update on your complaint', body: `There is a new response to your ${c.category} complaint.`,
-      recipientIds: [t.rows[0].user_id], createdBy: me(req).id });
-    res.status(201).json({ ok: true });
-  } catch (e) { next(e); }
-});
-
-router.post('/complaints/:id/resolve', requireRole(MANAGER, LEASING), async (req, res, next) => {
-  try {
-    const { values: v, errors } = validate(req.body, {
-      status: { type: 'enum', values: ['Resolved', 'Closed'], required: true, label: 'Outcome' },
-      resolution: { type: 'text', max: 2000, required: true, label: 'Resolution' },
-    });
-    if (errors.length) return bad(res, errors);
-    const c = await loadComplaint(me(req), req.recordId);
-    if (!c) return notFound(res);
-    if (me(req).role === LEASING && String(c.assigned_to) !== String(me(req).id)) return res.status(403).json({ error: 'Only the assigned officer or a manager can resolve this complaint.' });
-    if (['Resolved', 'Closed'].includes(c.status)) return res.status(409).json({ error: 'This complaint is already closed.' });
-    const r = await pool.query(
-      `UPDATE complaints SET status = $1, resolution = $2, resolved_at = now() WHERE complaint_id = $3 AND status IN ('Open','Under Review')`,
-      [v.status, v.resolution, req.recordId]);
-    if (!r.rowCount) return res.status(409).json({ error: 'This complaint is already closed.' });
-    await audit({ actorId: me(req).id, action: 'COMPLAINT_' + v.status.toUpperCase(), entityType: 'complaint', entityId: req.recordId, ip: req.ip });
-    const t = await pool.query('SELECT user_id FROM tenants WHERE tenant_id = $1', [c.tenant_id]);
-    await notifySafe({ type: 'General', title: `Your complaint was ${v.status.toLowerCase()}`, body: v.resolution, recipientIds: [t.rows[0].user_id], createdBy: me(req).id });
-    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 
