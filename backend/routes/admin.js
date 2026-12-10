@@ -232,14 +232,93 @@ router.post('/admin/property-staff', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 router.delete('/admin/property-staff', async (req, res, next) => {
+  const c = await pool.connect();
   try {
     const { values: v, errors } = validate(req.body, assignRules);
     if (errors.length) return bad(res, errors);
-    const r = await pool.query('DELETE FROM property_staff WHERE user_id = $1 AND property_id = $2', [v.user_id, v.property_id]);
-    if (!r.rowCount) return notFound(res);
+    await c.query('BEGIN');
+    // Same property row lock as a tenant's application (leasing.js): once this commits, a property that lost its
+    // last manager accepts no new applications. Existing applications are not touched.
+    await c.query('SELECT 1 FROM properties WHERE property_id = $1 FOR UPDATE', [v.property_id]);
+    const r = await c.query('DELETE FROM property_staff WHERE user_id = $1 AND property_id = $2', [v.user_id, v.property_id]);
+    if (!r.rowCount) { await c.query('ROLLBACK'); return notFound(res); }
+    await c.query('COMMIT');
     await audit({ actorId: me(req).id, action: 'PROPERTY_STAFF_REMOVED', entityType: 'property', entityId: v.property_id, ip: req.ip, details: { user_id: v.user_id } });
     res.json({ ok: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
+});
+
+// ---------- property access (owners, staff, readiness) ----------
+// One row per active property: owner, assigned staff and what is missing. Property and staff names only:
+// never tenants, applications, leases, bills or payments (the Administrator has no access to those).
+router.get('/admin/property-access', async (req, res, next) => {
+  try {
+    const r = await pool.query(
+      `SELECT p.property_id, p.name, p.city, p.property_type, p.owner_user_id,
+              ou.full_name AS owner_name, (ou.is_active AND orl.name = 'Property Owner') AS owner_valid,
+              COALESCE(json_agg(json_build_object('user_id', u.user_id, 'full_name', u.full_name, 'role', r.name, 'is_active', u.is_active)
+                       ORDER BY u.full_name) FILTER (WHERE u.user_id IS NOT NULL), '[]') AS staff
+       FROM properties p
+       LEFT JOIN users ou ON ou.user_id = p.owner_user_id
+       LEFT JOIN roles orl ON orl.role_id = ou.role_id
+       LEFT JOIN property_staff ps ON ps.property_id = p.property_id
+       LEFT JOIN users u ON u.user_id = ps.user_id
+       LEFT JOIN roles r ON r.role_id = u.role_id
+       WHERE p.archived_at IS NULL
+       GROUP BY p.property_id, ou.full_name, ou.is_active, orl.name
+       ORDER BY p.name`);
+    const data = r.rows.map((p) => {
+      const active = (role) => p.staff.filter((x) => x.role === role && x.is_active);
+      const managers = active('Property Manager'), leasing = active('Leasing Officer'), accountants = active('Accountant');
+      const issues = [];
+      if (!p.owner_user_id) issues.push('No owner');
+      else if (!p.owner_valid) issues.push('Owner account is inactive or no longer a Property Owner');
+      if (!managers.length) issues.push('No active manager: not open for applications');
+      if (!leasing.length) issues.push('No leasing officer');
+      if (!accountants.length) issues.push('No accountant');
+      if (p.staff.some((x) => !x.is_active)) issues.push('Inactive staff still assigned');
+      if (p.staff.some((x) => x.is_active && !STAFF_ROLES.includes(x.role))) issues.push('Assigned person no longer has a staff role');
+      return { property_id: p.property_id, name: p.name, city: p.city, property_type: p.property_type,
+               owner_user_id: p.owner_user_id, owner_name: p.owner_name, owner_valid: !!p.owner_valid,
+               managers, leasing_officers: leasing, accountants, open_for_applications: managers.length > 0, issues };
+    });
+    // Properties that need attention first, then by name.
+    data.sort((a, b) => (b.issues.length > 0) - (a.issues.length > 0) || a.name.localeCompare(b.name));
+    res.json({ data });
   } catch (e) { next(e); }
+});
+
+// Set, change or clear a property's owner. Only here: managers can no longer set the owner (properties.js).
+router.put('/admin/properties/:id/owner', async (req, res, next) => {
+  const c = await pool.connect();
+  try {
+    const raw = (req.body || {}).owner_user_id;
+    const ownerId = raw === null || raw === '' ? null : toId(raw);
+    if (raw === undefined || (raw !== null && raw !== '' && !ownerId)) return bad(res, ['Choose an owner, or "No owner".']);
+    if (ownerId) {
+      const o = await loadUser(ownerId);
+      if (!o || !o.is_active || o.role !== 'Property Owner') return bad(res, ['The owner must be an active Property Owner account.']);
+    }
+    await c.query('BEGIN');
+    const cur = (await c.query('SELECT property_id, name, city, owner_user_id, archived_at FROM properties WHERE property_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+    if (!cur) { await c.query('ROLLBACK'); return notFound(res); }
+    if (cur.archived_at) { await c.query('ROLLBACK'); return res.status(409).json({ error: 'Archived properties cannot be changed.' }); }
+    const before = cur.owner_user_id ? String(cur.owner_user_id) : null;
+    if (before === (ownerId ? String(ownerId) : null)) { await c.query('ROLLBACK'); return res.json({ ok: true, changed: false }); }
+    await c.query('UPDATE properties SET owner_user_id = $1, updated_at = now() WHERE property_id = $2', [ownerId, req.recordId]);
+    await c.query('COMMIT');
+    await audit({ actorId: me(req).id, action: 'PROPERTY_OWNER_CHANGED', entityType: 'property', entityId: req.recordId, ip: req.ip,
+                  details: { from: before, to: ownerId ? String(ownerId) : null } });
+    // Notices name the property only: no tenants, leases, amounts or other confidential details.
+    const place = `${cur.name}, ${cur.city}`;
+    if (ownerId) await notifySafe({ type: 'General', title: 'You were added as a property owner',
+      body: `An administrator recorded you as the owner of ${place}. You can view it under Properties.`, recipientIds: [ownerId], createdBy: me(req).id });
+    if (before) await notifySafe({ type: 'General', title: 'Property ownership changed',
+      body: `An administrator removed you as the owner of ${place}. It no longer appears in your Properties list.`, recipientIds: [before], createdBy: me(req).id });
+    res.json({ ok: true, changed: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 // ---------- settings ----------

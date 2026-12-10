@@ -1,4 +1,4 @@
-import { get, post, put, qs, ApiError } from '../api.js';
+import { get, post, put, qs, ApiError, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -52,7 +52,7 @@ async function renderList(ctx) {
 
 async function newLease(ctx) {
   let tenants, units;
-  try { [tenants, units] = await Promise.all([get('/api/tenants?limit=50'), get('/api/units?status=Vacant&limit=50')]); }
+  try { [tenants, units] = await Promise.all([getAll('/api/tenants'), getAll('/api/units?status=Vacant')]); }
   catch (e) { toast(e.message, 'error'); return; }
   if (!tenants.data.length || !units.data.length) {
     toast(!units.data.length ? 'There are no vacant units to lease.' : 'There are no tenants yet. A tenant appears here after an application is approved.', 'error'); return;

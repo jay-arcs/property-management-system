@@ -1,4 +1,4 @@
-import { get, post, qs } from '../api.js';
+import { get, post, qs, getAll } from '../api.js';
 import { h, pageHeader, pager, statusBadge, emptyState, formDialog, toast, fmtDateTime, dataTable, section } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -46,7 +46,7 @@ async function render(ctx) {
 
 async function sendNotice(ctx) {
   let props;
-  try { props = await get('/api/properties?limit=50'); } catch (e) { toast(e.message, 'error'); return; }
+  try { props = await getAll('/api/properties'); } catch (e) { toast(e.message, 'error'); return; }
   if (!props.data.length) { toast('You have no properties to send notices to.', 'error'); return; }
   formDialog({
     title: 'Send notice', submitLabel: 'Send notice', intro: 'The notice goes to every tenant with an active lease at the property you choose.',

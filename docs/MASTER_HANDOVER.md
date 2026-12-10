@@ -4,7 +4,8 @@ Keep this file current after every major task. It is the single place a new Clau
 
 ## 1. Identity and rules
 - Stack: HTML, CSS, vanilla JavaScript, Node.js, Express, PostgreSQL. Do not rebuild or add frameworks.
-- Repo branches: `main` (stable; do not modify) and `feature/pms-enhancements` (active). No other branches. Never force-push, reset or merge into `main` without approval.
+- Repo branches: `main` (stable; do not modify) and `feature/pms-enhancements` (active). The owner also keeps a local branch `backup-before-cleanup` (old history, not on GitHub). Never force-push, reset or merge into `main` without approval.
+- **From 2026-12-10 the owner commits and pushes.** Claude never stages, commits, pushes, merges, rebases, resets, amends or rewrites history; it gives the owner the commands instead. Always check the current `git log` first: recorded hashes can be out of date.
 - Deadline for the additional improvements (not the whole project): **2026-12-10**. Must items: Maintenance, Complaints, Applications, shared navigation (Back buttons, breadcrumbs). Should and Could items may follow after that date.
 - Backup/restore and the Gmail migration: PAUSED and outside this phase. MFA: complete, preserve it.
 - Workflow: one task at a time; plan approved before coding; complete files in one ZIP with original folder structure; exact placement steps; migrations explained before they are run; test steps with expected results; wait for the owner's real results. Remind to commit before replacing files. Never claim a test passed without real output. Simple English.
@@ -12,12 +13,12 @@ Keep this file current after every major task. It is the single place a new Clau
 - The Claude Project's GitHub connection may lag behind. Obtain current files from the owner's working copy when needed.
 - Documents live in `docs/` only (the copies in Git were stale before 2026-12-07).
 
-## 2. Latest confirmed state (owner command output, 2026-12-07)
-- Branch `feature/pms-enhancements` at `114d201` (merge of `main`), in sync with origin, clean tree. `origin/main` at `0eb23f2`; `main` and the feature branch have identical files.
-- Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d` (all pushed).
-- Phase 3 Complaints: `4093afc` (merged through pull request #5).
-- Phase 3 Applications (2026-12-09): `32aba4e`, pushed to `feature/pms-enhancements` (not merged into `main`).
-- Phase 3 Shared navigation (2026-12-10): frontend only, no migration. Owner browser test: all checks passed. `a5558d3`, pushed to `feature/pms-enhancements` (not merged into `main`).
+## 2. Latest confirmed state (checked 2026-12-10)
+- `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `c0b275f` before P1 (P1 committed by the owner afterwards).
+- Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
+- Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
+- P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Committed and pushed by the owner.
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -25,6 +26,8 @@ Keep this file current after every major task. It is the single place a new Clau
 - 14 original modules, 7 roles, MFA (backend, screens, admin reset). MFA smoke test 103 passed / 0 failed (`docs/testing/mfa-test-record.md`).
 - Phase 2 tenant registration and Phase 2B (minimum age 18, dialogs stay open on outside click): smoke-registration 54 passed.
 - Phase 3 step 1, Maintenance: smoke-maintenance 52 passed, smoke-ops 65 passed, smoke-admin 52 passed (owner-reported).
+- Phase 3 Must 2 to 4: Complaints, Applications (migration 010), Shared navigation.
+- P1 Property access: Administrator-only ownership and property creation/archiving, Property access page, readiness rule for applications, complete picklists.
 
 ## 4. Roles (keep all seven)
 Administrator, Property Owner, Property Manager, Leasing Officer, Accountant, Maintenance Staff, Tenant.
@@ -42,15 +45,21 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | 2B | Minimum age 18 (migration 007), dialog fix, future requirements | Done (`5b261fb`) |
 | 3 Must 1 | Maintenance (migration 008, shared `record_history`) | Done (`1cee59d`) |
 | 3 Must 2 | Complaints (migration 009, new `routes/complaints.js`) | Done (`4093afc`) |
-| 3 Must 3 | Applications (migration 010: tenant and staff edit, tenant cancel and staff release of an approved application, `Cancelled` status) | Done (`32aba4e`) |
-| 3 Must 4 | Shared navigation: Back buttons and breadcrumbs (minimal, before the full Phase 4 redesign) | Done (`a5558d3`) |
-| 3 Should | Lease return and cancel draft, amendment reject and cancel, inspection edit and reschedule, individual-tenant notice | Not started |
-| 3 Could | Billing edits and search, Users and Tenants pages, archive and restore, lease renewal (as a normal draft) | Not started |
+| 3 Must 3 | Applications (migration 010: tenant and staff edit, tenant cancel and staff release of an approved application, `Cancelled` status) | Done (`e9fef24`) |
+| 3 Must 4 | Shared navigation: Back buttons and breadcrumbs (minimal, before the full Phase 4 redesign) | Done (`e9fef24`) |
+| P1 (+P1b) | Property access and visibility: Administrator decides ownership, adds and archives properties; Property access page; open-for-applications rule; complete picklists (no migration) | Done (owner commit) |
+| P2 | Without migrations: individual-tenant notice screen, inspection reschedule, Tenants page, billing text search, restore archived property/unit (unit 101 waits for this), archive refused while a lease awaits approval | Next, plan to be approved |
+| P3 | Shared design system: tokens, shell, components, role dashboards, landing and login | Not started |
+| P4 | Property images (migration 011 `property_images`, files on disk, browser-side resize) | Not started |
+| P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
+| P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
 | 4 | Complete UI/UX (shared UI kit, dashboards, sidebar, forms) | Not started |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Not started |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
+- Property access (built, P1): visibility still comes only from `propertyFilter` in `services/access.js` (owner = `properties.owner_user_id`, staff = `property_staff`). Tenants see and apply only for units in properties that pass `openForApplicationsSql()` (not archived, an active assigned Property Manager). Removing staff and submitting an application lock the same property row. Owner changes only through `PUT /api/admin/properties/:id/owner`.
+- Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
 - Running postgres commands and smoke tests: no postgres password is stored on this machine, and the tests take the demo password as an argument. The owner runs these in their own PowerShell window and pastes the output.
@@ -64,7 +73,11 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - `schema.sql` lacks migrations 001 to 010 (a consolidated schema is a documentation task).
 - Applications: rows from before migration 010 have no history (same as old maintenance requests and complaints). Smoke tests leave a property named "Applications scope test" (reused on every run).
 - `/api/admin/ping` leftover in `backend/server.js`.
-- Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design).
+- Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design). `smoke-property-access` leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account per run.
+- Unit 101 (unit id 1, Sampaguita Residences) was archived by an old `smoke-properties` run on 2026-12-10; it has lease 14 waiting for approval. Restore it with the P2 Restore button.
+- Archiving a unit or property only checks for Active leases, not leases waiting for approval (fix in P2).
+- `getAll()` limit: if one row is added and another removed between two page loads, a picklist can miss or repeat one row (reopening the dialog fixes it).
+- Deactivating a manager or changing their role does not take the property lock, so an application already being submitted at that exact moment can still complete (removing the assignment is fully protected).
 - Property Owners see lease details (approved; keep scoped to own properties).
 - No return-for-correction workflow for leases and amendments yet (Should tier).
 - Inspection history has no immutability trigger yet (Should tier).

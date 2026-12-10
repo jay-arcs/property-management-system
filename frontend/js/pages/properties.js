@@ -1,4 +1,4 @@
-import { get, post, put, qs } from '../api.js';
+import { get, getAll, post, put, qs } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, nextId, section, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -8,6 +8,7 @@ const PROPERTY_TYPES = ['Apartment', 'Condominium', 'Commercial', 'Mixed-Use'];
 const UNIT_TYPES = ['Studio', '1BR', '2BR', '3BR', 'Commercial', 'Other'];
 const opts = (list) => list.map((v) => ({ value: v, label: v }));
 const isManager = (u) => u.role === 'Property Manager';
+const isAdmin = (u) => u.role === 'Administrator';   // adds and archives properties, sets owners (decision P1b)
 
 const propertyFields = [
   { name: 'name', label: 'Property name', required: true, maxlength: 150 },
@@ -50,7 +51,7 @@ async function renderList(ctx) {
     go('/properties' + qs({ search: filters.search.value.trim(), type: filters.type.value, archived: filters.archived.checked ? 'true' : '' }));
   });
 
-  const actions = isManager(ctx.user) ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addProperty(ctx) }, icon('plus', { size: 18 }), 'Add property')] : [];
+  const actions = isAdmin(ctx.user) ? [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addPropertyDialog((id) => go(`/properties/${id}`)) }, icon('plus', { size: 18 }), 'Add property')] : [];
   const table = res.data.length ? dataTable({
     caption: 'Properties',
     columns: [
@@ -63,7 +64,7 @@ async function renderList(ctx) {
       { label: 'Status', render: (p) => (p.archived_at ? statusBadge('Closed') : statusBadge('Active')) },
     ], rows: res.data })
     : emptyState({ title: 'No properties found', text: q.search || q.type ? 'Try different filters.' : 'There are no properties to show yet.',
-        action: isManager(ctx.user) && !q.search ? h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addProperty(ctx) }, 'Add your first property') : null });
+        action: isAdmin(ctx.user) && !q.search ? h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addPropertyDialog((id) => go(`/properties/${id}`)) }, 'Add your first property') : null });
 
   return h('div', null,
     pageHeader({ title: 'Properties', description: 'Buildings and units you can see.', actions }),
@@ -71,9 +72,22 @@ async function renderList(ctx) {
     pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/properties' + qs({ ...q, page: n })) }));
 }
 
-function addProperty(ctx) {
-  formDialog({ title: 'Add property', fields: propertyFields, submitLabel: 'Add property',
-    onSubmit: async (v) => { const r = await post('/api/properties', v); toast('Property added.'); go(`/properties/${r.data.property_id}`); } });
+// Administrator only. Also used by the Property access page (admin.js). onCreated receives the new property id.
+export async function addPropertyDialog(onCreated) {
+  let owners, managers;
+  try {
+    [owners, managers] = await Promise.all([
+      getAll('/api/admin/users' + qs({ role: 'Property Owner', active: 'true' })),
+      getAll('/api/admin/users' + qs({ role: 'Property Manager', active: 'true' })),
+    ]);
+  } catch (e) { toast(e.message, 'error'); return; }
+  formDialog({ title: 'Add property', submitLabel: 'Add property',
+    intro: 'Choose the owner and a first manager now, or later on the Property access page. Tenants can apply for units only once the property has an active manager.',
+    fields: [...propertyFields,
+      { name: 'owner_user_id', label: 'Owner', type: 'select', options: [{ value: '', label: 'No owner yet' }, ...owners.data.map((u) => ({ value: u.user_id, label: `${u.full_name} (${u.email})` }))] },
+      { name: 'manager_user_id', label: 'Property manager', type: 'select', options: [{ value: '', label: 'No manager yet' }, ...managers.data.map((u) => ({ value: u.user_id, label: `${u.full_name} (${u.email})` }))],
+        hint: 'The manager adds the buildings and units.' }],
+    onSubmit: async (v) => { const r = await post('/api/properties', v); toast('Property added.'); onCreated(r.data.property_id); } });
 }
 
 // ---------------- detail ----------------
@@ -82,22 +96,23 @@ async function renderDetail(ctx) {
   const [{ data: p }, { data: buildings }] = await Promise.all([get(`/api/properties/${id}`), get(`/api/properties/${id}/buildings`)]);
   const unitLists = await Promise.all(buildings.map((b) => get(`/api/buildings/${b.building_id}/units`)));
   ctx.setTitle(p.name);
+  // Buildings and units: the assigned manager (the server checks the assignment). Property details: the manager or
+  // the Administrator. Archiving a property: the Administrator only.
   const canEdit = isManager(ctx.user) && !p.archived_at;
-
-  const actions = canEdit ? [
-    h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editProperty(ctx, p) }, icon('edit', { size: 18 }), 'Edit'),
-    h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => archiveProperty(ctx, p) }, icon('archive', { size: 18 }), 'Archive'),
-  ] : [];
+  const actions = [];
+  if ((canEdit || isAdmin(ctx.user)) && !p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editProperty(ctx, p) }, icon('edit', { size: 18 }), 'Edit'));
+  if (isAdmin(ctx.user) && !p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => archiveProperty(ctx, p) }, icon('archive', { size: 18 }), 'Archive'));
 
   const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Type'), h('dd', null, p.property_type)),
     h('div', null, h('dt', null, 'Address'), h('dd', null, `${p.address_line}, ${p.city}`)),
+    h('div', null, h('dt', null, 'Owner'), h('dd', null, p.owner_name || h('span', { class: 'muted' }, 'Not set (the Administrator assigns the owner)'))),
     h('div', null, h('dt', null, 'Status'), h('dd', null, p.archived_at ? statusBadge('Closed') : statusBadge('Active'))),
     p.archived_at ? h('div', null, h('dt', null, 'Archived on'), h('dd', null, fmtDate(p.archived_at))) : null),
     p.description ? h('p', { style: 'margin-top:1rem' }, p.description) : null);
 
   const buildingSections = buildings.length ? buildings.map((b, i) => buildingCard(ctx, p, b, unitLists[i].data, canEdit))
-    : [emptyState({ title: 'No buildings yet', text: canEdit ? 'Add a building, then add its units.' : 'Buildings will appear here once they are added.',
+    : [emptyState({ title: 'No buildings yet', text: canEdit ? 'Add a building, then add its units.' : isAdmin(ctx.user) ? 'The assigned property manager adds the buildings and units.' : 'Buildings will appear here once they are added.',
         action: canEdit ? h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addBuilding(ctx, p) }, 'Add building') : null })];
 
   return h('div', null,
@@ -136,7 +151,8 @@ const saved = (ctx, msg) => { toast(msg); ctx.reload(); };
 
 function editProperty(ctx, p) {
   formDialog({ title: 'Edit property', fields: propertyFields, initial: p,
-    onSubmit: async (v) => { await put(`/api/properties/${p.property_id}`, { ...v, owner_user_id: p.owner_user_id }); saved(ctx, 'Property updated.'); } });
+    // No owner field: the owner is set by the Administrator only (Property access page).
+    onSubmit: async (v) => { await put(`/api/properties/${p.property_id}`, v); saved(ctx, 'Property updated.'); } });
 }
 async function archiveProperty(ctx, p) {
   if (!(await confirmDialog({ title: 'Archive this property?', message: `"${p.name}" will be hidden from active lists. Properties with active leases cannot be archived.`, confirmLabel: 'Archive property', danger: true }))) return;

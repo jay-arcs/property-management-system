@@ -3,7 +3,7 @@ const pool = require('../db/pool');
 const { audit } = require('../services/audit');
 const { notifySafe } = require('../services/notify');
 const { requireRole } = require('../middleware/auth');
-const { propertyFilter, canWriteProperty, loadVisibleUnit } = require('../services/access');
+const { propertyFilter, openForApplicationsSql, canWriteProperty, loadVisibleUnit } = require('../services/access');
 const { leaseVisibility, applicationVisibility } = require('../services/leasingAccess');
 const { validate, paging, toId } = require('../validators/common');
 
@@ -46,7 +46,8 @@ router.get('/available-units', requireRole('Tenant', ...STAFF), async (req, res,
   try {
     const { page, limit, offset } = paging(req.query);
     const params = [];
-    const where = [`o.effective_status = 'Vacant'`, 'un.archived_at IS NULL', 'b.archived_at IS NULL', 'p.archived_at IS NULL', `NOT ${pendingApproved('un')}`];
+    // Only properties open for applications (not archived, at least one active assigned Property Manager).
+    const where = [`o.effective_status = 'Vacant'`, 'un.archived_at IS NULL', 'b.archived_at IS NULL', openForApplicationsSql('p'), `NOT ${pendingApproved('un')}`];
     if (me(req).role !== 'Tenant') { const f = propertyFilter(me(req), 1); params.push(...f.params); where.push(f.sql); }
     params.push(limit, offset);
     const { rows } = await pool.query(
@@ -218,16 +219,23 @@ router.post('/applications', requireRole('Tenant'), async (req, res, next) => {
     if (v.desired_start_date && v.desired_start_date < await dbToday()) errors.push('Desired start date cannot be in the past.');
     if (errors.length) return bad(res, errors);
     const u = await pool.query(
-      `SELECT o.effective_status, ${pendingApproved('un')} AS held
+      `SELECT o.effective_status, ${pendingApproved('un')} AS held, p.property_id
        FROM units un JOIN v_unit_occupancy o ON o.unit_id = un.unit_id
        JOIN buildings b ON b.building_id = un.building_id JOIN properties p ON p.property_id = b.property_id
        WHERE un.unit_id = $1 AND b.archived_at IS NULL AND p.archived_at IS NULL`, [v.unit_id]);
     if (!u.rows[0]) return res.status(404).json({ error: 'Unit not found.' });
     if (u.rows[0].effective_status !== 'Vacant' || u.rows[0].held) return res.status(409).json({ error: 'That unit is not available.' });
+    const propertyId = u.rows[0].property_id;
     const dup = await pool.query(
       `SELECT 1 FROM rental_applications WHERE applicant_user_id = $1 AND unit_id = $2 AND status IN ('Pending','Under Review')`, [me(req).id, v.unit_id]);
     if (dup.rowCount) return res.status(409).json({ error: 'You already have an open application for this unit.' });
     const created = await withTx(async (c) => {
+      // Lock the property row (shared), then check it is still open for applications. Removing a property's
+      // last manager takes the same row lock (admin.js), so the two can never overlap: the removal waits for this
+      // application to finish, or this check sees that the manager is gone.
+      const open = await c.query(
+        `SELECT ${openForApplicationsSql('p')} AS open FROM properties p WHERE p.property_id = $1 FOR SHARE`, [propertyId]);
+      if (!open.rows[0] || !open.rows[0].open) throw httpErr(409, 'This unit is not open for applications yet. Please choose another unit.');
       const r = await c.query(
         `INSERT INTO rental_applications (applicant_user_id, unit_id, desired_start_date, occupants, remarks)
          VALUES ($1,$2,$3,COALESCE($4,1),$5) RETURNING application_id, status`,

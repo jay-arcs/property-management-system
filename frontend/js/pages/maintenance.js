@@ -1,4 +1,4 @@
-import { get, post, put, qs, ApiError } from '../api.js';
+import { get, post, put, qs, ApiError, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -61,10 +61,10 @@ async function newRequest(ctx) {
   let options;
   try {
     if (tenant) {
-      const r = await get('/api/leases?status=Active&limit=50'); const seen = new Set();
+      const r = await getAll('/api/leases?status=Active'); const seen = new Set();
       options = r.data.filter((l) => !seen.has(l.unit_id) && seen.add(l.unit_id)).map((l) => ({ value: l.unit_id, label: `Unit ${l.unit_number}, ${l.property}` }));
     } else {
-      const r = await get('/api/units?limit=50');
+      const r = await getAll('/api/units');
       options = r.data.map((u) => ({ value: u.unit_id, label: `${u.property}, ${u.building}, unit ${u.unit_number}` }));
     }
   } catch (e) { toast(e.message, 'error'); return; }

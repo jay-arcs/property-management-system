@@ -1,4 +1,4 @@
-import { get, post, qs } from '../api.js';
+import { get, post, qs, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, buildForm, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -108,7 +108,7 @@ async function paymentDetails(p) {
 
 // ======================= bill actions =======================
 async function activeLeaseOptions() {
-  const r = await get('/api/leases?status=Active&limit=50');
+  const r = await getAll('/api/leases?status=Active');
   return r.data.map((l) => ({ value: l.lease_id, label: `${l.tenant_name} — unit ${l.unit_number}, ${l.property}` }));
 }
 async function newBill(ctx, kind) {
@@ -150,7 +150,7 @@ function reversePayment(ctx, p) {
 // ======================= record payment =======================
 async function recordPayment(ctx, preset = {}) {
   let leases;
-  try { leases = await get('/api/leases?limit=50'); } catch (e) { toast(e.message, 'error'); return; }
+  try { leases = await getAll('/api/leases'); } catch (e) { toast(e.message, 'error'); return; }
   const usable = leases.data.filter((l) => ['Active', 'Expired', 'Terminated'].includes(l.status));
   if (!usable.length) { toast('There are no leases to record a payment for.', 'error'); return; }
 
@@ -181,7 +181,7 @@ async function recordPayment(ctx, preset = {}) {
     if (!leaseSel.value) { rows.replaceChildren(h('p', { class: 'muted' }, 'Choose a lease to see its unpaid bills.')); refresh(); return; }
     rows.replaceChildren(h('p', { class: 'muted' }, 'Loading bills…'));
     try {
-      const [r, u] = await Promise.all([get(`/api/rent-bills?leaseId=${leaseSel.value}&limit=50`), get(`/api/utility-bills?leaseId=${leaseSel.value}&limit=50`)]);
+      const [r, u] = await Promise.all([getAll(`/api/rent-bills?leaseId=${leaseSel.value}`), getAll(`/api/utility-bills?leaseId=${leaseSel.value}`)]);
       bills = [...r.data, ...u.data].filter((b) => b.status !== 'Voided' && Number(b.outstanding) > 0).sort((a, b) => a.due_date.localeCompare(b.due_date))
         .map((b) => { const id = nextId('alloc'); const input = h('input', { id, type: 'number', min: 0, step: '0.01', max: b.outstanding, 'aria-label': `Amount to apply to ${billName(b)}`, onInput: refresh });
           return { bill: b, input, cents: toCents(b.outstanding) }; });

@@ -84,7 +84,9 @@ const { client, check, summary, iso, has } = require('./helpers');
   r = await manager.call('GET', '/api/properties?search=' + encodeURIComponent('Applications scope test'));
   let scopeProp = r.data.data.find((p) => p.name === 'Applications scope test');
   if (!scopeProp) {
-    r = await manager.call('POST', '/api/properties', { name: 'Applications scope test', address_line: '1 Test Lane', city: 'Demo City', property_type: 'Apartment', owner_user_id: 2 });
+    // Since P1b only the Administrator adds properties; the manager is assigned at the same time, the leasing officer is not.
+    const managerId = (await manager.call('GET', '/api/auth/me')).data.user.id;
+    r = await admin.call('POST', '/api/properties', { name: 'Applications scope test', address_line: '1 Test Lane', city: 'Demo City', property_type: 'Apartment', manager_user_id: managerId });
     scopeProp = r.data.data;
   }
   r = await manager.call('GET', `/api/properties/${scopeProp.property_id}/buildings`);

@@ -1,4 +1,4 @@
-import { get, post, put, qs } from '../api.js';
+import { get, post, put, qs, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, section, timeline, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -45,7 +45,7 @@ const titleField = { name: 'title', label: 'Short title', required: true, maxlen
 
 async function file(ctx) {
   let leases;
-  try { leases = (await get('/api/leases?status=Active&limit=50')).data; } catch (e) { toast(e.message, 'error'); return; }
+  try { leases = (await getAll('/api/leases?status=Active')).data; } catch (e) { toast(e.message, 'error'); return; }
   if (!leases.length) { toast('Only tenants with an active lease can file complaints.', 'error'); return; }
   const seen = new Set();
   const units = leases.filter((l) => !seen.has(l.unit_id) && seen.add(l.unit_id)).map((l) => ({ value: l.unit_id, label: `Unit ${l.unit_number}, ${l.property}` }));

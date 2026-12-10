@@ -1,7 +1,8 @@
-import { get, post, put, del, qs } from '../api.js';
+import { get, getAll, post, put, del, qs } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, buildForm, section } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
+import { addPropertyDialog } from './properties.js';
 import { ApiError } from '../api.js';
 
 const ADMIN = ['Administrator'];
@@ -113,13 +114,39 @@ function editUser(ctx, u, self) {
   });
 }
 
-// ======================= property staff =======================
+// ======================= property access =======================
+// Owners and staff of every active property, and what is missing. Property and staff names only: the Administrator
+// never sees tenants, applications, leases, bills or payments here.
+const names = (list) => (list.length ? list.map((x) => x.full_name).join(', ') : h('span', { class: 'muted' }, 'None'));
+const readyBadge = (p) => (p.issues.length
+  ? h('span', { class: 'badge badge-warn' }, icon('alert', { size: 14 }), 'Needs attention')
+  : h('span', { class: 'badge badge-success' }, icon('checkCircle', { size: 14 }), 'Ready'));
+
 async function renderStaff(ctx) {
   const q = ctx.query;
-  const [props, res] = await Promise.all([get('/api/properties?limit=50'), get('/api/admin/property-staff' + qs({ propertyId: q.propertyId }))]);
+  const [access, res] = await Promise.all([get('/api/admin/property-access'), get('/api/admin/property-staff' + qs({ propertyId: q.propertyId }))]);
+  const props = access.data;
+  const attention = props.filter((p) => p.issues.length);
+
+  const summary = props.length ? dataTable({
+    caption: 'Owner, staff and readiness of each active property',
+    columns: [
+      { label: 'Property', render: (p) => h('span', null, h('a', { href: `#/properties/${p.property_id}` }, h('strong', null, p.name)), h('div', { class: 'muted' }, p.city)) },
+      { label: 'Owner', render: (p) => (p.owner_user_id ? h('span', null, p.owner_name, p.owner_valid ? null : h('div', { class: 'muted' }, 'Inactive account')) : h('span', { class: 'muted' }, 'No owner')) },
+      { label: 'Managers', render: (p) => names(p.managers) },
+      { label: 'Leasing officers', render: (p) => names(p.leasing_officers) },
+      { label: 'Accountants', render: (p) => names(p.accountants) },
+      { label: 'Status', render: (p) => h('div', null, readyBadge(p), p.issues.length ? h('ul', { class: 'muted', style: 'margin:.35rem 0 0;padding-left:1.1rem' }, p.issues.map((i) => h('li', null, i))) : null,
+          h('div', { class: 'muted', style: 'margin-top:.25rem' }, p.open_for_applications ? 'Open for applications' : 'Not open for applications')) },
+      { label: 'Actions', actions: true, align: 'end', render: (p) => h('div', { class: 'cell-actions' },
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Set the owner of ${p.name}`, onClick: () => setOwner(ctx, p) }, 'Set owner'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Assign staff to ${p.name}`, onClick: () => assignStaff(ctx, props, p.property_id) }, 'Assign staff')) },
+    ], rows: props })
+    : emptyState({ title: 'No properties yet', text: 'Use "Add property" to add the first one.' });
+
   const pid = nextId('p');
   const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter assignments' },
-    h('div', { class: 'field' }, h('label', { for: pid }, 'Property'), h('select', { id: pid, name: 'propertyId', value: q.propertyId || '' }, h('option', { value: '' }, 'All properties'), props.data.map((p) => h('option', { value: p.property_id }, p.name)))),
+    h('div', { class: 'field' }, h('label', { for: pid }, 'Property'), h('select', { id: pid, name: 'propertyId', value: q.propertyId || '' }, h('option', { value: '' }, 'All properties'), props.map((p) => h('option', { value: p.property_id }, p.name)))),
     h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply filter'), h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/admin/staff') }, 'Reset')));
   filters.addEventListener('submit', (e) => { e.preventDefault(); go('/admin/staff' + qs({ propertyId: filters.propertyId.value })); });
   const table = res.data.length ? dataTable({
@@ -127,21 +154,42 @@ async function renderStaff(ctx) {
     columns: [
       { label: 'Property', key: 'property' }, { label: 'Person', render: (a) => h('span', null, h('strong', null, a.full_name), h('div', { class: 'muted' }, a.email)) },
       { label: 'Role', key: 'role' }, { label: 'Assigned', render: (a) => fmtDate(a.assigned_at) },
-      { label: 'Actions', actions: true, align: 'end', render: (a) => h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Remove ${a.full_name} from ${a.property}`, onClick: async () => {
-        if (!(await confirmDialog({ title: 'Remove this assignment?', message: `${a.full_name} will immediately lose access to ${a.property}.`, confirmLabel: 'Remove assignment', danger: true }))) return;
-        try { await del('/api/admin/property-staff', { user_id: a.user_id, property_id: a.property_id }); toast('Assignment removed.'); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
-      } }, 'Remove') },
+      { label: 'Actions', actions: true, align: 'end', render: (a) => h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Remove ${a.full_name} from ${a.property}`, onClick: () => removeAssignment(ctx, a, props) }, 'Remove') },
     ], rows: res.data })
     : emptyState({ title: 'No staff assigned', text: 'Managers, leasing officers and accountants only see the properties they are assigned to.' });
+
   return h('div', null,
-    pageHeader({ title: 'Property staff', description: 'Who can work on which property. Staff only see properties they are assigned to.',
-      actions: [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => assignStaff(ctx, props.data) }, icon('plus', { size: 18 }), 'Assign staff')] }),
-    filters, table);
+    pageHeader({ title: 'Property access', description: 'Who owns and who works on each property. Owners and staff only see the properties listed for them here.',
+      actions: [
+        h('button', { type: 'button', class: 'btn btn-primary', onClick: () => addPropertyDialog(() => ctx.reload()) }, icon('plus', { size: 18 }), 'Add property'),
+        h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => assignStaff(ctx, props) }, icon('plus', { size: 18 }), 'Assign staff')] }),
+    attention.length
+      ? alertBox('warn', h('strong', null, `${attention.length} ${attention.length === 1 ? 'property needs' : 'properties need'} attention. `), 'Tenants can apply for units only in properties with at least one active manager.')
+      : (props.length ? alertBox('success', 'Every active property has an owner, a manager, a leasing officer and an accountant.') : null),
+    section('Properties', summary),
+    section('Staff assignments', filters, table));
 }
-async function assignStaff(ctx, properties) {
+
+async function setOwner(ctx, p) {
+  let owners;
+  try { owners = (await getAll('/api/admin/users' + qs({ role: 'Property Owner', active: 'true' }))).data; } catch (e) { toast(e.message, 'error'); return; }
+  formDialog({
+    title: `Owner of ${p.name}`, submitLabel: 'Save owner',
+    intro: 'The owner sees this property, its buildings and units, and the lease summaries and collections for it. Only the Administrator can change the owner.',
+    fields: [{ name: 'owner_user_id', label: 'Owner', type: 'select', options: [{ value: '', label: 'No owner' }, ...owners.map((u) => ({ value: u.user_id, label: `${u.full_name} (${u.email})` }))],
+      hint: owners.length ? 'Only active Property Owner accounts are listed.' : 'There are no active Property Owner accounts. Create one in Users first.' }],
+    initial: { owner_user_id: p.owner_user_id && p.owner_valid ? String(p.owner_user_id) : '' },
+    onSubmit: async (v) => {
+      const r = await put(`/api/admin/properties/${p.property_id}/owner`, { owner_user_id: v.owner_user_id || null });
+      toast(r.changed ? 'Owner saved.' : 'The owner was already set to that.'); ctx.reload();
+    },
+  });
+}
+
+async function assignStaff(ctx, properties, propertyId) {
   if (!properties.length) { toast('There are no properties yet.', 'error'); return; }
   let people;
-  try { people = (await Promise.all(STAFF_ROLES.map((r) => get('/api/admin/users' + qs({ role: r, active: 'true', limit: 50 }))))).flatMap((r) => r.data); } catch (e) { toast(e.message, 'error'); return; }
+  try { people = (await Promise.all(STAFF_ROLES.map((r) => getAll('/api/admin/users' + qs({ role: r, active: 'true' }))))).flatMap((r) => r.data); } catch (e) { toast(e.message, 'error'); return; }
   if (!people.length) { toast('There are no managers, leasing officers or accountants to assign. Create some first.', 'error'); return; }
   formDialog({
     title: 'Assign staff to a property', submitLabel: 'Assign',
@@ -149,8 +197,19 @@ async function assignStaff(ctx, properties) {
       { name: 'property_id', label: 'Property', type: 'select', required: true, placeholder: 'Choose a property', options: properties.map((p) => ({ value: p.property_id, label: p.name })) },
       { name: 'user_id', label: 'Person', type: 'select', required: true, placeholder: 'Choose a person', options: people.map((u) => ({ value: u.user_id, label: `${u.full_name} (${u.role})` })) },
     ],
+    initial: propertyId ? { property_id: String(propertyId) } : undefined,
     onSubmit: async (v) => { await post('/api/admin/property-staff', v); toast('Staff assigned.'); ctx.reload(); },
   });
+}
+
+async function removeAssignment(ctx, a, props) {
+  const p = props.find((x) => String(x.property_id) === String(a.property_id));
+  const lastManager = a.role === 'Property Manager' && p && p.managers.length === 1 && String(p.managers[0].user_id) === String(a.user_id);
+  const message = `${a.full_name} will immediately lose access to ${a.property}.` + (lastManager
+    ? ' This is the last active manager: tenants will no longer see its vacant units or be able to apply until another manager is assigned. Existing applications are not changed.'
+    : '');
+  if (!(await confirmDialog({ title: 'Remove this assignment?', message, confirmLabel: 'Remove assignment', danger: true }))) return;
+  try { await del('/api/admin/property-staff', { user_id: a.user_id, property_id: a.property_id }); toast('Assignment removed.'); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
 }
 
 // ======================= audit log =======================
@@ -202,7 +261,7 @@ async function renderSettings(ctx) {
 
 export const routes = [
   { path: '/admin/users', title: 'Users', roles: ADMIN, nav: { label: 'Users', icon: 'users' }, render: renderUsers },
-  { path: '/admin/staff', title: 'Property staff', roles: ADMIN, nav: { label: 'Property staff', icon: 'building' }, render: renderStaff },
+  { path: '/admin/staff', title: 'Property access', roles: ADMIN, nav: { label: 'Property access', icon: 'building' }, render: renderStaff },
   { path: '/admin/audit', title: 'Audit log', roles: ADMIN, nav: { label: 'Audit log', icon: 'shield' }, render: renderAudit },
   { path: '/admin/settings', title: 'Settings', roles: ADMIN, nav: { label: 'Settings', icon: 'settings' }, render: renderSettings },
 ];

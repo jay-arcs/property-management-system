@@ -1,4 +1,4 @@
-import { get, post, qs } from '../api.js';
+import { get, post, qs, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, listHref, rememberList } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
@@ -32,7 +32,7 @@ async function renderList(ctx) {
 
 async function schedule(ctx) {
   let units, staff;
-  try { [units, staff] = await Promise.all([get('/api/units?limit=50'), get('/api/maintenance/staff')]); } catch (e) { toast(e.message, 'error'); return; }
+  try { [units, staff] = await Promise.all([getAll('/api/units'), get('/api/maintenance/staff')]); } catch (e) { toast(e.message, 'error'); return; }
   if (!units.data.length) { toast('There are no units to inspect.', 'error'); return; }
   const inspectors = [{ value: ctx.user.id, label: `Me (${ctx.user.name})` }, ...staff.data.map((s) => ({ value: s.user_id, label: `${s.full_name} (maintenance)` }))];
   formDialog({

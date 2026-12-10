@@ -15,6 +15,17 @@ function propertyFilter(user, startIdx) {
   }
 }
 
+// A property is OPEN FOR APPLICATIONS when it is not archived and at least one ACTIVE user who still has the
+// Property Manager role is assigned to it. Someone must be able to approve the lease, so tenants never see or apply
+// for units in a property nobody manages. `p` is the SQL alias of the properties table in the calling query.
+function openForApplicationsSql(p = 'p') {
+  return `(${p}.archived_at IS NULL AND EXISTS (
+    SELECT 1 FROM property_staff ps_open
+    JOIN users u_open ON u_open.user_id = ps_open.user_id
+    JOIN roles r_open ON r_open.role_id = u_open.role_id
+    WHERE ps_open.property_id = ${p}.property_id AND u_open.is_active AND r_open.name = 'Property Manager'))`;
+}
+
 // Only an ASSIGNED Property Manager may modify a property and its buildings/units.
 async function canWriteProperty(user, propertyId) {
   if (user.role !== 'Property Manager') return false;
@@ -47,4 +58,4 @@ async function loadVisibleUnit(user, id) {
   return r.rows[0] || null;
 }
 
-module.exports = { propertyFilter, canWriteProperty, loadVisibleProperty, loadVisibleBuilding, loadVisibleUnit };
+module.exports = { propertyFilter, openForApplicationsSql, canWriteProperty, loadVisibleProperty, loadVisibleBuilding, loadVisibleUnit };

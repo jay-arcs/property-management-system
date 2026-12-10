@@ -178,7 +178,7 @@ Date | Phase / task | Decision or change | Files added | Files modified | Test r
 **Backup before migration:** `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump` (213,699 bytes, pg_dump custom format, checked with `pg_restore -l`).
 **Migration run by owner:** 010 (as postgres, single transaction, no errors). Verified: 4 new columns, 3 new rules, 2 new triggers; 8 existing applications and 22 leases unchanged. Direct database attempts (rolled back) were refused: Cancelled back to Approved, lease from a Cancelled application, cancel with a lease, blank reason, unit change.
 **Test result (owner-reported):** `smoke-applications.js`, `smoke-leasing.js`, `smoke-admin.js`, `smoke-ops.js`, `smoke-complaints.js`: all passed, 0 failed (exact counts not recorded). Database rows confirm the applications and leasing tests ran. In the 3 race runs the cancel won each time and the lease request was refused. Manual browser test (tenant, leasing officer, manager): all passed.
-**Commit:** `32aba4e` | **Pushed:** yes (feature branch)
+**Commit:** `e9fef24` (owner combined the Applications and Shared navigation commits; the original `32aba4e` no longer exists on the branch) | **Pushed:** yes (feature branch)
 
 ---
 
@@ -200,9 +200,48 @@ Date | Phase / task | Decision or change | Files added | Files modified | Test r
 **Files modified:** `frontend/css/app.css`, `frontend/js/app.js`, `frontend/js/ui.js`, `frontend/js/pages/applications.js`, `complaints.js`, `inspections.js`, `leases.js`, `maintenance.js`, `properties.js`, `registrations.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
 **Checks:** `node --check` on all 9 changed JavaScript files: OK. List-memory logic test (fake browser storage): 18 of 18 passed, including tampered values. Found and fixed: `*` in a search was wrongly rejected.
 **Test result (owner-reported):** full browser checklist A to G passed: all 7 detail pages (Back and breadcrumbs, per role), filters, search and page kept, direct links, sign-out and session expiry clear saved lists, Not found and Access denied, browser Back and Forward, mobile at 390 px and 768 px, keyboard order.
-**Commit:** `a5558d3` | **Pushed:** yes (feature branch)
+**Commit:** `e9fef24` (see above; the original `a5558d3` no longer exists on the branch) | **Pushed:** yes (feature branch)
+
+---
+
+## 2026-12-10: Git history rewritten by the owner
+The owner replaced the last commits: `e9fef24` "Complete Phase 3 applications and shared navigation" (same files as the earlier `32aba4e`, `18f0086`, `a5558d3`, `c7d2d8a`) and `c0b275f` "Improved pms modules, and registrations" (removes 22 comment lines from 9 files, no code change). From now on the owner commits and pushes; Claude never stages, commits or pushes. A local branch `backup-before-cleanup` keeps the old history (not on GitHub).
+
+---
+
+## 2026-12-10: Read-only assessment of the remaining work
+Findings, recommendations and the phase plan P1 to P6 were reported to the owner and accepted. Summary: the property visibility problem came from missing staff assignments and a missing owner (not from broken SQL); Phase 3 Should items are missing except the individual-tenant notice (backend only); Could items are partly done; the email setup link stays postponed (`FUTURE_REQUIREMENTS.md`).
+
+---
+
+## 2026-12-10: P1 Property access and visibility, with P1b: DONE (tested by owner 2026-12-10)
+
+**Cause found.** A property created by a manager had no owner (the form had no owner field) and only its creator assigned. Every role sees properties only through `properties.owner_user_id` (owners) or `property_staff` (managers, leasing officers, accountants), so the owner, leasing officer and accountant could not see the new property or its applications. Tenants saw every vacant unit, including units in properties nobody could process.
+
+**Decisions (owner, approved).**
+- Owners see only their own properties; managers, leasing officers and accountants only assigned properties; maintenance staff only assigned jobs and inspections; tenants only eligible units and their own records. The Administrator keeps the separation of duties: no access to applications, leases, bills or payments.
+- Ownership is decided by the Administrator only (when adding a property, or on the Property access page). Editing a property cannot set, change or clear the owner (refused with 403 and audited; repeating the current owner unchanged is allowed).
+- **P1b:** only the Administrator adds and archives properties. The Administrator and the assigned manager edit property details. Buildings, units, rent and unit archiving stay with the assigned manager.
+- A property is **open for applications** when it is not archived and has at least one assigned, active user who still has the Property Manager role ("manager only"; a missing leasing officer is a warning, not a block).
+- No database migration (existing `properties.owner_user_id` and `property_staff` are used).
+
+**Built.**
+- `services/access.js`: `openForApplicationsSql()` (the readiness rule above).
+- `routes/leasing.js`: available units only from open properties; `POST /api/applications` re-checks inside its transaction while holding a shared lock on the property row (409 "This unit is not open for applications yet."). Existing applications are never changed.
+- `routes/admin.js`: `GET /api/admin/property-access` (per property: owner, managers, leasing officers, accountants, open or not, issues; property and staff names only); `PUT /api/admin/properties/:id/owner` (set, change, clear; audited `PROPERTY_OWNER_CHANGED`; notices to the new and the former owner name only the property and city); removing staff takes the same property row lock, so removing the last manager blocks new applications at once.
+- `routes/properties.js`: create (Administrator, optional owner and first manager, one transaction), edit (Administrator or assigned manager, owner never changed here; it used to be cleared when the field was left out), archive (Administrator); property detail returns the owner's name only.
+- Frontend: Admin "Property staff" page became **Property access** (same address `#/admin/staff`): table with readiness badges and issues, Set owner, Assign staff, Add property, warning when removing a property's last manager. Properties page: Add property and Archive for the Administrator, Owner row, Edit for Administrator and manager. `api.js` `getAll()` loads every page of a list for picklists (stops with a clear error above 1,000 rows or when the list keeps changing); used in Admin, Billing, Complaints, Inspections, Leases, Maintenance and Notices dialogs.
+- Tests: new `tests/smoke-property-access.js` (with a clean-up block that always runs); `smoke-properties.js` and `smoke-applications.js` updated (Administrator adds and archives test properties; property 1 found by id; the active-lease unit chosen at run time).
+
+**Files added:** `tests/smoke-property-access.js`.
+**Files modified:** `backend/services/access.js`, `backend/routes/admin.js`, `backend/routes/leasing.js`, `backend/routes/properties.js`, `frontend/js/api.js`, `frontend/js/pages/admin.js`, `billing.js`, `complaints.js`, `inspections.js`, `leases.js`, `maintenance.js`, `notices.js`, `properties.js`, `tests/smoke-applications.js`, `tests/smoke-properties.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/PERMISSION_MATRIX.md`.
+**Checks by Claude:** `node --check` on every changed file: OK. `getAll()` against a fake server: 13 of 13 passed. Database checks in rolled-back transactions: deactivating or changing the role of the only manager closes the property; while an application holds the property lock, removing staff must wait. Access summary checked read-only against real data.
+**Test result (owner-reported):** all 9 smoke tests passed, 0 failed (`smoke-property-access`, `smoke-properties`, `smoke-applications`, `smoke-admin`, `smoke-leasing`, `smoke-ops`, `smoke-maintenance`, `smoke-complaints`, `smoke-finance`). Browser checklist A to H and the P1b checks: all passed.
+**Problems found during testing and fixed:** the access-summary key check matched the allowed field `open_for_applications` (test bug); `smoke-properties` assumed property 1 is first in the list and that unit 1 has an active lease (its lease expired 2026-11-29); an edit from an already open browser tab sent the unchanged owner and was refused (now allowed when the owner is unchanged).
+**Side effects:** the old `smoke-properties` run archived unit 101 (unit id 1, Sampaguita Residences); the owner decided to leave it archived until P2 adds Restore. One `ACCESS_DENIED` audit row (path `/api/admin/property-access`, actor user 1) came from a read-only check by Claude. Each `smoke-property-access` run leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account.
+**Commit:** done by the owner (hash to be recorded) | **Pushed:** by the owner
 
 ---
 
 ## Next
-Phase 3 Must items are complete. The next phase is chosen and approved by the owner before any code.
+P2 (quick Should and Could items without migrations) after the owner approves its plan. See `MASTER_HANDOVER.md` section 6.
