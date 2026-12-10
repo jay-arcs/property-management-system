@@ -58,7 +58,7 @@ const tabStore = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* storage unavailable: Back uses the plain list */ } },
 };
-const LIST_PATHS = new Set(['/applications', '/complaints', '/maintenance', '/leases', '/inspections', '/properties', '/admin/registrations']);
+const LIST_PATHS = new Set(['/applications', '/complaints', '/maintenance', '/leases', '/inspections', '/properties', '/admin/registrations', '/tenants']);
 // Valid = exactly the list path, optionally followed by "?" and a plain query string (no "#", spaces, quotes or angle brackets).
 function validListUrl(listPath, v) {
   if (typeof v !== 'string' || v.length > 500) return false;

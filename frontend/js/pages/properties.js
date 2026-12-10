@@ -95,6 +95,9 @@ async function renderDetail(ctx) {
   const id = ctx.params.id;
   const [{ data: p }, { data: buildings }] = await Promise.all([get(`/api/properties/${id}`), get(`/api/properties/${id}/buildings`)]);
   const unitLists = await Promise.all(buildings.map((b) => get(`/api/buildings/${b.building_id}/units`)));
+  // CHANGED in P2: the manager and the Administrator also see archived units (the manager can restore them).
+  const showArchived = isManager(ctx.user) || isAdmin(ctx.user);
+  const archivedUnits = showArchived ? (await get(`/api/properties/${id}/archived-units`)).data : [];
   ctx.setTitle(p.name);
   // Buildings and units: the assigned manager (the server checks the assignment). Property details: the manager or
   // the Administrator. Archiving a property: the Administrator only.
@@ -102,6 +105,7 @@ async function renderDetail(ctx) {
   const actions = [];
   if ((canEdit || isAdmin(ctx.user)) && !p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => editProperty(ctx, p) }, icon('edit', { size: 18 }), 'Edit'));
   if (isAdmin(ctx.user) && !p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => archiveProperty(ctx, p) }, icon('archive', { size: 18 }), 'Archive'));
+  if (isAdmin(ctx.user) && p.archived_at) actions.push(h('button', { type: 'button', class: 'btn btn-primary', onClick: () => restoreProperty(ctx, p) }, icon('refresh', { size: 18 }), 'Restore'));
 
   const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Type'), h('dd', null, p.property_type)),
@@ -123,7 +127,24 @@ async function renderDetail(ctx) {
     h('div', { class: 'section', style: 'margin-top:2rem' },
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Buildings and units'),
         canEdit && buildings.length ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => addBuilding(ctx, p) }, icon('plus', { size: 16 }), 'Add building') : null),
-      buildingSections));
+      buildingSections),
+    archivedUnits.length ? archivedSection(ctx, archivedUnits, canEdit) : null);
+}
+
+// Archived units. Restoring does not change the unit's status: a unit still held by a lease or an application
+// stays unavailable, because availability is always worked out from the leases and applications.
+function archivedSection(ctx, units, canEdit) {
+  return h('div', { class: 'section', style: 'margin-top:2rem' },
+    h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Archived units')),
+    dataTable({
+      caption: 'Archived units',
+      columns: [
+        { label: 'Unit', key: 'unit_number' }, { label: 'Building', key: 'building' }, { label: 'Type', key: 'unit_type' },
+        { label: 'Monthly rent', align: 'end', render: (u) => money(u.rental_rate) },
+        { label: 'Archived on', render: (u) => fmtDate(u.archived_at) },
+        ...(canEdit ? [{ label: 'Actions', actions: true, align: 'end', render: (u) => h('div', { class: 'cell-actions' },
+          h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Restore unit ${u.unit_number}`, onClick: () => restoreUnit(ctx, u) }, 'Restore')) }] : []),
+      ], rows: units }));
 }
 
 function buildingCard(ctx, p, b, units, canEdit) {
@@ -155,8 +176,18 @@ function editProperty(ctx, p) {
     onSubmit: async (v) => { await put(`/api/properties/${p.property_id}`, v); saved(ctx, 'Property updated.'); } });
 }
 async function archiveProperty(ctx, p) {
-  if (!(await confirmDialog({ title: 'Archive this property?', message: `"${p.name}" will be hidden from active lists. Properties with active leases cannot be archived.`, confirmLabel: 'Archive property', danger: true }))) return;
+  if (!(await confirmDialog({ title: 'Archive this property?', message: `"${p.name}" will be hidden from active lists. A property cannot be archived while any of its units has an active, draft or pending lease, or an open or approved application.`, confirmLabel: 'Archive property', danger: true }))) return;
   try { await post(`/api/properties/${p.property_id}/archive`); toast('Property archived.'); go('/properties'); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function restoreProperty(ctx, p) {
+  if (!(await confirmDialog({ title: 'Restore this property?', message: `"${p.name}" will be active again. Its units are only offered to applicants if a property manager is assigned and no lease or application still holds them.`, confirmLabel: 'Restore property' }))) return;
+  try { await post(`/api/properties/${p.property_id}/restore`); saved(ctx, 'Property restored.'); }
+  catch (e) { toast(e.message, 'error'); }
+}
+async function restoreUnit(ctx, u) {
+  if (!(await confirmDialog({ title: `Restore unit ${u.unit_number}?`, message: 'The unit comes back with its saved status. It is not offered to applicants while a lease or application still holds it.', confirmLabel: 'Restore unit' }))) return;
+  try { await post(`/api/units/${u.unit_id}/restore`); saved(ctx, 'Unit restored.'); }
   catch (e) { toast(e.message, 'error'); }
 }
 function addBuilding(ctx, p) {
@@ -176,7 +207,7 @@ function editUnit(ctx, u) {
     onSubmit: async (v) => { await put(`/api/units/${u.unit_id}`, v); saved(ctx, 'Unit updated.'); } });
 }
 async function archiveUnit(ctx, u) {
-  if (!(await confirmDialog({ title: `Archive unit ${u.unit_number}?`, message: 'The unit will no longer be offered to applicants. Units with an active lease cannot be archived.', confirmLabel: 'Archive unit', danger: true }))) return;
+  if (!(await confirmDialog({ title: `Archive unit ${u.unit_number}?`, message: 'The unit will no longer be offered to applicants. A unit cannot be archived while it has an active, draft or pending lease, or an open or approved application.', confirmLabel: 'Archive unit', danger: true }))) return;
   try { await post(`/api/units/${u.unit_id}/archive`); saved(ctx, 'Unit archived.'); }
   catch (e) { toast(e.message, 'error'); }
 }

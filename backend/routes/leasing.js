@@ -41,13 +41,22 @@ function pendingApproved(alias, excludeParam) {
     AND NOT EXISTS (SELECT 1 FROM leases l2 WHERE l2.application_id = a2.application_id AND l2.status IN ('Active','Expired','Terminated')))`;
 }
 
+// A unit is HELD (not offered to tenants, and no new applications) when an Approved application still waits for its
+// lease (pendingApproved above), or when a lease for the unit is in progress: Draft, Pending Approval, or Active and
+// not yet ended (this includes approved leases that start in the future, which v_unit_occupancy still shows as Vacant).
+// Used by BOTH the available-units list and application submission, so the two always agree (P2, 2026-12-10).
+function unitHeldSql(alias) {
+  return `(${pendingApproved(alias)} OR EXISTS (SELECT 1 FROM leases lh WHERE lh.unit_id = ${alias}.unit_id
+    AND (lh.status IN ('Draft','Pending Approval') OR (lh.status = 'Active' AND lh.end_date >= CURRENT_DATE))))`;
+}
+
 // ===================== AVAILABLE UNITS (browse before applying) =====================
 router.get('/available-units', requireRole('Tenant', ...STAFF), async (req, res, next) => {
   try {
     const { page, limit, offset } = paging(req.query);
     const params = [];
     // Only properties open for applications (not archived, at least one active assigned Property Manager).
-    const where = [`o.effective_status = 'Vacant'`, 'un.archived_at IS NULL', 'b.archived_at IS NULL', openForApplicationsSql('p'), `NOT ${pendingApproved('un')}`];
+    const where = [`o.effective_status = 'Vacant'`, 'un.archived_at IS NULL', 'b.archived_at IS NULL', openForApplicationsSql('p'), `NOT ${unitHeldSql('un')}`];
     if (me(req).role !== 'Tenant') { const f = propertyFilter(me(req), 1); params.push(...f.params); where.push(f.sql); }
     params.push(limit, offset);
     const { rows } = await pool.query(
@@ -219,7 +228,7 @@ router.post('/applications', requireRole('Tenant'), async (req, res, next) => {
     if (v.desired_start_date && v.desired_start_date < await dbToday()) errors.push('Desired start date cannot be in the past.');
     if (errors.length) return bad(res, errors);
     const u = await pool.query(
-      `SELECT o.effective_status, ${pendingApproved('un')} AS held, p.property_id
+      `SELECT o.effective_status, ${unitHeldSql('un')} AS held, p.property_id
        FROM units un JOIN v_unit_occupancy o ON o.unit_id = un.unit_id
        JOIN buildings b ON b.building_id = un.building_id JOIN properties p ON p.property_id = b.property_id
        WHERE un.unit_id = $1 AND b.archived_at IS NULL AND p.archived_at IS NULL`, [v.unit_id]);
@@ -236,6 +245,10 @@ router.post('/applications', requireRole('Tenant'), async (req, res, next) => {
       const open = await c.query(
         `SELECT ${openForApplicationsSql('p')} AS open FROM properties p WHERE p.property_id = $1 FOR SHARE`, [propertyId]);
       if (!open.rows[0] || !open.rows[0].open) throw httpErr(409, 'This unit is not open for applications yet. Please choose another unit.');
+      // Same held-unit rule as the list, checked again here (a lease may have been drafted since the first check).
+      const still = await c.query(
+        `SELECT o.effective_status, ${unitHeldSql('un')} AS held FROM units un JOIN v_unit_occupancy o ON o.unit_id = un.unit_id WHERE un.unit_id = $1`, [v.unit_id]);
+      if (!still.rows[0] || still.rows[0].effective_status !== 'Vacant' || still.rows[0].held) throw httpErr(409, 'That unit is not available.');
       const r = await c.query(
         `INSERT INTO rental_applications (applicant_user_id, unit_id, desired_start_date, occupants, remarks)
          VALUES ($1,$2,$3,COALESCE($4,1),$5) RETURNING application_id, status`,
@@ -262,6 +275,11 @@ router.get('/applications', requireRole(...APP_ROLES), async (req, res, next) =>
       params.push('%' + String(req.query.search).slice(0, 100) + '%');
       const n = params.length;
       where.push(`(au.full_name ILIKE $${n} OR un.unit_number ILIKE $${n} OR b.name ILIKE $${n} OR p.name ILIKE $${n})`);
+    }
+    // One tenant's applications (Tenants page). Only narrows the list: the visibility rule above still applies.
+    if (req.query.tenantId) {
+      const tid = toId(req.query.tenantId); if (!tid) return bad(res, ['Invalid tenantId.']);
+      params.push(tid); where.push(`a.applicant_user_id = (SELECT tq.user_id FROM tenants tq WHERE tq.tenant_id = $${params.length})`);
     }
     params.push(limit, offset);
     const { rows } = await pool.query(
@@ -524,6 +542,11 @@ router.get('/leases', requireRole(...LEASE_READERS), async (req, res, next) => {
     if (req.query.propertyId) {
       const pid = toId(req.query.propertyId); if (!pid) return bad(res, ['Invalid propertyId.']);
       params.push(pid); where.push(`p.property_id = $${params.length}`);
+    }
+    // One tenant's leases (Tenants page, notices). Only narrows the list: the visibility rule above still applies.
+    if (req.query.tenantId) {
+      const tid = toId(req.query.tenantId); if (!tid) return bad(res, ['Invalid tenantId.']);
+      params.push(tid); where.push(`l.tenant_id = $${params.length}`);
     }
     params.push(limit, offset);
     const { rows } = await pool.query(

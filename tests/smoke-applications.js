@@ -84,10 +84,28 @@ const { client, check, summary, iso, has } = require('./helpers');
   r = await manager.call('GET', '/api/properties?search=' + encodeURIComponent('Applications scope test'));
   let scopeProp = r.data.data.find((p) => p.name === 'Applications scope test');
   if (!scopeProp) {
-    // Since P1b only the Administrator adds properties; the manager is assigned at the same time, the leasing officer is not.
+    // The manager cannot see it. It may still exist from an earlier run but be archived, or have lost its manager
+    // (property names are unique per address). The Administrator looks for it, active first, then archived.
     const managerId = (await manager.call('GET', '/api/auth/me')).data.user.id;
-    r = await admin.call('POST', '/api/properties', { name: 'Applications scope test', address_line: '1 Test Lane', city: 'Demo City', property_type: 'Apartment', manager_user_id: managerId });
-    scopeProp = r.data.data;
+    const findAsAdmin = async (archived) => {
+      const x = await admin.call('GET', '/api/properties?limit=50&search=' + encodeURIComponent('Applications scope test') + (archived ? '&archived=true' : ''));
+      return x.status === 200 ? x.data.data.find((p) => p.name === 'Applications scope test' && p.address_line === '1 Test Lane') : null;
+    };
+    scopeProp = (await findAsAdmin(false)) || (await findAsAdmin(true));
+    if (scopeProp) {
+      // This is the test's own property, not demo data: bring it back to the state the test needs.
+      if (scopeProp.archived_at) {
+        r = await admin.call('POST', `/api/properties/${scopeProp.property_id}/restore`);
+        if (r.status !== 200) throw new Error('Could not restore the "Applications scope test" property: ' + r.status + ' ' + JSON.stringify(r.data));
+      }
+      r = await admin.call('POST', '/api/admin/property-staff', { user_id: managerId, property_id: scopeProp.property_id });
+      if (r.status !== 201 && r.status !== 200) throw new Error('Could not assign the manager to "Applications scope test": ' + r.status + ' ' + JSON.stringify(r.data));
+    } else {
+      // Since P1b only the Administrator adds properties; the manager is assigned at the same time, the leasing officer is not.
+      r = await admin.call('POST', '/api/properties', { name: 'Applications scope test', address_line: '1 Test Lane', city: 'Demo City', property_type: 'Apartment', manager_user_id: managerId });
+      if (r.status !== 201) throw new Error('Could not create the "Applications scope test" property: ' + r.status + ' ' + JSON.stringify(r.data));
+      scopeProp = r.data.data;
+    }
   }
   r = await manager.call('GET', `/api/properties/${scopeProp.property_id}/buildings`);
   let scopeBuilding = r.data.data[0];

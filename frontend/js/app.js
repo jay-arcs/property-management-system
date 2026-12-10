@@ -7,6 +7,7 @@ import { routes as dashboardRoutes } from './pages/dashboard.js';
 import { routes as propertyRoutes } from './pages/properties.js';
 import { routes as applicationRoutes } from './pages/applications.js';
 import { routes as leaseRoutes } from './pages/leases.js';
+import { routes as tenantRoutes } from './pages/tenants.js';
 import { routes as billingRoutes } from './pages/billing.js';
 import { routes as maintenanceRoutes } from './pages/maintenance.js';
 import { routes as complaintRoutes } from './pages/complaints.js';
@@ -16,7 +17,7 @@ import { routes as registrationRoutes } from './pages/registrations.js';
 import { routes as noticeRoutes } from './pages/notices.js';
 import { routes as accountRoutes } from './pages/account.js';
 
-register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...billingRoutes, ...maintenanceRoutes, ...complaintRoutes, ...inspectionRoutes, ...adminRoutes, ...registrationRoutes, ...noticeRoutes, ...accountRoutes]);
+register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...tenantRoutes, ...billingRoutes, ...maintenanceRoutes, ...complaintRoutes, ...inspectionRoutes, ...adminRoutes, ...registrationRoutes, ...noticeRoutes, ...accountRoutes]);
 
 const app = document.getElementById('app');
 const state = { user: null, mustChange: false, unread: 0, returnTo: null,

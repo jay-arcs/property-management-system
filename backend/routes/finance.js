@@ -42,6 +42,15 @@ const joinsFor = (alias) => `
   JOIN buildings b ON b.building_id = un.building_id
   JOIN properties p ON p.property_id = b.property_id`;
 
+// Text search on bills and payments (P2): tenant name, unit number or property name. It only narrows a list that the
+// role and property rules (leaseVisibility) have already limited, so it can never show more than before.
+function addSearch(req, params, where) {
+  if (!req.query.search) return;
+  params.push('%' + String(req.query.search).slice(0, 100) + '%');
+  const n = params.length;
+  where.push(`(tu.full_name ILIKE $${n} OR un.unit_number ILIKE $${n} OR p.name ILIKE $${n})`);
+}
+
 async function loadLease(user, id) {
   const v = leaseVisibility(user, 2);
   const r = await pool.query(
@@ -95,6 +104,7 @@ function listHandler(kind) {
         const id = toId(req.query.propertyId); if (!id) return bad(res, ['Invalid propertyId.']);
         params.push(id); where.push(`p.property_id = $${params.length}`);
       }
+      addSearch(req, params, where);
       params.push(limit, offset);
       const { rows } = await pool.query(
         `${kind.select.replace('SELECT ', 'SELECT COUNT(*) OVER()::int AS total, ')}
@@ -302,6 +312,7 @@ router.get('/payments', requireRole('Tenant', ACCT), async (req, res, next) => {
       const id = toId(req.query.leaseId); if (!id) return bad(res, ['Invalid leaseId.']);
       params.push(id); where.push(`pay.lease_id = $${params.length}`);
     }
+    addSearch(req, params, where);
     params.push(limit, offset);
     const { rows } = await pool.query(
       `${paymentSelect(me(req).role).replace('SELECT ', 'SELECT COUNT(*) OVER()::int AS total, ')}

@@ -239,9 +239,40 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Test result (owner-reported):** all 9 smoke tests passed, 0 failed (`smoke-property-access`, `smoke-properties`, `smoke-applications`, `smoke-admin`, `smoke-leasing`, `smoke-ops`, `smoke-maintenance`, `smoke-complaints`, `smoke-finance`). Browser checklist A to H and the P1b checks: all passed.
 **Problems found during testing and fixed:** the access-summary key check matched the allowed field `open_for_applications` (test bug); `smoke-properties` assumed property 1 is first in the list and that unit 1 has an active lease (its lease expired 2026-11-29); an edit from an already open browser tab sent the unchanged owner and was refused (now allowed when the owner is unchanged).
 **Side effects:** the old `smoke-properties` run archived unit 101 (unit id 1, Sampaguita Residences); the owner decided to leave it archived until P2 adds Restore. One `ACCESS_DENIED` audit row (path `/api/admin/property-access`, actor user 1) came from a read-only check by Claude. Each `smoke-property-access` run leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account.
-**Commit:** done by the owner (hash to be recorded) | **Pushed:** by the owner
+**Commit:** `5538ce0` (by the owner) | **Pushed:** by the owner
+
+---
+
+## 2026-12-10: P2 Quick Should and Could items (no migration): DONE (tested by owner 2026-12-10)
+
+**Decisions (owner, approved).**
+- Archiving a property or unit checks every lease and application, including records not shown on screen and units that are already archived.
+- Restoring a property or unit never makes a unit available while a lease or application still holds it.
+- The held-unit rule is the same for the available-units list and for submitting an application (bug fix: before, a unit with a Draft or Pending Approval lease was still offered).
+- One-tenant notices only reach tenants with a current Active lease; former tenants are not included.
+- Inspection reschedule needs a reason; history keeps the old and new date, the old and new inspector, the reason and the acting user. Completed and cancelled inspections stay locked.
+- Billing search and the Tenants page keep every existing role and property restriction; the `tenantId` filter is enforced on the server.
+- Left out: building archive and restore, lease cancellation, lease return, amendment workflows (later phases).
+
+**Built.**
+- `routes/leasing.js`: `unitHeldSql()` (Draft or Pending Approval lease, Active lease not yet ended, or Approved application without a started lease) used by `/available-units` and by `POST /api/applications` (checked again after the property lock); `tenantId` filter on `GET /api/leases` and `GET /api/applications` (validated, only narrows).
+- `routes/properties.js`: `archiveBlockers()` across all units of the property, archived ones included; property and unit archive run in a transaction with the property row locked; `POST /api/properties/:id/restore` (Administrator), `POST /api/units/:id/restore` (assigned manager; refused while the property or building is archived), `GET /api/properties/:id/archived-units`. Archiving something already archived now returns 409 (was 200).
+- `routes/operations.js`: inspection history in `record_history` (Scheduled, Rescheduled, Completed, Cancelled); `PUT /api/inspections/:id` (reschedule); detail returns `history` and `can_reschedule`; notices to the new inspector, the replaced inspector, and the tenant when the date changes.
+- `routes/notices.js`: one-tenant notice requires `l.status = 'Active'`.
+- `routes/finance.js`: `search` on rent bills, utility bills and payments (tenant name, unit number, property name).
+- Frontend: Restore button and "Archived units" section on the property page; Reschedule dialog and Activity history on inspections; "Send to" choice in Send notice; search box on Billing (not for tenants); new Tenants page (`#/tenants`, `#/tenants/:id`) for the Property Manager and Leasing Officer, registered in `app.js` and `LIST_PATHS`.
+- Tests: new `tests/smoke-p2.js` (own test property and staff, clean-up block that always runs). `smoke-leasing.js`: its second unit keeps a Pending Approval lease, so the test now expects archive to be refused (409) and sets the unit to Under Maintenance. `smoke-applications.js`: when the manager cannot see the reused "Applications scope test" property, the Administrator finds it (active or archived), restores it if needed and assigns the manager, instead of trying to create it again (which failed with 409 because names are unique per address).
+
+**Files added:** `frontend/js/pages/tenants.js`, `tests/smoke-p2.js`.
+**Files modified:** `backend/routes/finance.js`, `leasing.js`, `notices.js`, `operations.js`, `properties.js`, `frontend/js/app.js`, `frontend/js/ui.js`, `frontend/js/pages/billing.js`, `inspections.js`, `notices.js`, `properties.js`, `tests/smoke-leasing.js`, `tests/smoke-applications.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/PERMISSION_MATRIX.md`.
+**Checks by Claude:** `node --check` on every changed file: OK (frontend files checked as ES modules).
+**Test result (owner-reported):** `smoke-p2`, `smoke-property-access`, `smoke-properties`, `smoke-ops`, `smoke-leasing`, `smoke-finance`, `smoke-admin`, `smoke-complaints`, `smoke-maintenance` passed; `smoke-applications` passed after the fix above. Browser checklist (8 items): all passed.
+**Problem found during testing and fixed:** `smoke-applications` crashed because the "Applications scope test" property already existed but the manager could no longer see it (test-data state, not a P2 bug).
+**Side effects:** unit 101 (unit id 1, Sampaguita Residences) was restored by the owner in the browser; it stays unavailable because lease 14 is still Pending Approval. Each `smoke-p2` run leaves an archived "P2 test" property with a terminated lease, a withdrawn application, a cancelled inspection, a voided bill, history and audit rows, and one notice to tenant1 (marked read). The `smoke-leasing` second unit stays Under Maintenance with a Pending Approval lease.
+**Known limitation:** lease drafting does not lock the property, so a lease drafted at the exact moment a property is archived could slip through (very small window).
+**Commit:** by the owner (hash to be recorded) | **Pushed:** by the owner
 
 ---
 
 ## Next
-P2 (quick Should and Could items without migrations) after the owner approves its plan. See `MASTER_HANDOVER.md` section 6.
+P3 (shared design system) after the owner approves its plan. See `MASTER_HANDOVER.md` section 6.

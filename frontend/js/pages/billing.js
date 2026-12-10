@@ -26,7 +26,7 @@ async function renderBilling(ctx) {
 
   const tabNav = h('nav', { class: 'tabs', 'aria-label': 'Billing sections' },
     tabs.map((t) => h('a', { href: `#/billing?tab=${t}`, 'aria-current': t === tab ? 'page' : null }, labels[t])));
-  const body = tab === 'payments' ? await paymentsTab(ctx, page) : await billsTab(ctx, tab, q, page);
+  const body = tab === 'payments' ? await paymentsTab(ctx, q, page) : await billsTab(ctx, tab, q, page);
 
   const actions = acct ? [
     h('button', { type: 'button', class: 'btn btn-primary', onClick: () => recordPayment(ctx) }, icon('plus', { size: 18 }), 'Record payment'),
@@ -42,14 +42,17 @@ async function renderBilling(ctx) {
 async function billsTab(ctx, tab, q, page) {
   const acct = isAcct(ctx.user), tenant = ctx.user.role === 'Tenant';
   const path = tab === 'rent' ? '/api/rent-bills' : '/api/utility-bills';
-  const res = await get(path + qs({ status: q.status, page, limit: 10 }));
-  const sid = nextId('st');
+  const res = await get(path + qs({ status: q.status, search: tenant ? undefined : q.search, page, limit: 10 }));
+  const sid = nextId('st'), qid = nextId('bs');
+  // CHANGED in P2: staff can search by tenant name, unit number or property name. The server keeps its role and property rules.
   const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter bills' },
+    tenant ? null : h('div', { class: 'field' }, h('label', { for: qid }, 'Search'),
+      h('input', { id: qid, name: 'search', type: 'search', value: q.search || '', maxlength: 100, placeholder: 'Tenant, unit or property' })),
     h('div', { class: 'field' }, h('label', { for: sid }, 'Status'),
       h('select', { id: sid, name: 'status', value: q.status || '' }, h('option', { value: '' }, 'All statuses'), BILL_STATUSES.map((s) => h('option', { value: s }, s)))),
     h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply filter'),
       h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go(`/billing?tab=${tab}`) }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/billing' + qs({ tab, status: filters.status.value })); });
+  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/billing' + qs({ tab, status: filters.status.value, search: filters.search ? filters.search.value.trim() : undefined })); });
 
   const table = res.data.length ? dataTable({
     caption: tab === 'rent' ? 'Rent bills' : 'Utility bills',
@@ -65,13 +68,23 @@ async function billsTab(ctx, tab, q, page) {
         b.status !== 'Voided' && Number(b.outstanding) > 0 ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Record payment for ${billName(b)}`, onClick: () => recordPayment(ctx, { lease_id: b.lease_id, bill: b }) }, 'Pay') : null,
         b.status !== 'Voided' && Number(b.paid) === 0 ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Void ${billName(b)}`, onClick: () => voidBill(ctx, tab, b) }, 'Void') : null) }] : []),
     ], rows: res.data })
-    : emptyState({ title: 'No bills found', text: q.status ? 'Try a different status.' : 'Bills will appear here once they are issued.' });
+    : emptyState({ title: 'No bills found', text: q.status || q.search ? 'Try a different search or status.' : 'Bills will appear here once they are issued.' });
   return h('div', null, filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ ...q, tab, page: n })) }));
 }
 
-async function paymentsTab(ctx, page) {
+async function paymentsTab(ctx, q, page) {
   const acct = isAcct(ctx.user), tenant = ctx.user.role === 'Tenant';
-  const res = await get('/api/payments' + qs({ page, limit: 10 }));
+  const res = await get('/api/payments' + qs({ search: tenant ? undefined : q.search, page, limit: 10 }));
+  let filters = null;
+  if (!tenant) {
+    const qid = nextId('ps');
+    filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Search payments' },
+      h('div', { class: 'field' }, h('label', { for: qid }, 'Search'),
+        h('input', { id: qid, name: 'search', type: 'search', value: q.search || '', maxlength: 100, placeholder: 'Tenant, unit or property' })),
+      h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Search'),
+        h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/billing?tab=payments') }, 'Reset')));
+    filters.addEventListener('submit', (e) => { e.preventDefault(); go('/billing' + qs({ tab: 'payments', search: filters.search.value.trim() })); });
+  }
   const table = res.data.length ? dataTable({
     caption: 'Payments',
     columns: [
@@ -85,10 +98,10 @@ async function paymentsTab(ctx, page) {
         h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Details of payment on ${fmtDate(p.paid_on)}, ${money(p.amount)}`, onClick: () => paymentDetails(p) }, 'Details'),
         acct && !p.reversed_at ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Reverse payment on ${fmtDate(p.paid_on)}, ${money(p.amount)}`, onClick: () => reversePayment(ctx, p) }, 'Reverse') : null) },
     ], rows: res.data })
-    : emptyState({ title: 'No payments yet', text: tenant ? 'Payments recorded for your lease will appear here.' : 'Recorded payments will appear here.' });
+    : emptyState({ title: q.search ? 'No payments found' : 'No payments yet', text: tenant ? 'Payments recorded for your lease will appear here.' : q.search ? 'Try a different search.' : 'Recorded payments will appear here.' });
   return h('div', null,
     acct ? alertBox('info', 'Payments here are recorded by accounting staff. They are not verified online. A mistake is fixed by reversing the payment and entering a new one.') : null,
-    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ tab: 'payments', page: n })) }));
+    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ tab: 'payments', search: q.search, page: n })) }));
 }
 
 async function paymentDetails(p) {

@@ -15,10 +15,11 @@ Keep this file current after every major task. It is the single place a new Clau
 
 ## 2. Latest confirmed state (checked 2026-12-10)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `c0b275f` before P1 (P1 committed by the owner afterwards).
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `5538ce0` (P1) before P2 (P2 committed by the owner afterwards).
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
-- P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Committed and pushed by the owner.
+- P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
+- P2 Quick Should and Could items, 2026-12-10: no migration; all 10 smoke tests (including the new `smoke-p2`) and the 8-item browser checklist passed (owner-reported). Committed and pushed by the owner.
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -28,6 +29,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Phase 3 step 1, Maintenance: smoke-maintenance 52 passed, smoke-ops 65 passed, smoke-admin 52 passed (owner-reported).
 - Phase 3 Must 2 to 4: Complaints, Applications (migration 010), Shared navigation.
 - P1 Property access: Administrator-only ownership and property creation/archiving, Property access page, readiness rule for applications, complete picklists.
+- P2: restore archived property (Administrator) and unit (manager), safer archiving, held-unit rule, inspection reschedule with history, one-tenant notices, Tenants page, billing search.
 
 ## 4. Roles (keep all seven)
 Administrator, Property Owner, Property Manager, Leasing Officer, Accountant, Maintenance Staff, Tenant.
@@ -47,9 +49,9 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | 3 Must 2 | Complaints (migration 009, new `routes/complaints.js`) | Done (`4093afc`) |
 | 3 Must 3 | Applications (migration 010: tenant and staff edit, tenant cancel and staff release of an approved application, `Cancelled` status) | Done (`e9fef24`) |
 | 3 Must 4 | Shared navigation: Back buttons and breadcrumbs (minimal, before the full Phase 4 redesign) | Done (`e9fef24`) |
-| P1 (+P1b) | Property access and visibility: Administrator decides ownership, adds and archives properties; Property access page; open-for-applications rule; complete picklists (no migration) | Done (owner commit) |
-| P2 | Without migrations: individual-tenant notice screen, inspection reschedule, Tenants page, billing text search, restore archived property/unit (unit 101 waits for this), archive refused while a lease awaits approval | Next, plan to be approved |
-| P3 | Shared design system: tokens, shell, components, role dashboards, landing and login | Not started |
+| P1 (+P1b) | Property access and visibility: Administrator decides ownership, adds and archives properties; Property access page; open-for-applications rule; complete picklists (no migration) | Done (`5538ce0`) |
+| P2 | Without migrations: individual-tenant notice screen, inspection reschedule, Tenants page, billing text search, restore archived property/unit, safer archiving, held-unit rule | Done (owner commit) |
+| P3 | Shared design system: tokens, shell, components, role dashboards, landing and login | Next, plan to be approved |
 | P4 | Property images (migration 011 `property_images`, files on disk, browser-side resize) | Not started |
 | P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
@@ -59,6 +61,9 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
 - Property access (built, P1): visibility still comes only from `propertyFilter` in `services/access.js` (owner = `properties.owner_user_id`, staff = `property_staff`). Tenants see and apply only for units in properties that pass `openForApplicationsSql()` (not archived, an active assigned Property Manager). Removing staff and submitting an application lock the same property row. Owner changes only through `PUT /api/admin/properties/:id/owner`.
+- Held units and archiving (built, P2): `unitHeldSql()` in `routes/leasing.js` decides whether a unit is held (Draft or Pending Approval lease, Active lease not yet ended, Approved application without a started lease); `archiveBlockers()` in `routes/properties.js` decides whether a property or unit can be archived and looks at every unit, archived ones included. Restore never changes `manual_status`; availability is always worked out from leases and applications. Building archive and restore are not built.
+- Inspections (built, P2): history goes to `record_history` (`inspection_id`); reschedule is `PUT /api/inspections/:id` (manager, reason required).
+- Tenants page (built, P2): `frontend/js/pages/tenants.js`; it uses the `tenantId` filter on leases and applications, which only narrows the normal visibility rule.
 - Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
@@ -74,13 +79,15 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Applications: rows from before migration 010 have no history (same as old maintenance requests and complaints). Smoke tests leave a property named "Applications scope test" (reused on every run).
 - `/api/admin/ping` leftover in `backend/server.js`.
 - Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design). `smoke-property-access` leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account per run.
-- Unit 101 (unit id 1, Sampaguita Residences) was archived by an old `smoke-properties` run on 2026-12-10; it has lease 14 waiting for approval. Restore it with the P2 Restore button.
-- Archiving a unit or property only checks for Active leases, not leases waiting for approval (fix in P2).
+- Unit 101 (unit id 1, Sampaguita Residences) was restored on 2026-12-10 (P2). It stays unavailable while lease 14 is Pending Approval; that lease can only be closed once lease cancellation exists (P5).
+- Lease drafting does not lock the property row, so a lease drafted at the exact moment the property is archived could slip past the archive check (very small window).
+- Each `smoke-p2` run leaves an archived "P2 test" property (terminated lease, withdrawn application, cancelled inspection, voided bill, history, one notice to tenant1). The `smoke-leasing` second test unit stays Under Maintenance with a Pending Approval lease until P5.
+- Search fields treat `%` and `_` as wildcards (same as the older searches).
 - `getAll()` limit: if one row is added and another removed between two page loads, a picklist can miss or repeat one row (reopening the dialog fixes it).
 - Deactivating a manager or changing their role does not take the property lock, so an application already being submitted at that exact moment can still complete (removing the assignment is fully protected).
 - Property Owners see lease details (approved; keep scoped to own properties).
 - No return-for-correction workflow for leases and amendments yet (Should tier).
-- Inspection history has no immutability trigger yet (Should tier).
+- Inspection activity history is stored in the insert-only `record_history` (P2); completed findings are still protected by application code only.
 - `listen_addresses = '*'` in PostgreSQL (localhost-only rules in `pg_hba.conf` protect it); consider `localhost`, needs a service restart.
 - No HTTPS yet.
 - Temporary password hand-over is manual until the email phase (`docs/FUTURE_REQUIREMENTS.md`).

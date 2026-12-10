@@ -24,6 +24,14 @@ router.param('id', (req, res, next, val) => {
 
 const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
+async function withTx(fn) {
+  const c = await pool.connect();
+  try { await c.query('BEGIN'); const r = await fn(c); await c.query('COMMIT'); return r; }
+  catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }
+  finally { c.release(); }
+}
+const httpErr = (status, msg) => Object.assign(new Error(msg), { status });
+
 
 // Write gate: assigned Property Manager only (buildings and units). With allowAdmin, the Administrator may also pass
 // (editing a property's own details). Users who cannot even see the property get 404 (no existence leak).
@@ -37,16 +45,30 @@ async function gateWrite(req, res, propertyId, { allowAdmin = false } = {}) {
   return false;
 }
 
-async function hasActiveLease(where, id) {
-  const sqls = {
-    property: `SELECT 1 FROM leases l JOIN units u ON u.unit_id = l.unit_id JOIN buildings b ON b.building_id = u.building_id
-               WHERE b.property_id = $1 AND l.status = 'Active' LIMIT 1`,
-    building: `SELECT 1 FROM leases l JOIN units u ON u.unit_id = l.unit_id
-               WHERE u.building_id = $1 AND l.status = 'Active' LIMIT 1`,
-    unit:     `SELECT 1 FROM leases WHERE unit_id = $1 AND status = 'Active' LIMIT 1`,
-  };
-  return (await pool.query(sqls[where], [id])).rowCount > 0;
+// What still holds a property or unit, so it cannot be archived (P2). Looks at EVERY unit of the property, including
+// units that are already archived and records the screens do not show, so nothing in progress is left behind.
+//   leases:       Draft, Pending Approval or Active
+//   applications: Pending, Under Review, or Approved without a started lease (Active, Expired or Terminated)
+// Returns a list of plain-English reasons; empty = archiving is allowed. Pass a client to run inside a transaction.
+async function archiveBlockers(db, where, id) {
+  const unitIds = where === 'property'
+    ? 'SELECT u.unit_id FROM units u JOIN buildings b ON b.building_id = u.building_id WHERE b.property_id = $1'
+    : 'SELECT $1::bigint';
+  const r = await db.query(
+    `SELECT
+       (SELECT COUNT(*) FROM leases l WHERE l.unit_id IN (${unitIds}) AND l.status = 'Active')::int AS active,
+       (SELECT COUNT(*) FROM leases l WHERE l.unit_id IN (${unitIds}) AND l.status IN ('Draft','Pending Approval'))::int AS in_progress,
+       (SELECT COUNT(*) FROM rental_applications a WHERE a.unit_id IN (${unitIds})
+          AND (a.status IN ('Pending','Under Review') OR (a.status = 'Approved' AND NOT EXISTS (
+               SELECT 1 FROM leases l2 WHERE l2.application_id = a.application_id AND l2.status IN ('Active','Expired','Terminated')))))::int AS apps`, [id]);
+  const { active, in_progress: draft, apps } = r.rows[0];
+  const out = [];
+  if (active) out.push(`${active} active lease${active === 1 ? '' : 's'}`);
+  if (draft) out.push(`${draft} lease${draft === 1 ? '' : 's'} in draft or waiting for approval`);
+  if (apps) out.push(`${apps} open or approved application${apps === 1 ? '' : 's'}`);
+  return out;
 }
+const blockedMsg = (what, reasons) => `This ${what} cannot be archived yet: ${reasons.join(', ')}. Finish, cancel or terminate them first.`;
 
 // ---------------- PROPERTIES ----------------
 const propertyRules = {
@@ -175,11 +197,30 @@ router.put('/properties/:id', requireRole(ADMIN, MANAGER), async (req, res, next
 router.post('/properties/:id/archive', requireRole(ADMIN), async (req, res, next) => {
   try {
     if (!(await access.loadVisibleProperty(me(req), req.recordId))) return res.status(404).json({ error: 'Not found.' });
-    if (await hasActiveLease('property', req.recordId)) {
-      return res.status(409).json({ error: 'Cannot archive a property that has active leases.' });
-    }
-    await pool.query('UPDATE properties SET archived_at = now(), updated_at = now() WHERE property_id = $1 AND archived_at IS NULL', [req.recordId]);
+    await withTx(async (c) => {
+      // Same property row lock as application submission (leasing.js): no new application can slip in meanwhile.
+      const p = (await c.query('SELECT archived_at FROM properties WHERE property_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+      if (p.archived_at) throw httpErr(409, 'This property is already archived.');
+      const reasons = await archiveBlockers(c, 'property', req.recordId);
+      if (reasons.length) throw httpErr(409, blockedMsg('property', reasons));
+      await c.query('UPDATE properties SET archived_at = now(), updated_at = now() WHERE property_id = $1', [req.recordId]);
+    });
     await audit({ actorId: me(req).id, action: 'PROPERTY_ARCHIVED', entityType: 'property', entityId: req.recordId, ip: req.ip });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Bring an archived property back (Administrator, like archiving). Owner and staff assignments were kept, so it is open
+// for applications again only if it still has an active manager. Units keep their own archived state and status flags,
+// and the held-unit rules still apply, so nothing becomes available that a lease or application still holds.
+router.post('/properties/:id/restore', requireRole(ADMIN), async (req, res, next) => {
+  try {
+    const r = await pool.query('UPDATE properties SET archived_at = NULL, updated_at = now() WHERE property_id = $1 AND archived_at IS NOT NULL RETURNING property_id', [req.recordId]);
+    if (!r.rowCount) {
+      const exists = await pool.query('SELECT 1 FROM properties WHERE property_id = $1', [req.recordId]);
+      return exists.rowCount ? res.status(409).json({ error: 'This property is not archived.' }) : res.status(404).json({ error: 'Not found.' });
+    }
+    await audit({ actorId: me(req).id, action: 'PROPERTY_RESTORED', entityType: 'property', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
@@ -287,10 +328,45 @@ router.post('/units/:id/archive', requireRole(MANAGER), async (req, res, next) =
     const u = await access.loadVisibleUnit(me(req), req.recordId);
     if (!u) return res.status(404).json({ error: 'Not found.' });
     if (!(await gateWrite(req, res, u.property_id))) return;
-    if (await hasActiveLease('unit', req.recordId)) return res.status(409).json({ error: 'Cannot archive a unit that has an active lease.' });
-    await pool.query('UPDATE units SET archived_at = now() WHERE unit_id = $1 AND archived_at IS NULL', [req.recordId]);
+    await withTx(async (c) => {
+      await c.query('SELECT 1 FROM properties WHERE property_id = $1 FOR UPDATE', [u.property_id]);   // blocks new applications meanwhile
+      const cur = (await c.query('SELECT archived_at FROM units WHERE unit_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+      if (cur.archived_at) throw httpErr(409, 'This unit is already archived.');
+      const reasons = await archiveBlockers(c, 'unit', req.recordId);
+      if (reasons.length) throw httpErr(409, blockedMsg('unit', reasons));
+      await c.query('UPDATE units SET archived_at = now() WHERE unit_id = $1', [req.recordId]);
+    });
     await audit({ actorId: me(req).id, action: 'UNIT_ARCHIVED', entityType: 'unit', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Bring an archived unit back (assigned manager). Not while its building or property is archived. The unit keeps its
+// availability flag, and the held-unit rules (leasing.js) still decide whether tenants see it.
+router.post('/units/:id/restore', requireRole(MANAGER), async (req, res, next) => {
+  try {
+    const u = await access.loadVisibleUnit(me(req), req.recordId);
+    if (!u) return res.status(404).json({ error: 'Not found.' });
+    if (!(await gateWrite(req, res, u.property_id))) return;
+    const parent = (await pool.query(
+      `SELECT b.archived_at AS b_arch, p.archived_at AS p_arch FROM buildings b JOIN properties p ON p.property_id = b.property_id WHERE b.building_id = $1`, [u.building_id])).rows[0];
+    if (parent.b_arch || parent.p_arch) return res.status(409).json({ error: 'Restore the property (or building) first.' });
+    const r = await pool.query('UPDATE units SET archived_at = NULL WHERE unit_id = $1 AND archived_at IS NOT NULL', [req.recordId]);
+    if (!r.rowCount) return res.status(409).json({ error: 'This unit is not archived.' });
+    await audit({ actorId: me(req).id, action: 'UNIT_RESTORED', entityType: 'unit', entityId: req.recordId, ip: req.ip });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Archived units of a property (shown in a separate section of the property page, where the manager can restore them).
+router.get('/properties/:id/archived-units', requireRole(...READERS), async (req, res, next) => {
+  try {
+    if (!(await access.loadVisibleProperty(me(req), req.recordId))) return res.status(404).json({ error: 'Not found.' });
+    const { rows } = await pool.query(
+      `SELECT u.unit_id, u.unit_number, u.unit_type, u.rental_rate, u.manual_status, u.archived_at, b.building_id, b.name AS building
+       FROM units u JOIN buildings b ON b.building_id = u.building_id
+       WHERE b.property_id = $1 AND u.archived_at IS NOT NULL ORDER BY b.name, u.unit_number`, [req.recordId]);
+    res.json({ data: rows });
   } catch (e) { next(e); }
 });
 

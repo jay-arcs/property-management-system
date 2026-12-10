@@ -1,6 +1,6 @@
 # Permission Matrix (Access Control Matrix)
 
-Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1), complaint editing (Phase 3 step 2) and application editing and cancellation (Phase 3 step 3), and property access (P1 and P1b, 2026-12-10).
+Property Rental and Property Management System ("Haven"). Based on the backend source as of commit `1cee59d`, updated for tenant registration (Phase 2), maintenance editing (Phase 3 step 1), complaint editing (Phase 3 step 2) and application editing and cancellation (Phase 3 step 3), property access (P1 and P1b, 2026-12-10) and the P2 items (restore, held units, inspection reschedule, one-tenant notices, Tenants page, billing search; 2026-12-10).
 All checks are enforced on the server. The browser hides buttons for convenience only.
 
 Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = only properties, requests or inspections assigned to the user. **Own props** = only properties the user owns. Blank = no access (the server answers 403, or 404 when the record would reveal that it exists).
@@ -15,19 +15,19 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Property access overview (owners, staff, readiness; no tenant or financial data) | Y | | | | | | |
 | Set, change or clear a property's owner | Y | | | | | | |
 | Add a property (optionally choose its owner and a first manager) | Y | | | | | | |
-| Archive a property | Y | | | | | | |
+| Archive and restore a property (archive refused while anything holds a unit, see section 8) | Y | | | | | | |
 | Review tenant registrations (approve, reject, request corrections) | Y | | | | | | |
 | Submit a tenant registration, check its status, resubmit corrections (public, no sign-in; reference number + email required) | Public | Public | Public | Public | Public | Public | Public |
 | View properties, buildings, units | Y | Own props | Assigned | Assigned | Assigned | | |
 | Edit property details (name, address, type, description; never the owner) | Y | | Assigned | | | | |
-| Add and edit buildings and units (rent, availability), archive units | | | Assigned | | | | |
+| Add and edit buildings and units (rent, availability), archive and restore units | | | Assigned | | | | |
 | Browse available units (only properties open for applications) | | | Assigned | Assigned | | | Y |
 | Submit and withdraw rental application (only units in properties open for applications) | | | | | | | Own |
 | View applications | | | Assigned | Assigned | | | Own |
 | Review, approve, reject applications | | | Assigned | Assigned | | | |
 | Edit application details | | | Assigned, while Pending or Under Review (reason required; not the remarks) | Assigned, while Pending or Under Review (reason required; not the remarks) | | | Own, while Pending |
 | Cancel an approved application / release the unit (reason required; only if no lease exists) | | | Assigned | Assigned | | | Own |
-| View tenant list and profiles | | | Assigned | Assigned | | | Own profile (API) |
+| View tenant list and profiles (Tenants page: profile, leases and applications) | | | Assigned | Assigned | | | Own profile (API) |
 | View leases | | Own props | Assigned | Assigned | Assigned | | Own |
 | Draft, edit draft, submit lease | | | Assigned | Assigned | | | |
 | Approve lease (not the preparer) | | | Assigned | | | | |
@@ -40,6 +40,8 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Create, generate, void bills | | | | | Assigned | | |
 | Record and reverse payments | | | | | Assigned | | |
 | View payment list | | | | | Assigned | | Own |
+| Search bills by tenant name, unit number or property name | | | Assigned | | Assigned | | |
+| Search payments by tenant name, unit number or property name | | | | | Assigned | | |
 | Payment report, collections report, CSV export | | | | | Assigned | | |
 | Overdue report (balances, no payment detail) | | | Assigned | | Assigned | | |
 | Report maintenance problem | | | Assigned | | | | Own leased unit |
@@ -58,8 +60,9 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Assign complaint | | | Assigned | | | | |
 | Resolve complaint | | | Assigned | Only if assigned to them | | | |
 | Schedule and cancel inspection | | | Assigned | | | | |
+| Reschedule inspection (date and/or inspector, reason required, only while Scheduled) | | | Assigned | | | | |
 | Record inspection findings | | | Assigned | | | Own (as inspector) | |
-| Send notices | | | Assigned | | | | |
+| Send notices (to all active tenants of a property, or to one tenant with an Active lease) | | | Assigned | | | | |
 | Own notices inbox | Y | Y | Y | Y | Y | Y | Y |
 | Own dashboard | Y | Y | Y | Y | Y | Y | Y |
 | Change own password, manage own MFA | Y | Y | Y | Y | Y | Y | Y |
@@ -97,3 +100,12 @@ The Administrator can read and decide on **tenant registration records only**. A
 - Owners see only properties where they are the recorded owner; Owner A never sees Owner B's properties. Managers, leasing officers and accountants see only properties they are assigned to. Maintenance staff see no property list, only the unit and property names on jobs and inspections assigned to them.
 - A property is **open for applications** when it is not archived and has at least one assigned, active Property Manager. Otherwise its units are hidden from tenants and applications are refused (409). Existing applications are never changed. A missing leasing officer or accountant is shown as a warning on the Property access page.
 - Changing ownership, assignments and readiness is audited (`PROPERTY_OWNER_CHANGED`, `PROPERTY_STAFF_ASSIGNED`, `PROPERTY_STAFF_REMOVED`; refused owner changes as `ACCESS_DENIED`). Owner notices name only the property and city.
+
+## 8. P2 rules (implemented 2026-12-10)
+- **Held unit.** A unit is not offered to tenants, and applications for it are refused (409), while it has a Draft or Pending Approval lease, an Active lease that has not ended, or an Approved application without a started lease. The same rule is used for the available-units list and for submitting an application (checked again inside the locked step).
+- **Archiving.** A property or unit cannot be archived (409, with the reasons) while any of its units, including archived ones, has an Active, Draft or Pending Approval lease, or a Pending, Under Review or Approved-without-started-lease application. The property row is locked during the check.
+- **Restore.** The Administrator restores a property; the assigned manager restores a unit, only when its property and building are not archived. Restoring never changes the unit's status: a unit that a lease or application still holds stays unavailable. Audited as `PROPERTY_RESTORED` and `UNIT_RESTORED`.
+- **Inspection reschedule.** Assigned manager only, reason required, date not in the past. The history keeps the old and new date, the old and new inspector, the reason and the acting user (`record_history`, insert-only). Completed and Cancelled inspections are locked. Audited as `INSPECTION_RESCHEDULED`.
+- **One-tenant notice.** Only to a tenant with an Active lease at one of the manager's properties; former tenants are refused (404) and not offered in the screen.
+- **Tenants page and tenantId filter.** `tenantId` on `GET /api/leases` and `GET /api/applications` only narrows the normal visibility rule; it never widens it (another tenant's id returns nothing, an unassigned role sees nothing more). The Tenants page is for the Property Manager and Leasing Officer only.
+- **Billing search.** Applied on top of the existing role and property rules; tenants still see only their own bills and payments.

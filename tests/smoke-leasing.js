@@ -136,6 +136,11 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('preparer cannot approve own lease (409)', r.status === 409 && /prepared/i.test(r.data.error), r.status + JSON.stringify(r.data));
 
   await manager.call('POST', `/api/units/${U}/archive`);
-  await manager.call('POST', `/api/units/${U2}/archive`);
+  // CHANGED in P2: U2 still has lease L2 in Pending Approval, so it can no longer be archived (archive is refused while a
+  // lease or application holds the unit). There is no way to close L2 until lease cancellation exists (planned in P5), so U2 is set to
+  // Under Maintenance instead. It is not offered to applicants either way, because L2 holds it.
+  r = await manager.call('POST', `/api/units/${U2}/archive`);
+  check('unit with a pending lease cannot be archived (409)', r.status === 409, r.status + JSON.stringify(r.data));
+  await manager.call('PUT', `/api/units/${U2}`, { unit_number: 'S' + uniq, unit_type: '1BR', rental_rate: '9000', manual_status: 'Under Maintenance' });
   summary();
 })().catch((e) => { console.error('Test run crashed:', e.message); process.exit(1); });

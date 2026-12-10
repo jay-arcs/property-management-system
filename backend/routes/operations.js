@@ -557,6 +557,30 @@ function inspectionVisibility(user, idx) {
   if (user.role === STAFFM) return { sql: `i.inspector_id = $${idx}`, params: [user.id] };
   return propertyFilter(user, idx);
 }
+// ---------- inspection history (shared record_history table, column inspection_id; no migration needed) ----------
+// Staff only: tenants have no access to inspections. Entries can be added but never changed or deleted (database trigger).
+async function addInspectionHistory(db, { inspectionId, actorId, type, summary, changes = null, reason = null }) {
+  await db.query(
+    `INSERT INTO record_history (inspection_id, actor_user_id, event_type, summary, changes, reason, tenant_visible)
+     VALUES ($1,$2,$3,$4,$5,$6,FALSE)`,
+    [inspectionId, actorId, type, summary, changes ? JSON.stringify(changes) : null, reason]);
+}
+async function loadInspectionHistory(id) {
+  const r = await pool.query(
+    `SELECT rh.history_id, rh.event_type, rh.summary, rh.changes, rh.reason, rh.created_at, u.full_name AS actor_name, ro.name AS actor_role
+     FROM record_history rh LEFT JOIN users u ON u.user_id = rh.actor_user_id LEFT JOIN roles ro ON ro.role_id = u.role_id
+     WHERE rh.inspection_id = $1 ORDER BY rh.created_at, rh.history_id`, [id]);
+  return r.rows;
+}
+// Who may inspect a unit: any active maintenance staff member, or an active manager assigned to the unit's property.
+async function inspectorAllowed(inspectorId, propertyId) {
+  const r = await pool.query(
+    `SELECT u.full_name FROM users u JOIN roles r ON r.role_id = u.role_id
+     WHERE u.user_id = $1 AND u.is_active AND (r.name = 'Maintenance Staff'
+       OR (r.name = 'Property Manager' AND EXISTS (SELECT 1 FROM property_staff ps WHERE ps.user_id = u.user_id AND ps.property_id = $2)))`,
+    [inspectorId, propertyId]);
+  return r.rows[0] || null;
+}
 async function loadInspection(user, id) {
   const v = inspectionVisibility(user, 2);
   const r = await pool.query(`${INSPECTION_SELECT} WHERE i.inspection_id = $1 AND ${v.sql}`, [id, ...v.params]);
@@ -574,15 +598,16 @@ router.post('/inspections', requireRole(MANAGER), async (req, res, next) => {
     if (errors.length) return bad(res, errors);
     const unit = await loadVisibleUnit(me(req), v.unit_id);
     if (!unit) return notFound(res);
-    const insp = await pool.query(
-      `SELECT 1 FROM users u JOIN roles r ON r.role_id = u.role_id
-       WHERE u.user_id = $1 AND u.is_active AND (r.name = 'Maintenance Staff'
-         OR (r.name = 'Property Manager' AND EXISTS (SELECT 1 FROM property_staff ps WHERE ps.user_id = u.user_id AND ps.property_id = $2)))`,
-      [v.inspector_id, unit.property_id]);
-    if (!insp.rowCount) return bad(res, ['The inspector must be maintenance staff or a manager of this property.']);
-    const r = await pool.query(
-      `INSERT INTO inspections (unit_id, inspector_id, scheduled_for, created_by) VALUES ($1,$2,$3,$4) RETURNING inspection_id, status`,
-      [v.unit_id, v.inspector_id, v.scheduled_for, me(req).id]);
+    const insp = await inspectorAllowed(v.inspector_id, unit.property_id);
+    if (!insp) return bad(res, ['The inspector must be maintenance staff or a manager of this property.']);
+    const r = await withTx(async (c) => {
+      const ins = await c.query(
+        `INSERT INTO inspections (unit_id, inspector_id, scheduled_for, created_by) VALUES ($1,$2,$3,$4) RETURNING inspection_id, status`,
+        [v.unit_id, v.inspector_id, v.scheduled_for, me(req).id]);
+      await addInspectionHistory(c, { inspectionId: ins.rows[0].inspection_id, actorId: me(req).id, type: 'Scheduled',
+        summary: `Inspection scheduled for ${v.scheduled_for}.`, changes: { scheduled_for: { from: null, to: v.scheduled_for }, inspector: { from: null, to: insp.full_name } } });
+      return ins;
+    });
     await audit({ actorId: me(req).id, action: 'INSPECTION_SCHEDULED', entityType: 'inspection', entityId: r.rows[0].inspection_id, ip: req.ip });
     await notifySafe({ type: 'Inspection', title: `Inspection assigned: unit ${unit.unit_number}`, body: `You are scheduled to inspect unit ${unit.unit_number} on ${v.scheduled_for}.`,
       recipientIds: [v.inspector_id], createdBy: me(req).id });
@@ -616,7 +641,7 @@ router.get('/inspections/:id', requireRole(...INSPECTION_ROLES), async (req, res
   try {
     const i = await loadInspection(me(req), req.recordId);
     if (!i) return notFound(res);
-    res.json({ data: i });
+    res.json({ data: { ...i, history: await loadInspectionHistory(req.recordId), can_reschedule: me(req).role === MANAGER && i.status === 'Scheduled' } });
   } catch (e) { next(e); }
 });
 
@@ -631,9 +656,12 @@ router.post('/inspections/:id/complete', requireRole(...INSPECTION_ROLES), async
     const i = await loadInspection(me(req), req.recordId);
     if (!i) return notFound(res);
     if (i.status !== 'Scheduled') return res.status(409).json({ error: 'Only scheduled inspections can be completed.' });
-    const r = await pool.query(`UPDATE inspections SET status = 'Completed', findings = $1, notes = $2 WHERE inspection_id = $3 AND status = 'Scheduled'`,
-      [v.findings, v.notes, req.recordId]);
-    if (!r.rowCount) return res.status(409).json({ error: 'Only scheduled inspections can be completed.' });
+    await withTx(async (c) => {
+      const r = await c.query(`UPDATE inspections SET status = 'Completed', findings = $1, notes = $2 WHERE inspection_id = $3 AND status = 'Scheduled'`,
+        [v.findings, v.notes, req.recordId]);
+      if (!r.rowCount) throw httpErr(409, 'Only scheduled inspections can be completed.');
+      await addInspectionHistory(c, { inspectionId: req.recordId, actorId: me(req).id, type: 'Completed', summary: 'Inspection completed. The findings are now a permanent record.' });
+    });
     await audit({ actorId: me(req).id, action: 'INSPECTION_COMPLETED', entityType: 'inspection', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -644,9 +672,65 @@ router.post('/inspections/:id/cancel', requireRole(MANAGER), async (req, res, ne
     const i = await loadInspection(me(req), req.recordId);
     if (!i) return notFound(res);
     if (i.status !== 'Scheduled') return res.status(409).json({ error: 'Only scheduled inspections can be cancelled.' });
-    await pool.query(`UPDATE inspections SET status = 'Cancelled' WHERE inspection_id = $1 AND status = 'Scheduled'`, [req.recordId]);
+    const reason = typeof (req.body || {}).reason === 'string' && req.body.reason.trim() ? req.body.reason.trim().slice(0, 1000) : null;
+    await withTx(async (c) => {
+      const r = await c.query(`UPDATE inspections SET status = 'Cancelled' WHERE inspection_id = $1 AND status = 'Scheduled'`, [req.recordId]);
+      if (!r.rowCount) throw httpErr(409, 'Only scheduled inspections can be cancelled.');
+      await addInspectionHistory(c, { inspectionId: req.recordId, actorId: me(req).id, type: 'Cancelled', summary: 'Inspection cancelled.', reason });
+    });
     await audit({ actorId: me(req).id, action: 'INSPECTION_CANCELLED', entityType: 'inspection', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Reschedule: change the date and/or the inspector of a SCHEDULED inspection (assigned manager; reason required).
+// Completed and cancelled inspections stay locked. History keeps old and new date, old and new inspector, the reason
+// and who made the change.
+router.put('/inspections/:id', requireRole(MANAGER), async (req, res, next) => {
+  try {
+    const { values: v, errors } = validate(req.body, {
+      scheduled_for: { type: 'date', required: true, label: 'Date' },
+      inspector_id: { type: 'id', required: true, label: 'Inspector' },
+      reason: { type: 'text', max: 1000, required: true, label: 'Reason' },
+    });
+    if (v.scheduled_for && v.scheduled_for < await dbToday()) errors.push('The inspection date cannot be in the past.');
+    if (errors.length) return bad(res, errors);
+    const i = await loadInspection(me(req), req.recordId);
+    if (!i) return notFound(res);
+    const insp = await inspectorAllowed(v.inspector_id, i.property_id);
+    if (!insp) return bad(res, ['The inspector must be maintenance staff or a manager of this property.']);
+    const out = await withTx(async (c) => {
+      const cur = (await c.query(
+        `SELECT i.status, i.scheduled_for::text AS scheduled_for, i.inspector_id, u.full_name AS inspector_name
+         FROM inspections i JOIN users u ON u.user_id = i.inspector_id WHERE i.inspection_id = $1 FOR UPDATE OF i`, [req.recordId])).rows[0];
+      if (cur.status !== 'Scheduled') throw httpErr(409, 'Only scheduled inspections can be rescheduled. Completed and cancelled inspections are locked.');
+      const dateChanged = cur.scheduled_for !== v.scheduled_for;
+      const inspectorChanged = String(cur.inspector_id) !== String(v.inspector_id);
+      if (!dateChanged && !inspectorChanged) throw httpErr(409, 'Nothing changed: choose a different date or inspector.');
+      await c.query('UPDATE inspections SET scheduled_for = $1, inspector_id = $2 WHERE inspection_id = $3', [v.scheduled_for, v.inspector_id, req.recordId]);
+      const changes = {};
+      if (dateChanged) changes.scheduled_for = { from: cur.scheduled_for, to: v.scheduled_for };
+      if (inspectorChanged) changes.inspector = { from: cur.inspector_name, to: insp.full_name };
+      await addInspectionHistory(c, { inspectionId: req.recordId, actorId: me(req).id, type: 'Rescheduled',
+        summary: [dateChanged ? `Date changed to ${v.scheduled_for}.` : null, inspectorChanged ? `Inspector changed to ${insp.full_name}.` : null].filter(Boolean).join(' '),
+        changes, reason: v.reason });
+      return { cur, dateChanged, inspectorChanged };
+    });
+    await audit({ actorId: me(req).id, action: 'INSPECTION_RESCHEDULED', entityType: 'inspection', entityId: req.recordId, ip: req.ip,
+                  details: { from_date: out.cur.scheduled_for, to_date: v.scheduled_for, from_inspector: String(out.cur.inspector_id), to_inspector: String(v.inspector_id) } });
+    // Notices: the (new) inspector always; the previous inspector if replaced; the unit's tenant only if the date changed.
+    await notifySafe({ type: 'Inspection', title: `Inspection ${out.inspectorChanged ? 'assigned' : 'rescheduled'}: unit ${i.unit_number}`,
+      body: `You are scheduled to inspect unit ${i.unit_number} on ${v.scheduled_for}.`, recipientIds: [v.inspector_id], createdBy: me(req).id });
+    if (out.inspectorChanged) await notifySafe({ type: 'Inspection', title: `Inspection reassigned: unit ${i.unit_number}`,
+      body: `The inspection of unit ${i.unit_number} on ${out.cur.scheduled_for} was given to another inspector. You no longer need to do it.`,
+      recipientIds: [out.cur.inspector_id], createdBy: me(req).id });
+    if (out.dateChanged) {
+      const tenants = await pool.query(
+        `SELECT t.user_id FROM leases l JOIN tenants t ON t.tenant_id = l.tenant_id WHERE l.unit_id = $1 AND l.status = 'Active'`, [i.unit_id]);
+      await notifySafe({ type: 'Inspection', title: 'Unit inspection rescheduled', body: `The inspection of your unit ${i.unit_number} is now scheduled for ${v.scheduled_for}.`,
+        recipientIds: tenants.rows.map((x) => x.user_id), createdBy: me(req).id });
+    }
+    res.json({ ok: true, date_changed: out.dateChanged, inspector_changed: out.inspectorChanged });
   } catch (e) { next(e); }
 });
 
