@@ -2,6 +2,7 @@
 
 Date: 2026-12-10. Reviewer: Claude (code reading only; no application code was changed).
 Status update (Delivery 2, 2026-12-10): M-1, M-2 and C-1 are fixed and tested (owner-reported: all smoke tests including the new `smoke-permissions`, and browser checks B1 to B3, passed). Low findings are recorded in `FUTURE_REQUIREMENTS.md` FR-6.
+Status update (Delivery 4, 2026-12-11): `MFA_REQUIRED=true`; all seven roles sign in with password and code; `run-all --mfa` all 17 tests passed (owner-reported). Tests use real codes; there is no MFA bypass.
 Scope: the code at commit `8389a3f`: every file in `backend/` (server, middleware, 12 route files, services, validators), `database/roles.sql`, `.gitignore`, the configuration names in `.env` (values not read, except lengths and non-secret flags), and the HTML/JS rendering rules of the front end.
 
 Severity:

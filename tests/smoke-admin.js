@@ -59,15 +59,17 @@ const { client, check, summary } = require('./helpers');
   check('deactivated user cannot log in (401)', r.status === 401, r.status);
   r = await admin.call('POST', `/api/admin/users/${uid}/activate`);
   check('admin reactivates user (200)', r.status === 200, r.status);
-  r = await client().attempt(email, pw2);
-  check('reactivated user can log in', r.status === 200, r.status);
+  // Full sign-in (password + MFA code when MFA is on), so this works with MFA_REQUIRED true or false.
+  const signIn = async (pw) => { try { return await client().login(email, pw); } catch (e) { return { error: e.message }; } };
+  r = await signIn(pw2);
+  check('reactivated user can log in', !!(r.user && r.user.email === email), JSON.stringify(r));
   r = await admin.call('POST', `/api/admin/users/${uid}/reset-password`);
   check('admin resets password (200)', r.status === 200 && !!r.data.temporaryPassword, r.status);
   const temp2 = r.data.temporaryPassword;
   r = await client().attempt(email, pw2);
   check('old password stops working (401)', r.status === 401, r.status);
-  r = await client().attempt(email, temp2);
-  check('temporary password works and forces change', r.status === 200 && r.data.mustChangePassword === true, r.status);
+  r = await signIn(temp2);
+  check('temporary password works and forces change', !!r.user && r.mustChangePassword === true, JSON.stringify(r));
   r = await admin.call('POST', `/api/admin/users/${uid}/unlock`);
   check('admin unlocks account (200)', r.status === 200, r.status);
 

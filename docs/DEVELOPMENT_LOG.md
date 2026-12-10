@@ -381,5 +381,20 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## 2026-12-11: Phase 5 Delivery 4: MFA on for all seven roles, final regression (no migration): DONE (tested by owner 2026-12-11)
+
+**Built.**
+- MFA option A: `MFA_REQUIRED=true` in `.env` (set by the owner) and in `.env.example` (a missing value also means true). The tests enroll the demo accounts at their first sign-in and keep the keys in `tests/.mfa-secrets.json` (ignored by Git, never printed). No bypass: every test sign-in sends a real 6-digit code.
+- `tests/smoke-admin.js`: "reactivated user can log in" and "temporary password works and forces change" now do a full sign-in (password and code), so they pass with MFA on or off. The other password-only checks expect 401 and work either way.
+- New `tests/show-mfa-key.js`: shows one account's setup key and QR code (`--recovery` adds its recovery codes, `--list` shows emails only) on the owner's screen, so the demo accounts can be added to the owner's authenticator app. Reads the secrets file, writes nothing.
+
+**Files added:** `tests/show-mfa-key.js`.
+**Files modified:** `.env.example`, `tests/smoke-admin.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/SECURITY_REVIEW.md`.
+**Checks by Claude:** `node --check` on the changed files; `show-mfa-key` usage, unknown-account and `--list` messages; QR output with a throwaway key (no real key was displayed); `tests/.mfa-secrets.json` still ignored.
+**Test result (owner-reported):** `node tests/run-all.js $pw --mfa` with `MFA_REQUIRED=true`, `ENFORCE_PASSWORD_CHANGE=true` and `MFA_RATE_MAX` raised for the run: all 17 tests passed (2 unit tests, 14 smoke tests, `smoke-mfa`). Browser: all seven roles signed in with a code from the owner's authenticator app.
+**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+
+---
+
 ## Next
-Phase 5 Delivery 4 (MFA on for all seven roles with option A, `smoke-mfa`, final regression with `run-all --mfa`, demo-day checklist), after the owner's approval.
+Phase 5 is complete. Remaining optional work, each only after the owner's approval: the demo-day checklist in `MASTER_HANDOVER.md` section 8; P4 property images (migration 011); P5 lease return and cancel draft (migration 012); the combined `schema.sql` (documentation task).
