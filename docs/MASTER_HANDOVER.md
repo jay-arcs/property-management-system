@@ -16,13 +16,13 @@ Keep this file current after every major task. It is the single place a new Clau
 
 ## 2. Latest confirmed state (checked 2026-12-10)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `e662c19` (P3 docs), checked 2026-12-10. Phase 4 changes are not committed yet (the owner commits).
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `a110d97` (Phase 4) plus the docs commit that records this hash, checked 2026-12-10.
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
 - P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
 - P2 Quick Should and Could items, 2026-12-10: no migration; all 10 smoke tests (including the new `smoke-p2`) and the 8-item browser checklist passed (owner-reported). Commit `84d8897`, pushed by the owner.
 - P3 Shared design system, 2026-12-10: front end only, three deliveries; all 10 smoke tests and each browser checklist passed after every delivery (owner-reported). Commit `5d1b924`, pushed by the owner.
-- Phase 4 Page-by-page polish, 2026-12-10: front end only, four deliveries; all 12 regular smoke tests and each browser checklist passed (owner-reported). Commit pending (by the owner).
+- Phase 4 Page-by-page polish, 2026-12-10: front end only, four deliveries; all 12 regular smoke tests and each browser checklist passed (owner-reported). Commit `a110d97`, pushed by the owner.
 - `.env` has `MFA_REQUIRED=false` (development). Must be `true` for the final demonstration.
 - Migrations applied to `property_mgmt`: 001 to 010. Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
@@ -60,7 +60,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | P4 | Property images (migration 011 `property_images`, files on disk, browser-side resize) | Not started |
 | P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
-| 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (commit pending, by the owner) |
+| 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (`a110d97`) |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Not started |
 
 ## 6a. Notes for the next steps

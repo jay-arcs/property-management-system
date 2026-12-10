@@ -337,7 +337,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 - The registration smoke test needs `REG_SUBMIT_MAX` and `REG_STATUS_MAX` raised when started with the other tests (server command corrected).
 **Owner questions answered:** a payment larger than the open bills cannot be recorded (existing server rule and database trigger; the message is now clearer); an approved application has no Cancel button once a lease exists from it (existing rule); complaint assignment sends no notification and the Leasing Officer dashboard has no complaint counts (existing backend gaps, recorded as FR-5).
 **Permissions:** unchanged; `PERMISSION_MATRIX.md` needs no update.
-**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+**Commit:** `a110d97` (by the owner) | **Pushed:** by the owner
 
 ---
 
