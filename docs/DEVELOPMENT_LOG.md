@@ -392,7 +392,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Files modified:** `.env.example`, `tests/smoke-admin.js`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`, `docs/SECURITY_REVIEW.md`.
 **Checks by Claude:** `node --check` on the changed files; `show-mfa-key` usage, unknown-account and `--list` messages; QR output with a throwaway key (no real key was displayed); `tests/.mfa-secrets.json` still ignored.
 **Test result (owner-reported):** `node tests/run-all.js $pw --mfa` with `MFA_REQUIRED=true`, `ENFORCE_PASSWORD_CHANGE=true` and `MFA_RATE_MAX` raised for the run: all 17 tests passed (2 unit tests, 14 smoke tests, `smoke-mfa`). Browser: all seven roles signed in with a code from the owner's authenticator app.
-**Commit:** pending (by the owner) | **Pushed:** pending (by the owner)
+**Commit:** `0341058` (by the owner) | **Pushed:** by the owner
 
 ---
 
