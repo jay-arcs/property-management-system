@@ -417,7 +417,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Test result (owner-reported):** session isolation 11 passed / 0 failed (old cookies, old and demo secrets, old cookie name and the test session all refused by the other instances); demo browser checks: eight accounts signed in and out with MFA, tenant refused the admin page, `accountant2` and `qa.admin` refused, Users shows 10 (2 inactive), audit log shows `DEMO_ACCOUNTS_COPIED`; test server shows the existing data; `run-all --mfa` against the test instance: all 18 tests passed (978 checks).
 **Files added:** `backend/config/env.js`, `backend/config/instance.js`, `tests/unit-instance.js`, `.env.demo.example`, `database/tools/*`, `database/demo/*`, `database/test-env/*`, `docs/DATABASE_CLEANUP_ASSESSMENT.md`.
 **Files modified:** `backend/server.js`, `backend/db/pool.js`, `tests/helpers.js`, `tests/run-all.js`, `package.json`, `.env.example`, `.gitignore`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
-**Commit:** pending (by the owner) | **Pushed:** pending
+**Commit:** `afe2da1` (by the owner) | **Pushed:** by the owner
 
 ---
 

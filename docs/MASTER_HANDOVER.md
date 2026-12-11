@@ -17,7 +17,7 @@ Keep this file current after every major task. It is the single place a new Clau
 
 ## 2. Latest confirmed state (checked 2026-12-11)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `0341058` (Phase 5 Delivery 4) plus the docs commit that records this hash, checked 2026-12-11.
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `afe2da1` (database separation D1, pushed by the owner 2026-12-11) plus the docs commit that records this hash.
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
 - P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
@@ -28,7 +28,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Phase 5 Delivery 3, 2026-12-10: end-to-end test `smoke-e2e`, test runner `tests/run-all.js`, every-page reads in five tests, `smoke-properties` on the shared helpers; all 16 tests in the runner passed (owner-reported). Commit `863241a`, pushed by the owner.
 - Phase 5 Delivery 4, 2026-12-11: MFA on for all seven roles (option A); `.env` has `MFA_REQUIRED=true` and `ENFORCE_PASSWORD_CHANGE=true`; `run-all --mfa` all 17 tests passed and all seven roles signed in with the authenticator app in the browser (owner-reported). Commit `0341058`, pushed by the owner.
 - Demo accounts are enrolled in MFA. Their keys are in `tests/.mfa-secrets.json` (ignored by Git) and in the owner's authenticator app; recovery codes are kept by the owner in a password manager.
-- Database separation D1, 2026-12-11: test database `property_mgmt_test` and demo database `property_mgmt_demo` created; `property_mgmt` frozen and unchanged (fingerprints before and after match). `run-all --mfa` against the test instance: all 18 tests passed (978 checks); session isolation 11 passed / 0 failed; demo browser checks for all eight demo accounts passed (owner-reported). Not committed yet: the owner commits.
+- Database separation D1, 2026-12-11: test database `property_mgmt_test` and demo database `property_mgmt_demo` created; `property_mgmt` frozen and unchanged (fingerprints before and after match). `run-all --mfa` against the test instance: all 18 tests passed (978 checks); session isolation 11 passed / 0 failed; demo browser checks for all eight demo accounts passed (owner-reported). Commit `afe2da1`, pushed by the owner.
 - Migrations applied to `property_mgmt` (and therefore to its copy `property_mgmt_test`): 001 to 010. `property_mgmt_demo` was built from the repository files (`schema.sql` and migrations 001 to 010). Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
 ## 2a. Databases and instances (D1, 2026-12-11)
@@ -82,7 +82,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
 | 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (`a110d97`) |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Done: Deliveries 1 (security review), 2 (fixes, permission test), 3 (end-to-end test, runner) and 4 (MFA on, final regression) |
-| DB D1 | Separate databases: frozen original, test copy, clean demo with the demo accounts; instance guard; session isolation | Done 2026-12-11 (commit by the owner pending) |
+| DB D1 | Separate databases: frozen original, test copy, clean demo with the demo accounts; instance guard; session isolation | Done 2026-12-11 (`afe2da1`) |
 | DB D2 | Demo data seed in `property_mgmt_demo` | Not started (needs approval) |
 | DB D3 | Switch-over and final docs | Not started (needs approval) |
 
