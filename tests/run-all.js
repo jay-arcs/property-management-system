@@ -12,7 +12,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 
-const UNIT = ['unit-mfa', 'unit-mfa-flow'];                      // no server and no password needed
+const UNIT = ['unit-mfa', 'unit-mfa-flow', 'unit-instance'];                      // no server and no password needed
 const SMOKE = ['admin', 'applications', 'complaints', 'contracts', 'finance', 'leasing', 'maintenance', 'ops', 'p2',
                'permissions', 'properties', 'property-access', 'registration', 'e2e'];
 
@@ -49,6 +49,17 @@ function run(test) {
 }
 
 (async () => {
+  // Test guard (Phase 5, D1): smoke tests run only against the test instance (database property_mgmt_test).
+  // Each test checks this again through tests/helpers.js; this early check stops the whole run before it starts.
+  if (plan.some((t) => t.pw)) {
+    const BASE = process.env.BASE || 'http://localhost:3000';
+    let d = null;
+    try { d = await (await fetch(BASE + '/api/health')).json(); } catch {}
+    if (!d || d.instance !== 'test') {
+      console.error(`STOPPED: ${BASE} is not the test instance (it reports ${d && d.instance ? `instance "${d.instance}"` : 'no instance'}). No test was run.`);
+      process.exit(2);
+    }
+  }
   const results = [];
   for (const test of plan) {
     console.log(`\n===== ${test.name} =====`);

@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('../config/env');                   // the one settings file chosen at start-up (Phase 5, D1)
 const { Pool, types } = require('pg');
 
 types.setTypeParser(1082, (v) => v);

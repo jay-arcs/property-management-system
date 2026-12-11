@@ -396,5 +396,30 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## 2026-12-11: Database separation D1: frozen original, test and demo databases (no migration to the original): DONE (tested by owner 2026-12-11)
+
+**Why.** The original database `property_mgmt` holds every test run since Phase 0 (141 users, see `DATABASE_CLEANUP_ASSESSMENT.md`). Owner chose Option B: keep it frozen and work in separate databases.
+
+**Built (D1a).**
+- Instance guard: `backend/config/env.js` loads exactly one settings file (`.env`, or `.env.demo` with `--instance=demo`); `backend/config/instance.js` checks instance name, database, database comment marker, uploads folder, cookie name, port and a separate `SESSION_SECRET` before the session store or any job starts, and refuses `property_mgmt`. `backend/server.js` restructured in that order; `/api/health` reports the instance. `backend/db/pool.js` uses the shared settings loader. `npm run start:demo` added.
+- Test guard: `tests/helpers.js` and `tests/run-all.js` stop (exit 2) unless the server reports the test instance. New `tests/unit-instance.js` (34 checks).
+- Tools in `database/tools/`, `database/demo/` and `database/test-env/` (read-only fingerprints and compare, guard check, demo build SQL with guards, account copy with dry run, settings helpers, session clean-up, session isolation check).
+- `.env.example` now describes the test instance; new `.env.demo.example`; `.gitignore` ignores `.env.demo`, `.env.original`, `uploads-test/`, `uploads-demo/`.
+
+**Done (D1b, step by step; postgres commands and the account copy run by the owner).**
+- Fingerprint F0 of `property_mgmt` (29 tables, 16,699 rows, 24 sequences, 862 structure items, 22 of 22 contract files); backup `property_mgmt_before_D1_20261211-074749.dump`.
+- `property_mgmt_test` restored from that backup, its 99 sessions cleared (guarded script), uploads copied to `uploads-test`. Compared with F0: tables, sequences and uploads match; 24 structure items differ in notation only (accepted).
+- `property_mgmt_demo` built from the repository schema and migrations in one transaction, with the build check; 4 function texts differ in line endings or one comment line (accepted).
+- `.env` changed to the test instance and `.env.demo` created by the owner's scripts; three different session secrets, same MFA key.
+- 10 demo accounts (ids 1 to 9 and 15) copied with their MFA secrets and recovery codes, unchanged; `accountant2` and `qa.admin` deactivated; tenants 1 and 2; one `DEMO_ACCOUNTS_COPIED` audit entry (id 2, the dry run used id 1). `compare-accounts`: all 10 match.
+
+**Checks by Claude:** `unit-mfa` 37/0, `unit-mfa-flow` 29/0, `unit-instance` 34/0; server refused to start with old or mixed settings; the guard matrix (`check-instance-guard`) as expected; tests pointed at the demo server stopped with exit 2; fingerprints F1 (after D1b) and F2 (after the full test run) of `property_mgmt` match F0 in every section (sessions still 99).
+**Test result (owner-reported):** session isolation 11 passed / 0 failed (old cookies, old and demo secrets, old cookie name and the test session all refused by the other instances); demo browser checks: eight accounts signed in and out with MFA, tenant refused the admin page, `accountant2` and `qa.admin` refused, Users shows 10 (2 inactive), audit log shows `DEMO_ACCOUNTS_COPIED`; test server shows the existing data; `run-all --mfa` against the test instance: all 18 tests passed (978 checks).
+**Files added:** `backend/config/env.js`, `backend/config/instance.js`, `tests/unit-instance.js`, `.env.demo.example`, `database/tools/*`, `database/demo/*`, `database/test-env/*`, `docs/DATABASE_CLEANUP_ASSESSMENT.md`.
+**Files modified:** `backend/server.js`, `backend/db/pool.js`, `tests/helpers.js`, `tests/run-all.js`, `package.json`, `.env.example`, `.gitignore`, `docs/DEVELOPMENT_LOG.md`, `docs/MASTER_HANDOVER.md`.
+**Commit:** pending (by the owner) | **Pushed:** pending
+
+---
+
 ## Next
-Phase 5 is complete. Remaining optional work, each only after the owner's approval: the demo-day checklist in `MASTER_HANDOVER.md` section 8; P4 property images (migration 011); P5 lease return and cancel draft (migration 012); the combined `schema.sql` (documentation task).
+Phase 5 is complete. Database separation D1 is complete; D2 (demo data in `property_mgmt_demo`) and D3 (switch-over and docs) need approval. Remaining optional work, each only after the owner's approval: the demo-day checklist in `MASTER_HANDOVER.md` section 8; P4 property images (migration 011); P5 lease return and cancel draft (migration 012); the combined `schema.sql` (documentation task).

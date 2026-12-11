@@ -21,6 +21,22 @@ async function nextCodeFor(email, secret) {
   return { code: totp.codeAt(secret, step * 30000), step };
 }
 
+// Test guard (Phase 5, D1): before the first request, the server must say it is the TEST instance (database
+// property_mgmt_test, enforced by the server's own start-up guard). Anything else (the demo server, an old server
+// without the guard, nothing running) stops the test before it sends a single request that could change data.
+let instanceCheck = null;
+function ensureTestInstance() {
+  instanceCheck ||= (async () => {
+    let d = null;
+    try { d = await (await fetch(BASE + '/api/health')).json(); } catch {}
+    if (!d || d.instance !== 'test') {
+      console.error(`STOPPED: ${BASE} is not the test instance (it reports ${d && d.instance ? `instance "${d.instance}"` : 'no instance'}). Tests run only against the test server (npm start with PMS_INSTANCE=test).`);
+      process.exit(2);
+    }
+  })();
+  return instanceCheck;
+}
+
 const allLogs = [];                                
 
 function client() {
@@ -31,6 +47,7 @@ function client() {
     if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
   };
   async function call(method, p, body, opts = {}) {
+    await ensureTestInstance();
     const headers = { 'Content-Type': 'application/json' };
     if (cookie) headers.Cookie = cookie;
     if (csrf && !opts.noCsrf) headers['x-csrf-token'] = csrf;
@@ -42,6 +59,7 @@ function client() {
     return { status: res.status, data };
   }
   async function raw(method, p) {
+    await ensureTestInstance();
     const headers = {};
     if (cookie) headers.Cookie = cookie;
     const res = await fetch(BASE + p, { method, headers });
@@ -49,6 +67,7 @@ function client() {
     return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
   }
   async function upload(p, fields, file) {
+    await ensureTestInstance();
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields || {})) fd.append(k, v);
     if (file) fd.append('file', new Blob([file.data], { type: file.type }), file.name);
