@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Redesign Phase 5 (2026-12-13): dialogs, toasts, form errors, page error cards and empty states (section 13).
 Redesign Phase 4 (2026-12-13): module pages and print styles (sections 11, 12 and 12a).
 Redesign Phase 3 (2026-12-13): app shell and the seven dashboards (sections 5 and 8).
 Redesign Phase 2 (2026-12-13): landing page, sign-in, registration, MFA screens (CSS only) and the change-password meter (section 9).
@@ -111,7 +112,9 @@ Build screens from these helpers in `frontend/js/ui.js`. Their signatures are st
 | `statusBadge(status)` | A coloured badge for a record status |
 | `alertBox(kind, ...content)` | `info`, `success`, `warn` or `danger` message |
 | `emptyState({ title, text, action, image })` | Shown when a list has nothing to show; a small decorative photo unless `image: false` |
-| `loading()`, `loading(text)`, `errorState(err, retry)` | Skeleton placeholders for a page; with text, a spinner and the text; error state |
+| `loading()`, `loading(text)` | Skeleton placeholders for a page; with text, a spinner and the text |
+| `errorCard({ kind, title, text, retry, back })` | Whole-page error card; `kind` is `notFound`, `denied` or `failed` |
+| `printButton(label, size)` | Opens the browser's print dialog (S1) |
 | `avatar(name, role, size)` | Round initials, one colour per role; `size` is `sm` or `lg` |
 | `moreMenu(items)` | "More actions" button with a popover menu; `dataTable` uses it automatically when a row has more than two actions |
 | `timeline(items)` | A list of dated entries (responses, notes) |
@@ -260,6 +263,12 @@ Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
 - **Forms** (`buildForm`, `formDialog`) check before sending: required fields, minimum length (`minlength`, for example titles of at least 3 characters, the same as the server) and number ranges ("must be between 1 and 20", "must be a number"). The server still checks everything.
 - **Destructive actions** (archive, void, deactivate, cancel, withdraw) always ask first: `confirmDialog`, or a `formDialog` with `danger: true` when a reason must be entered, with a danger button that names the action (for example "Deactivate account").
 - **Dismiss button:** "Cancel", except when the action itself starts with "Cancel" (for example "Cancel inspection"); then it says "Go back", so two buttons never say "Cancel".
-- **Loading and errors:** `loading()` while a page loads; `errorState(err, retry)` when it fails.
+- **Loading and errors:** `loading()` (skeletons) while a page loads. A page that cannot be shown gets `errorCard`: icon tile, title (the page h1), message, then "Try again" (failed loads only), "Back to <list>" when the role may open the list, and "Go to dashboard". Not found uses a blue search icon, access denied an amber lock, a failed load a red alert.
 - **Temporary passwords** are never shown. After Create user, Reset password and Approve registration, `passwordSentDialog` says "A temporary password was sent to <email>."
-- **Dialogs on phones:** smaller padding, the title wraps, and every button is full width.
+- **Dialogs on phones:** smaller padding, the title wraps, and every button is full width, stacked with the main (last) button on top.
+- Look (Redesign Phase 5):
+  - **Dialogs:** blurred dark backdrop, short open animation, footer that stays visible while a long dialog scrolls. Destructive confirms (`confirmDialog({ danger: true })` and `formDialog({ danger: true })`) show a red warning icon beside the message.
+  - **Toasts:** top-right under the top bar (bottom on phones), white card with a coloured left edge and icon tile: `success`, `error`, `warn`, `info`. Errors stay 9 seconds, others 5; each has a close button.
+  - **Form errors:** red 2px border on the field, the message under it with an alert icon, and the summary at the top of the form.
+  - **Empty states:** Soft Mint background (`--grad-mint`; muted text 4.72:1) with a dashed teal border.
+  - All animations turn off for reduced motion.

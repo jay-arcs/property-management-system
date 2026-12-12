@@ -1,5 +1,5 @@
 import { get, post, setCsrf } from './api.js';
-import { h, toast, announce, loading, errorState, emptyState, pageHeader, clearListMemory, listHref, avatar } from './ui.js';
+import { h, toast, announce, loading, errorCard, clearListMemory, listHref, avatar } from './ui.js';
 import { icon } from './icons.js';
 import { register, match, parseHash, go, canAccess, allRoutes } from './router.js';
 import { renderLogin } from './pages/login.js';
@@ -175,9 +175,7 @@ function stopUnreadPolling() { if (unreadTimer) clearInterval(unreadTimer); unre
 window.addEventListener('notices-changed', refreshUnread);
 
 // ---------------- routing ----------------
-const infoPage = (title, text, back) => h('div', null, pageHeader({ title }), emptyState({ title, text,
-  action: h('div', { class: 'page-actions' }, back ? h('a', { class: 'btn btn-secondary', href: back.href }, icon('chevronL', { size: 16 }), back.label) : null,
-    h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Go to dashboard')) }));
+const infoPage = (title, text, back) => errorCard({ kind: /denied/i.test(title) ? 'denied' : 'notFound', title, text, back });
 // For a detail page such as /complaints/:id that could not be shown: a Back link to its list, only if this role may open that list.
 function listBackFor(route) {
   if (!route || !route.path.includes('/:')) return null;
@@ -212,7 +210,7 @@ async function renderRoute(opts = {}) {
       if (e.status === 404) { title = 'Not found'; content = infoPage('Not found', 'We could not find what you were looking for. It may not exist, or you may not have access to it.', listBackFor(found.route)); }
       else if (e.status === 403) { title = 'Access denied'; content = infoPage('Access denied', e.message, listBackFor(found.route)); }
       else if (e.status === 401) return;   // session-expired handler shows the sign-in page
-      else content = errorState(e, () => renderRoute());
+      else content = errorCard({ title: 'We could not load this page', text: e && e.message ? e.message : 'Please check your connection and try again.', retry: () => renderRoute(), back: listBackFor(found.route) });
     }
   }
   if (token !== renderToken || !state.user) return;

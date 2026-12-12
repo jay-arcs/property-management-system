@@ -1282,9 +1282,17 @@ a.stat-card:hover,
 }
 
 .field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--danger-fg);
+}
+
+.field-error svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 input,
@@ -1416,11 +1424,12 @@ textarea[aria-invalid="true"] {
   border-color: var(--success-border);
 }
 
+/* Soft Mint empty state */
 .empty {
   text-align: center;
   padding: var(--space-10) var(--space-4);
-  background: var(--surface);
-  border: 1px dashed var(--border-strong);
+  background: var(--grad-mint);
+  border: 1px dashed var(--teal-300);
   border-radius: var(--radius);
 }
 
@@ -1719,6 +1728,26 @@ dialog.dialog-wide {
 
 dialog.dialog::backdrop {
   background: var(--overlay);
+  backdrop-filter: blur(4px);
+}
+
+/* Short open animation (off for reduced motion) */
+dialog.dialog[open] {
+  animation: dialog-in .2s ease-out;
+}
+
+dialog.dialog[open]::backdrop {
+  animation: fade-in .2s ease-out;
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .dialog-inner {
@@ -1737,56 +1766,109 @@ dialog.dialog::backdrop {
   font-size: var(--text-lg);
 }
 
+/* Footer stays visible while a long dialog scrolls */
 .dialog-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-6));
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-5);
+  padding: var(--space-3) 0 var(--space-6);
+  margin-bottom: calc(-1 * var(--space-6));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+/* Destructive confirm: red icon beside the message */
+.confirm-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.confirm-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+.confirm-body p {
+  padding-top: var(--space-2);
 }
 
 /* ---------- Toasts ---------- */
 #toasts {
   position: fixed;
   right: 1rem;
-  bottom: 1rem;
+  top: calc(var(--topbar-h) + var(--space-3));
   z-index: 2000;
   display: grid;
   gap: var(--space-2);
   width: min(380px, calc(100vw - 2rem));
 }
 
+/* White card, coloured left edge and icon tile by type */
 .toast {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
   border-radius: var(--radius);
-  background: var(--navy-900);
-  color: var(--white);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--success-fg);
   box-shadow: var(--shadow-toast);
+  animation: toast-in .22s ease-out;
 }
 
-.toast span {
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+.toast-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+
+.toast-text {
   flex: 1;
-  padding-top: 2px;
+  padding-top: 5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.toast-error {
-  background: var(--danger-fg);
-}
+.toast-error { border-left-color: var(--danger-fg); }
+.toast-error .toast-icon { background: var(--danger-bg); color: var(--danger-fg); }
+.toast-warn { border-left-color: var(--warn-fg); }
+.toast-warn .toast-icon { background: var(--warn-bg); color: var(--warn-fg); }
+.toast-info { border-left-color: var(--info-fg); }
+.toast-info .toast-icon { background: var(--info-bg); color: var(--info-fg); }
 
 .toast .icon-btn {
   width: 32px;
   height: 32px;
+  color: var(--muted);
 }
 
 .toast .icon-btn:hover {
-  background: var(--on-dark-line);
-}
-
-.toast :focus-visible {
-  outline-color: var(--white);
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 /* ---------- Charts ---------- */
@@ -2535,6 +2617,18 @@ a.stat-card.card-highlight:hover {
     flex: 1 1 100%;
   }
 
+  /* Buttons stack full width with the main (last) button on top */
+  .dialog-actions {
+    flex-direction: column-reverse;
+    bottom: calc(-1 * var(--space-4));
+    margin-bottom: calc(-1 * var(--space-4));
+    padding-bottom: var(--space-4);
+  }
+
+  .error-actions {
+    flex-direction: column;
+  }
+
   /* P4: Record payment on phones: the bill name above, the amount box and "Full" below it at full width */
   .alloc-row {
     grid-template-columns: minmax(0, 1fr);
@@ -2643,6 +2737,8 @@ a.stat-card.card-highlight:hover {
   #toasts {
     right: .75rem;
     left: .75rem;
+    top: auto;
+    bottom: .75rem;
     width: auto;
   }
 
@@ -2701,6 +2797,7 @@ a.stat-card.card-highlight:hover {
   .brand-mark,
   .card-highlight,
   .card-tint,
+  .empty,
   .sk {
     background-image: none;
   }
@@ -3096,6 +3193,57 @@ a.stat-card.card-highlight:hover {
   height: 100%;
   border-radius: inherit;
   background: var(--grad-lagoon-bar);
+}
+
+/* Redesign Phase 5: page error card (not found, access denied, failed load) */
+.error-card {
+  max-width: 560px;
+  margin: var(--space-10) auto;
+  padding: var(--space-10) var(--space-6);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.error-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-4);
+  border-radius: 50%;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+
+.error-notFound .error-icon { background: var(--info-bg); color: var(--info-fg); }
+.error-denied .error-icon { background: var(--warn-bg); color: var(--warn-fg); }
+
+.error-card h1 {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.error-card h1:focus {
+  outline: none;
+}
+
+.error-card p {
+  max-width: 44ch;
+  margin: var(--space-2) auto 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
 }
 
 /* Print (S1): bills, payment receipts and lease summaries print without menus or buttons */

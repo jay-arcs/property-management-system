@@ -504,6 +504,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ## Redesign Phase 4: module pages and print (2026-12-13)
 **Built:** summary cards on detail pages (`card-summary`), Teal Glow bar on section titles, timelines with a line and dots, buildings as cards, filter bar actions on the right, pager bar, Lagoon tab underline (S4), notice hover lift. Properties list shows property cards (photo placeholder, badges, address, buildings, units, occupancy bar) from the same list API. Print (S1): `printButton()`, Print summary on a lease, Print list on billing tabs, Print receipt in Payment details, `@media print` rules. New icons `mapPin` and `printer`. No API, validation or permission change.
+**Commit:** `c29a959` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** Phase 4 browser checklist passed.
+
+---
+
+## Redesign Phase 5: dialogs and feedback (2026-12-13)
+**Built:** dialogs with a blurred backdrop, open animation and a sticky footer; red warning icon on destructive confirms; phone dialogs stack buttons with the main button on top. Toasts moved top-right (bottom on phones) as white cards with a coloured edge and icon (`warn` and `info` kinds added). Field errors show an alert icon. Soft Mint empty states. New `errorCard()` for not found, access denied and failed loads (Try again, Back to list, Go to dashboard); the old `errorState()` was removed (only `app.js` used it). No API, validation or permission change.
 **Commit:** (by the owner)
 
 ---

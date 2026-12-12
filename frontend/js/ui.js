@@ -155,10 +155,17 @@ export function emptyState({ title, text, action, image = true }) {
     image ? h('img', { class: 'empty-img', src: 'assets/images/empty-state.webp', width: '480', height: '320', alt: '', loading: 'lazy', decoding: 'async' }) : null,
     h('h2', null, title), text && h('p', null, text), action || null);
 }
-export function errorState(err, retry) {
-  return h('div', { class: 'alert alert-danger', role: 'alert' }, icon('alert'),
-    h('div', null, h('strong', null, 'We could not load this page. '), err && err.message ? err.message : '',
-      retry ? h('div', { class: 'mt-2' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: retry }, icon('refresh', { size: 16 }), 'Try again')) : null));
+// Whole-page error: not found, access denied or a failed load. The h1 gets focus like any page title.
+const ERR_ICON = { notFound: 'search', denied: 'lock', failed: 'alert' };
+export function errorCard({ kind = 'failed', title, text, retry, back }) {
+  const id = nextId('err');
+  return h('section', { class: `error-card error-${kind}`, 'aria-labelledby': id },
+    h('span', { class: 'error-icon', 'aria-hidden': 'true' }, icon(ERR_ICON[kind] || 'alert', { size: 28 })),
+    h('h1', { id, tabindex: '-1' }, title), text ? h('p', null, text) : null,
+    h('div', { class: 'error-actions' },
+      retry ? h('button', { type: 'button', class: 'btn btn-primary', onClick: retry }, icon('refresh', { size: 18 }), 'Try again') : null,
+      back ? h('a', { class: 'btn btn-secondary', href: back.href }, icon('arrowLeft', { size: 18 }), back.label) : null,
+      h('a', { class: `btn ${retry || back ? 'btn-secondary' : 'btn-primary'}`, href: '#/dashboard' }, 'Go to dashboard')));
 }
 export function alertBox(kind, ...content) {
   return h('div', { class: `alert alert-${kind}`, role: kind === 'danger' ? 'alert' : 'status' },
@@ -319,8 +326,9 @@ export function pager({ page, limit, total, onPage }) {
 
 export function toast(message, kind = 'success') {
   const box = document.getElementById('toasts');
+  const ic = { error: 'alert', warn: 'alert', info: 'info' }[kind] || 'checkCircle';
   const t = h('div', { class: `toast toast-${kind}`, role: kind === 'error' ? 'alert' : 'status' },
-    icon(kind === 'error' ? 'alert' : 'checkCircle'), h('span', null, message),
+    h('span', { class: 'toast-icon', 'aria-hidden': 'true' }, icon(ic, { size: 18 })), h('span', { class: 'toast-text' }, message),
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Dismiss notification', onClick: () => t.remove() }, icon('x', { size: 16 })));
   box.append(t);
   setTimeout(() => t.remove(), kind === 'error' ? 9000 : 5000);
@@ -375,12 +383,17 @@ export function openDialog({ title, content, actions, onClose, wide = false }) {
 export const closeDialog = (e) => e.currentTarget.closest('dialog').close();
 const dismissLabel = (actionLabel) => (/^Cancel\b/.test(String(actionLabel)) ? 'Go back' : 'Cancel');
 
+// Destructive confirms show a red warning icon beside the message
+const dangerNote = (danger, message) => (danger
+  ? h('div', { class: 'confirm-body' }, h('span', { class: 'confirm-icon', 'aria-hidden': 'true' }, icon('alert', { size: 22 })), h('p', null, message))
+  : h('p', null, message));
+
 export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger = false }) {
   return new Promise((resolve) => {
     let result = false;
     const cancel = h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => dlg.close() }, dismissLabel(confirmLabel));
     const ok = h('button', { type: 'button', class: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, onClick: () => { result = true; dlg.close(); } }, confirmLabel);
-    const dlg = openDialog({ title, content: h('p', null, message), actions: [cancel, ok], onClose: () => resolve(result) });
+    const dlg = openDialog({ title, content: dangerNote(danger, message), actions: [cancel, ok], onClose: () => resolve(result) });
   });
 }
 
@@ -459,7 +472,7 @@ export function buildForm(fields, initial = {}) {
         if (msg) {
           problems.push(msg);
           inputs[f.name].setAttribute('aria-invalid', 'true');
-          errEls[f.name].textContent = msg; errEls[f.name].hidden = false;
+          errEls[f.name].replaceChildren(icon('alert', { size: 16 }), h('span', null, msg)); errEls[f.name].hidden = false;
         }
       }
       if (problems.length) { showErrors(problems); inputs[fields.find((f) => inputs[f.name].getAttribute('aria-invalid')).name].focus(); }
@@ -485,6 +498,7 @@ export function formDialog({ title, intro, extra, fields, initial, submitLabel =
     } finally { submit.disabled = false; submit.removeAttribute('aria-busy'); }
   });
   // CHANGED in C1 (line 2 of 2): "extra" is shown between the intro and the form
-  const dlg = openDialog({ title, content: [intro ? h('p', { class: 'muted mb-4' }, intro) : null, extra || null, form.el] });
+  const lead = intro ? (danger ? h('div', { class: 'mb-4' }, dangerNote(true, intro)) : h('p', { class: 'muted mb-4' }, intro)) : null;
+  const dlg = openDialog({ title, content: [lead, extra || null, form.el] });
   return dlg;
 }
