@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Redesign Phase 3 (2026-12-13): app shell and the seven dashboards (sections 5 and 8).
 Redesign Phase 2 (2026-12-13): landing page, sign-in, registration, MFA screens (CSS only) and the change-password meter (section 9).
 Redesign Phase 1 (2026-12-13): navy and teal gradient palette, Plus Jakarta Sans, 44px buttons, icon Back button, more-actions menu, avatars, icon tiles, skeleton loading, sticky table headers and the logo (sections 2, 3 and 3a).
 
@@ -160,7 +161,8 @@ The helpers are at the end of `app.css`, so they win over component margins.
 - Groups, in order: `overview` (Overview), `leasing` (Properties and leasing), `operations` (Operations), `finance` (Finance), `admin` (Administration). They are defined in `NAV_GROUPS` in `frontend/js/app.js`. An unknown group shows under "More".
 - Who sees an item is still decided only by the route's `roles` (`canAccess`). A group is shown only when the role has at least one item in it.
 - Collapsed sidebar: group headings are hidden visually (they still label the lists for screen readers) and a thin line separates the groups. On phones the menu is a drawer with headings shown.
-- The account menu shows the user's name, email and role.
+- The account menu shows the user's avatar (colour by role), name, email and role.
+- Look (Redesign Phase 3): sidebar on `--grad-sidebar` (a subtle Midnight); the current page uses Teal Glow with `--on-glow` text; white top bar with the notification bell (Amber count) and the account menu.
 
 **Adding a page:** add the route with `roles` and, if it belongs in the menu, `nav: { label, icon, group }`. Use an icon that exists in `icons.js`. If it is a list with detail pages, call `rememberList` and add the path to `LIST_PATHS` in `ui.js`.
 
@@ -185,10 +187,10 @@ The helpers are at the end of `app.css`, so they win over component margins.
 
 ## 8. Dashboards (P3 Delivery 2)
 Every role's dashboard (`frontend/js/pages/dashboard.js`) has the same order:
-1. **Greeting** (page header).
-2. **Needs your attention**: one row per item, most urgent first (`danger`, then `warn`, then `info`). An item appears only when its count is above zero. When nothing needs attention, a green "Nothing needs your attention right now" message is shown. Each row has a coloured edge and icon, and the tone is also said in words for screen readers ("Urgent", "To do", "For your information").
-3. **The role's sections**: number cards, charts and tables as before.
-4. **Quick links**: the role's most used pages as tiles.
+1. **Welcome banner** (Midnight, `.welcome`): avatar, date, greeting (the page h1), the role's description, and the first three quick links as buttons.
+2. **Needs your attention**: one tinted alert row per item (red, amber or blue background, icon, link), most urgent first (`danger`, then `warn`, then `info`). An item appears only when its count is above zero. When nothing needs attention, a green "Nothing needs your attention right now" message is shown. Each row has a coloured edge and icon, and the tone is also said in words for screen readers ("Urgent", "To do", "For your information").
+3. **The role's sections**: number cards with a coloured icon tile (`icon`, `tile`; a warning or danger tone turns the tile amber or red; `highlight` puts one key total on the Midnight gradient), Lagoon charts (occupancy bar and the collected bars), and tables. Numbers count up once (visual only; screen readers get the final value; off for reduced motion). The Administrator sees one card per role with its avatar colour.
+4. **Quick links**: the rest of the role's most used pages as tiles.
 
 Rules:
 - Dashboards use **only** the data `/api/dashboard` already sends to the role. Do not add requests or show anything the role cannot already see.

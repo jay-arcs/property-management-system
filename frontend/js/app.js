@@ -1,5 +1,5 @@
 import { get, post, setCsrf } from './api.js';
-import { h, toast, announce, loading, errorState, emptyState, pageHeader, clearListMemory, listHref } from './ui.js';
+import { h, toast, announce, loading, errorState, emptyState, pageHeader, clearListMemory, listHref, avatar } from './ui.js';
 import { icon } from './icons.js';
 import { register, match, parseHash, go, canAccess, allRoutes } from './router.js';
 import { renderLogin } from './pages/login.js';
@@ -63,8 +63,6 @@ window.addEventListener('session-expired', () => {
 });
 
 // ---------------- shell ----------------
-function initials(name) { return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join(''); }
-
 // Menu groups (P3), in display order. Each route's nav entry names its group; the role filter (canAccess) is unchanged,
 // and a group is only shown when the signed-in role has at least one item in it.
 const NAV_GROUPS = [
@@ -89,11 +87,12 @@ function buildShell() {
   const bell = h('a', { class: 'icon-btn', href: '#/notices', 'aria-label': 'Notifications' }, icon('bell'), bellBadge);
 
   const userBtn = h('button', { type: 'button', class: 'user-btn', 'aria-expanded': 'false', 'aria-controls': 'user-panel', 'aria-label': `Account menu for ${state.user.name}` },
-    h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(state.user.name)),
+    avatar(state.user.name, state.user.role),
     h('span', { class: 'user-meta' }, state.user.name, h('small', null, state.user.role)), icon('chevronDown', { size: 16 }));
   const panel = h('div', { class: 'user-panel', id: 'user-panel', hidden: true },
-    h('div', { class: 'who' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email),
-      h('span', { class: 'badge badge-neutral who-role' }, state.user.role)),
+    h('div', { class: 'who' }, avatar(state.user.name, state.user.role, 'lg'),
+      h('div', { class: 'who-text' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email),
+        h('span', { class: 'badge badge-neutral who-role' }, state.user.role))),
     h('a', { href: '#/account' }, icon('user', { size: 18 }), 'Account and password'),
     h('button', { type: 'button', onClick: logout }, icon('logout', { size: 18 }), 'Sign out'));
   const menu = h('div', { class: 'user-menu' }, userBtn, panel);

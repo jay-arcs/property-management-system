@@ -1,4 +1,4 @@
-import { h, money, dataTable } from './ui.js';
+import { h, money, dataTable, nextId } from './ui.js';
 
 // Horizontal stacked bar (e.g. unit occupancy)
 export function stackedBar({ label, segments }) {
@@ -18,6 +18,11 @@ export function barChart({ title, categories, series, format = money }) {
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${title}. ` + categories.map((c, i) => `${c}: ` + series.map((s) => `${s.name} ${format(s.values[i])}`).join(', ')).join('; ') });
+  // The second series (bar-2) is filled with the Lagoon gradient; its colours come from CSS (.lagoon-1, .lagoon-2)
+  const gid = nextId('lagoon');
+  const grad = el('linearGradient', { id: gid, x1: '0', y1: '1', x2: '0', y2: '0' });
+  grad.append(el('stop', { offset: '0', class: 'lagoon-1' }), el('stop', { offset: '1', class: 'lagoon-2' }));
+  const defs = el('defs', {}); defs.append(grad); svg.append(defs);
   const plotH = H - T - B, plotW = W - L - R;
   for (let i = 0; i <= 4; i++) {
     const y = T + plotH - (plotH * i) / 4;
@@ -28,7 +33,9 @@ export function barChart({ title, categories, series, format = money }) {
     const gx = L + groupW * i + (groupW - barW * series.length) / 2;
     series.forEach((s, j) => {
       const v = s.values[i], bh = (v / nice) * plotH;
-      svg.append(el('rect', { x: gx + j * barW, y: T + plotH - bh, width: barW - 2, height: Math.max(bh, 0), class: s.cls, rx: 2 }));
+      const bar = el('rect', { x: gx + j * barW, y: T + plotH - bh, width: barW - 2, height: Math.max(bh, 0), class: s.cls, rx: 4 });
+      if (s.cls === 'bar-2') bar.style.fill = `url(#${gid})`;
+      svg.append(bar);
     });
     svg.append(el('text', { x: L + groupW * i + groupW / 2, y: H - 12, 'text-anchor': 'middle' }, c));
   });

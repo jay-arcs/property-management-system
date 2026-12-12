@@ -490,6 +490,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ## Redesign Phase 2: public and sign-in pages (2026-12-13)
 **Built:** landing page with a see-through header over the Aurora hero (solid once scrolled), new hero buttons and a floating feature card, features on Soft Mint, How it works and footer on Night Sky, a new Roles section (the seven roles replace the four-card About section), a Midnight call-to-action band; sign-in and registration panel on Deep Ocean with a framed photo; Show / Hide password on sign-in; registration fields in sections and a large reference number card; MFA screens restyled with CSS only (`mfaUi.js` and the MFA steps unchanged); a password meter on Account. Removed the unused `--photo-scrim` tokens.
+**Commit:** `b7ca45c` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** Phase 2 browser checklist 1 to 7 passed.
+
+---
+
+## Redesign Phase 3: app shell and dashboards (2026-12-13)
+**Built:** sidebar on a subtle Midnight gradient with a Teal Glow current item; white top bar; account menu with role-coloured avatars (`avatar()`). Dashboards for all seven roles: Midnight welcome banner (avatar, date, greeting, top three actions), stat cards with coloured icon tiles and one Midnight highlight card, count-up numbers (S4), tinted attention alerts with a hover lift, Lagoon occupancy bar and collected bars (SVG gradient from CSS tokens `--lagoon-1`, `--lagoon-2`), role cards for the Administrator. Same data as before (no new requests). `.btn-light` moved to `app.css`.
 **Commit:** (by the owner)
 
 ---

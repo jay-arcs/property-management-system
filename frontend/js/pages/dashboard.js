@@ -1,5 +1,5 @@
 import { get, qs } from '../api.js';
-import { h, money, fmtDate, fmtDateTime, section, emptyState, dataTable, statusBadge, pageHeader, alertBox, monthLabel } from '../ui.js';
+import { h, money, fmtDate, fmtDateTime, section, emptyState, dataTable, statusBadge, alertBox, monthLabel, avatar } from '../ui.js';
 import { stackedBar, barChart } from '../charts.js';
 import { canAccess } from '../router.js';
 import { icon } from '../icons.js';
@@ -7,10 +7,34 @@ import { icon } from '../icons.js';
 const pathOf = (href) => String(href).split('?')[0];
 const mayOpen = (href, user) => !!href && !!user && canAccess(pathOf(href), user);
 
-// A stat becomes a link only when its target page exists for this user's role
-function statCard(user, { label, value, hint, href, tone }) {
-  const body = [h('p', { class: 'stat-label' }, label), h('p', { class: 'stat-value' }, String(value)), hint ? h('p', { class: 'stat-hint' }, hint) : null];
-  const cls = `stat-card${tone ? ' tone-' + tone : ''}`;
+// Counts a number up from zero once (visual only: screen readers get the final value; off for reduced motion)
+function countUp(el, text) {
+  const m = /^(\D*)([\d,]+(?:\.\d+)?)(\D*)$/.exec(text);
+  const target = m ? Number(m[2].replace(/,/g, '')) : 0;
+  if (!m || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = text; return; }
+  const [, pre, num, post] = m, dec = (num.split('.')[1] || '').length;
+  const fmt = new Intl.NumberFormat('en-PH', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: num.includes(',') });
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / 700);
+    el.textContent = p < 1 ? pre + fmt.format(target * (1 - Math.pow(1 - p, 3))) + post : text;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  el.textContent = pre + fmt.format(0) + post;
+  requestAnimationFrame(step);
+}
+
+// A stat becomes a link only when its target page exists for this user's role.
+// icon and tile pick the coloured tile; a warning or danger tone turns the tile amber or red; highlight uses the Midnight gradient.
+const TONE_TILE = { danger: 'red', warn: 'amber' };
+function statCard(user, { label, value, hint, href, tone, icon: ic = 'chart', tile = 'teal', highlight = false }) {
+  const text = String(value), shown = h('span', { 'aria-hidden': 'true' });
+  countUp(shown, text);
+  const tileCls = highlight ? 'glass' : (tone && TONE_TILE[tone]) || tile;
+  const body = [h('span', { class: `stat-icon tile-${tileCls}`, 'aria-hidden': 'true' }, icon(ic, { size: 22 })),
+    h('p', { class: 'stat-value' }, shown, h('span', { class: 'sr-only' }, text)), h('p', { class: 'stat-label' }, label),
+    hint ? h('p', { class: 'stat-hint' }, hint) : null];
+  const cls = `stat-card${highlight ? ' card-highlight' : tone ? ' tone-' + tone : ''}`;
   return mayOpen(href, user) ? h('a', { class: cls, href: '#' + href }, body) : h('div', { class: cls }, body);
 }
 const stats = (user, items) => h('ul', { class: 'stat-grid' }, items.map((i) => h('li', null, statCard(user, i))));
@@ -19,11 +43,11 @@ const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Goo
 
 function unitsBlock(u) {
   return [stats(null, [
-    { label: 'Total units', value: u.total },
-    { label: 'Occupancy rate', value: `${u.occupancy_rate}%`, hint: `${u.occupied} of ${u.total} units occupied` },
-    { label: 'Vacant units', value: u.vacant },
-    { label: 'Reserved', value: u.reserved },
-    { label: 'Under maintenance', value: u.under_maintenance }]),
+    { label: 'Total units', value: u.total, icon: 'door', tile: 'navy' },
+    { label: 'Occupancy rate', value: `${u.occupancy_rate}%`, hint: `${u.occupied} of ${u.total} units occupied`, icon: 'chart', highlight: true },
+    { label: 'Vacant units', value: u.vacant, icon: 'home', tile: 'blue' },
+    { label: 'Reserved', value: u.reserved, icon: 'calendar', tile: 'violet' },
+    { label: 'Under maintenance', value: u.under_maintenance, icon: 'wrench', tile: 'amber' }]),
   h('div', { class: 'card mt-4' },
     stackedBar({ label: 'Units by status', segments: [
       { label: 'Occupied', value: u.occupied, cls: 'seg-1' }, { label: 'Vacant', value: u.vacant, cls: 'seg-2' },
@@ -45,20 +69,20 @@ const VIEWS = {
     return [
       section('Occupancy', ...unitsBlock(d.units)),
       section('Leases and applications', stats(u, [
-        { label: 'Active leases', value: d.leases.Active, href: '/leases' },
-        { label: 'Expiring soon', value: d.leases.expiring_soon, hint: 'Within the warning period', href: '/leases?expiring=true', tone: d.leases.expiring_soon ? 'warn' : null },
-        { label: 'Pending applications', value: d.applications.Pending + d.applications['Under Review'], href: '/applications' },
-        { label: 'Approved, awaiting lease', value: d.applications.Approved, href: '/applications' },
-        { label: 'Leases awaiting approval', value: d.leases['Pending Approval'], href: '/leases' }])),
+        { label: 'Active leases', value: d.leases.Active, href: '/leases', icon: 'file', tile: 'teal' },
+        { label: 'Expiring soon', value: d.leases.expiring_soon, hint: 'Within the warning period', href: '/leases?expiring=true', tone: d.leases.expiring_soon ? 'warn' : null, icon: 'clock', tile: 'gray' },
+        { label: 'Pending applications', value: d.applications.Pending + d.applications['Under Review'], href: '/applications', icon: 'clipboard', tile: 'blue' },
+        { label: 'Approved, awaiting lease', value: d.applications.Approved, href: '/applications', icon: 'checkCircle', tile: 'green' },
+        { label: 'Leases awaiting approval', value: d.leases['Pending Approval'], href: '/leases', icon: 'edit', tile: 'violet' }])),
       section('Operations', stats(u, [
         { label: 'Open maintenance requests', value: d.maintenance.Pending + d.maintenance.Assigned + d.maintenance['In Progress'],
-          hint: d.maintenance.urgent ? `${d.maintenance.urgent} urgent` : 'None urgent', href: '/maintenance', tone: d.maintenance.urgent ? 'danger' : null },
-        { label: 'Waiting for assignment', value: d.maintenance.Pending, href: '/maintenance' },
-        { label: 'Open complaints', value: d.open_complaints, href: '/complaints' },
-        { label: 'Inspections in 7 days', value: d.inspections_next_7_days, href: '/inspections' }])),
+          hint: d.maintenance.urgent ? `${d.maintenance.urgent} urgent` : 'None urgent', href: '/maintenance', tone: d.maintenance.urgent ? 'danger' : null, icon: 'wrench', tile: 'blue' },
+        { label: 'Waiting for assignment', value: d.maintenance.Pending, href: '/maintenance', icon: 'clock', tile: 'amber' },
+        { label: 'Open complaints', value: d.open_complaints, href: '/complaints', icon: 'message', tile: 'rose' },
+        { label: 'Inspections in 7 days', value: d.inspections_next_7_days, href: '/inspections', icon: 'search', tile: 'teal' }])),
       section('Overdue balances', stats(u, [
-        { label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null, href: '/billing?status=Overdue' },
-        { label: 'Overdue utilities', value: money(d.overdue_utilities.outstanding), hint: plural(d.overdue_utilities.count, 'bill'), tone: d.overdue_utilities.count ? 'danger' : null, href: '/billing?tab=utility&status=Overdue' }])),
+        { label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null, href: '/billing?status=Overdue', icon: 'receipt', tile: 'gray' },
+        { label: 'Overdue utilities', value: money(d.overdue_utilities.outstanding), hint: plural(d.overdue_utilities.count, 'bill'), tone: d.overdue_utilities.count ? 'danger' : null, href: '/billing?tab=utility&status=Overdue', icon: 'wallet', tile: 'gray' }])),
     ];
   },
   'Leasing Officer'(u, d) {
@@ -66,69 +90,70 @@ const VIEWS = {
     return [
       section('Availability', ...unitsBlock(d.units)),
       section('Applications', stats(u, [
-        { label: 'Pending', value: d.applications.Pending, href: '/applications' },
-        { label: 'Under review', value: d.applications['Under Review'], href: '/applications' },
-        { label: 'Approved, awaiting lease', value: d.applications.Approved, href: '/applications' }])),
+        { label: 'Pending', value: d.applications.Pending, href: '/applications', icon: 'clipboard', tile: 'amber' },
+        { label: 'Under review', value: d.applications['Under Review'], href: '/applications', icon: 'search', tile: 'blue' },
+        { label: 'Approved, awaiting lease', value: d.applications.Approved, href: '/applications', icon: 'checkCircle', tile: 'green' }])),
       section('Leases', stats(u, [
-        { label: 'Drafts', value: d.leases.Draft, href: '/leases' },
-        { label: 'Awaiting manager approval', value: d.leases['Pending Approval'], href: '/leases' },
-        { label: 'Active leases', value: d.leases.Active, href: '/leases' },
-        { label: 'Expiring soon', value: d.leases.expiring_soon, tone: d.leases.expiring_soon ? 'warn' : null, href: '/leases?expiring=true' }])),
+        { label: 'Drafts', value: d.leases.Draft, href: '/leases', icon: 'edit', tile: 'gray' },
+        { label: 'Awaiting manager approval', value: d.leases['Pending Approval'], href: '/leases', icon: 'clock', tile: 'violet' },
+        { label: 'Active leases', value: d.leases.Active, href: '/leases', icon: 'file', tile: 'teal' },
+        { label: 'Expiring soon', value: d.leases.expiring_soon, tone: d.leases.expiring_soon ? 'warn' : null, href: '/leases?expiring=true', icon: 'calendar', tile: 'gray' }])),
     ];
   },
   'Property Owner'(u, d) {
     if (!d.portfolio.properties) return [emptyState({ title: 'No properties linked to your account', text: 'Ask the Administrator to link your properties to you.' })];
     return [
       section('Portfolio', stats(u, [
-        { label: 'Properties', value: d.portfolio.properties, href: '/properties' }, { label: 'Buildings', value: d.portfolio.buildings },
-        { label: 'Active leases', value: d.leases.active }, { label: 'Leases expiring soon', value: d.leases.expiring_soon, tone: d.leases.expiring_soon ? 'warn' : null }])),
+        { label: 'Properties', value: d.portfolio.properties, href: '/properties', icon: 'building', tile: 'violet' }, { label: 'Buildings', value: d.portfolio.buildings, icon: 'home', tile: 'navy' },
+        { label: 'Active leases', value: d.leases.active, icon: 'file', tile: 'teal' }, { label: 'Leases expiring soon', value: d.leases.expiring_soon, tone: d.leases.expiring_soon ? 'warn' : null, icon: 'calendar', tile: 'gray' }])),
       section('Occupancy', ...unitsBlock(d.units)),
-      section('Rent collection', stats(u, [{ label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null }]),
+      section('Rent collection', stats(u, [{ label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null, icon: 'receipt', tile: 'gray' }]),
         h('div', { class: 'mt-4' }, collectionsBlock(d.collections))),
     ];
   },
   'Accountant'(u, d) {
     return [
       section('This month', stats(u, [
-        { label: 'Billed', value: money(d.this_month.billed) }, { label: 'Collected', value: money(d.this_month.collected), hint: `${plural(d.this_month.payments_recorded, 'payment')} recorded` },
-        { label: 'Total outstanding', value: money(d.outstanding_total) }])),
+        { label: 'Billed', value: money(d.this_month.billed), icon: 'receipt', tile: 'navy' }, { label: 'Collected', value: money(d.this_month.collected), hint: `${plural(d.this_month.payments_recorded, 'payment')} recorded`, icon: 'wallet', tile: 'green' },
+        { label: 'Total outstanding', value: money(d.outstanding_total), icon: 'chart', highlight: true }])),
       section('Overdue and unpaid', stats(u, [
-        { label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null, href: '/billing?status=Overdue' },
-        { label: 'Overdue utilities', value: money(d.overdue_utilities.outstanding), hint: plural(d.overdue_utilities.count, 'bill'), tone: d.overdue_utilities.count ? 'danger' : null, href: '/billing?tab=utility&status=Overdue' },
-        { label: 'Unpaid utility bills', value: money(d.unpaid_utilities.outstanding), hint: plural(d.unpaid_utilities.count, 'bill'), href: '/billing' }])),
+        { label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null, href: '/billing?status=Overdue', icon: 'receipt', tile: 'gray' },
+        { label: 'Overdue utilities', value: money(d.overdue_utilities.outstanding), hint: plural(d.overdue_utilities.count, 'bill'), tone: d.overdue_utilities.count ? 'danger' : null, href: '/billing?tab=utility&status=Overdue', icon: 'wallet', tile: 'gray' },
+        { label: 'Unpaid utility bills', value: money(d.unpaid_utilities.outstanding), hint: plural(d.unpaid_utilities.count, 'bill'), href: '/billing', icon: 'clock', tile: 'blue' }])),
       section('Collections', collectionsBlock(d.collections)),
     ];
   },
   'Tenant'(u, d) {
     const l = d.lease;
     return [
-      section('Your home', l ? h('div', { class: 'card' }, h('dl', { class: 'kv' },
+      section('Your home', l ? h('div', { class: 'card card-tint' }, h('dl', { class: 'kv' },
         h('div', null, h('dt', null, 'Unit'), h('dd', null, `${l.unit_number}, ${l.property}`)),
         h('div', null, h('dt', null, 'Monthly rent'), h('dd', null, money(l.monthly_rent))),
         h('div', null, h('dt', null, 'Lease ends'), h('dd', null, `${fmtDate(l.end_date)} (${l.days_left} days left)`))))
         : alertBox('info', 'You do not have an active lease yet. Once an application is approved and the lease is signed, it will appear here.')),
       section('Payments', stats(u, [
-        { label: 'Rent balance', value: money(d.rent.outstanding), hint: d.rent.next_due ? `Next due ${fmtDate(d.rent.next_due)}` : 'Nothing due', tone: d.rent.overdue_count ? 'danger' : null, href: '/billing' },
-        { label: 'Utility balance', value: money(d.utilities.outstanding), hint: plural(d.utilities.unpaid_count, 'unpaid bill'), href: '/billing' }])),
+        { label: 'Rent balance', value: money(d.rent.outstanding), hint: d.rent.next_due ? `Next due ${fmtDate(d.rent.next_due)}` : 'Nothing due', tone: d.rent.overdue_count ? 'danger' : null, href: '/billing', icon: 'receipt', highlight: !d.rent.overdue_count },
+        { label: 'Utility balance', value: money(d.utilities.outstanding), hint: plural(d.utilities.unpaid_count, 'unpaid bill'), href: '/billing', icon: 'wallet', tile: 'blue' }])),
       section('Requests', stats(u, [
-        { label: 'Open maintenance requests', value: d.open_maintenance_requests, href: '/maintenance' }, { label: 'Open complaints', value: d.open_complaints, href: '/complaints' },
-        { label: 'Open applications', value: d.open_applications, href: '/applications' }, { label: 'Unread notices', value: d.unread_notices, href: '/notices' }])),
+        { label: 'Open maintenance requests', value: d.open_maintenance_requests, href: '/maintenance', icon: 'wrench', tile: 'amber' }, { label: 'Open complaints', value: d.open_complaints, href: '/complaints', icon: 'message', tile: 'rose' },
+        { label: 'Open applications', value: d.open_applications, href: '/applications', icon: 'clipboard', tile: 'violet' }, { label: 'Unread notices', value: d.unread_notices, href: '/notices', icon: 'bell', tile: 'teal' }])),
     ];
   },
   'Maintenance Staff'(u, d) {
     return [section('Your work', stats(u, [
-      { label: 'Assigned, not started', value: d.assigned_jobs.Assigned, href: '/maintenance' }, { label: 'In progress', value: d.assigned_jobs['In Progress'], href: '/maintenance' },
-      { label: 'Urgent jobs', value: d.assigned_jobs.urgent, tone: d.assigned_jobs.urgent ? 'danger' : null, href: '/maintenance' },
-      { label: 'Inspections in 7 days', value: d.inspections_next_7_days, href: '/inspections' }, { label: 'Unread notices', value: d.unread_notices, href: '/notices' }]))];
+      { label: 'Assigned, not started', value: d.assigned_jobs.Assigned, href: '/maintenance', icon: 'clipboard', tile: 'amber' }, { label: 'In progress', value: d.assigned_jobs['In Progress'], href: '/maintenance', icon: 'wrench', tile: 'blue' },
+      { label: 'Urgent jobs', value: d.assigned_jobs.urgent, tone: d.assigned_jobs.urgent ? 'danger' : null, href: '/maintenance', icon: 'alert', tile: 'gray' },
+      { label: 'Inspections in 7 days', value: d.inspections_next_7_days, href: '/inspections', icon: 'search', tile: 'teal' }, { label: 'Unread notices', value: d.unread_notices, href: '/notices', icon: 'bell', tile: 'violet' }]))];
   },
   'Administrator'(u, d) {
     return [
-      section('Accounts', stats(u, [{ label: 'Users', value: d.users.total }, { label: 'Active users', value: d.users.active }])),
+      section('Accounts', stats(u, [{ label: 'Users', value: d.users.total, icon: 'users', tile: 'teal' }, { label: 'Active users', value: d.users.active, icon: 'checkCircle', tile: 'blue' }])),
       section('Security, last 24 hours', stats(u, [
-        { label: 'Failed sign-ins', value: d.security_last_24h.failed_logins, tone: d.security_last_24h.failed_logins > 5 ? 'warn' : null },
-        { label: 'Denied requests', value: d.security_last_24h.denied_requests, tone: d.security_last_24h.denied_requests ? 'warn' : null },
-        { label: 'Locked accounts', value: d.security_last_24h.locked_accounts, tone: d.security_last_24h.locked_accounts ? 'danger' : null }])),
-      section('Users by role', dataTable({ caption: 'Users by role', columns: [{ label: 'Role', key: 'role' }, { label: 'Active', key: 'active', align: 'end' }, { label: 'Total', key: 'total', align: 'end' }], rows: d.users.by_role })),
+        { label: 'Failed sign-ins', value: d.security_last_24h.failed_logins, tone: d.security_last_24h.failed_logins > 5 ? 'warn' : null, icon: 'key', tile: 'gray' },
+        { label: 'Denied requests', value: d.security_last_24h.denied_requests, tone: d.security_last_24h.denied_requests ? 'warn' : null, icon: 'shield', tile: 'gray' },
+        { label: 'Locked accounts', value: d.security_last_24h.locked_accounts, tone: d.security_last_24h.locked_accounts ? 'danger' : null, icon: 'lock', tile: 'gray' }])),
+      section('Users by role', h('ul', { class: 'role-grid' }, d.users.by_role.map((r) => h('li', { class: 'role-card' }, avatar(r.role, r.role),
+        h('div', null, h('p', { class: 'role-name' }, r.role), h('p', { class: 'muted' }, `${r.active} active of ${r.total}`)))))),
       section('Recent activity', d.recent_activity.length
         ? dataTable({ caption: 'Recent activity', columns: [{ label: 'When', render: (r) => fmtDateTime(r.occurred_at) }, { label: 'Who', render: (r) => r.actor_name || 'System / anonymous' },
           { label: 'Action', key: 'action' }, { label: 'Outcome', render: (r) => statusBadge(r.outcome) }], rows: d.recent_activity })
@@ -224,8 +249,19 @@ const QUICK = {
   'Maintenance Staff': [['My jobs', '/maintenance', 'wrench'], ['Inspections', '/inspections', 'search'], ['Notices', '/notices', 'bell']],
   'Tenant': [['Bills and payments', '/billing', 'receipt'], ['My lease', '/leases', 'file'], ['Report a problem', '/maintenance', 'wrench'], ['Complaints', '/complaints', 'message'], ['Find a unit', '/available-units', 'door']],
 };
-function quickLinks(user, links) {
-  const allowed = links.filter(([, href]) => mayOpen(href, user));
+const allowedLinks = (user, role) => (QUICK[role] || []).filter(([, href]) => mayOpen(href, user));
+// The first three links are buttons in the welcome banner; the rest stay in Quick links.
+function welcome(user, role, first, actions) {
+  const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  return h('section', { class: 'welcome', 'aria-labelledby': 'dash-title' },
+    h('div', { class: 'welcome-who' }, avatar(user.name, user.role, 'lg'),
+      h('div', null, h('p', { class: 'welcome-date' }, today),
+        h('h1', { id: 'dash-title', tabindex: '-1' }, `${greeting()}${first ? ', ' + first : ''}`),
+        h('p', null, DESCRIPTIONS[role]))),
+    actions.length ? h('div', { class: 'welcome-actions' }, actions.map(([label, href, ic], i) =>
+      h('a', { class: `btn ${i === 0 ? 'btn-primary' : 'btn-light'}`, href: '#' + href }, icon(ic, { size: 18 }), label))) : null);
+}
+function quickLinks(allowed) {
   if (!allowed.length) return null;
   return section('Quick links', h('ul', { class: 'quick-links' }, allowed.map(([label, href, ic]) =>
     h('li', null, h('a', { class: 'quick-link', href: '#' + href }, icon(ic, { size: 20 }), h('span', null, label))))));
@@ -240,11 +276,12 @@ async function render(ctx) {
   ctx.setTitle('Dashboard');
   const view = VIEWS[d.role];
   const ready = !!view && !(NEEDS_PROPERTIES.includes(d.role) && !(d.portfolio && d.portfolio.properties));
+  const links = ready ? allowedLinks(ctx.user, d.role) : [];
   return h('div', { class: 'dashboard' },
-    pageHeader({ title: `${greeting()}${first ? ', ' + first : ''}`, description: DESCRIPTIONS[d.role] }),
+    welcome(ctx.user, d.role, first, links.slice(0, 3)),
     ready && ATTENTION[d.role] ? attentionSection(ctx.user, ATTENTION[d.role](d)) : null,
     (view || (() => [emptyState({ title: 'No dashboard for your role' })]))(ctx.user, d),
-    ready ? quickLinks(ctx.user, QUICK[d.role] || []) : null);
+    quickLinks(links.slice(3)));
 }
 
 export const routes = [{ path: '/dashboard', title: 'Dashboard', roles: null, nav: { label: 'Dashboard', icon: 'home', group: 'overview' }, render }];

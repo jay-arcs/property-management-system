@@ -7,11 +7,6 @@ html { scroll-padding-top: calc(var(--landing-header-h) + var(--space-2)); }
 .btn-lg { min-height: 52px; padding: 0 var(--space-6); font-size: var(--text-md); }
 .btn .ico { width: 20px; height: 20px; }
 
-/* Outline and text buttons on dark backgrounds */
-.btn-light { background: transparent; color: var(--on-grad); border-color: var(--on-dark-border); }
-.btn-light:hover { background: var(--on-dark-hover); color: var(--on-grad); border-color: var(--on-grad); }
-.btn-text-light { color: var(--on-grad); text-decoration: underline; text-underline-offset: 3px; }
-.btn-text-light:hover { color: var(--on-grad); background: var(--on-dark-hover); }
 
 /* ---------- Header: see-through over the hero, solid once the page scrolls ---------- */
 .l-header { position: sticky; top: 0; z-index: 50; margin-bottom: calc(-1 * var(--landing-header-h)); color: var(--on-grad); border-bottom: 1px solid transparent; transition: background-color .2s ease, box-shadow .2s ease, border-color .2s ease, color .2s ease; }
