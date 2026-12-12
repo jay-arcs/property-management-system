@@ -1,5 +1,6 @@
 import { get, post, ApiError } from './api.js';
 import { h, buildForm, alertBox, statusBadge, fmtDate, fmtDateTime } from './ui.js';
+import { icon } from './icons.js';
 import { copyText } from './mfaUi.js';
 import { authLayout } from './authLayout.js';
 
@@ -19,6 +20,19 @@ const personFields = [
   { name: 'emergency_contact_name', label: 'Emergency contact name', maxlength: 150, hint: 'Optional' },
   { name: 'emergency_contact_phone', label: 'Emergency contact phone', type: 'tel', maxlength: 30, hint: 'Optional' },
 ];
+
+// Moves the built fields into titled sections (validation is unchanged: it works on the inputs, not the layout)
+const SECTIONS = [['Account', ['email']], ['Personal details', ['full_name', 'phone', 'birth_date']],
+  ['Address and emergency contact (optional)', ['address_prev', 'emergency_contact_name', 'emergency_contact_phone']]];
+function groupFields(formEl) {
+  for (const [title, names] of SECTIONS) {
+    const fields = names.map((n) => formEl.elements[n] && formEl.elements[n].closest('.field')).filter(Boolean);
+    if (!fields.length) continue;
+    const set = h('fieldset', { class: 'form-group' }, h('legend', null, title));
+    fields[0].before(set);
+    set.append(...fields);
+  }
+}
 
 // The age rule comes from the server (its date, not this computer's). The server checks it again on every submission.
 let ageRule = null;
@@ -44,6 +58,7 @@ const homeLinks = (...extra) => h('div', { class: 'auth-links' }, ...extra, h('a
 // ---------------- 1. registration form ----------------
 function showForm() {
   const form = buildForm([emailField, ...personFields]);
+  groupFields(form.el);
   const btn = h('button', { type: 'submit', class: 'btn btn-primary w-full' }, 'Submit registration');
   form.el.append(btn);
   form.el.addEventListener('submit', async (e) => {
@@ -68,9 +83,11 @@ function showSubmitted(data, again) {
   layout(
     h('h2', null, again ? 'Corrections sent' : 'Registration received'),
     alertBox('success', again ? 'Your corrected registration is back in the review queue.' : 'Your registration is waiting for administrator review.'),
-    h('p', null, 'Your reference number is:'),
-    h('code', { class: 'secret', 'aria-label': 'Reference number' }, data.reference_no),
-    h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => copyText(data.reference_no, 'Reference number copied.') }, 'Copy reference number')),
+    h('div', { class: 'ref-card' },
+      h('span', { class: 'stat-icon tile-green', 'aria-hidden': 'true' }, icon('checkCircle', { size: 24 })),
+      h('p', { class: 'ref-label' }, 'Your reference number'),
+      h('code', { class: 'ref-number' }, data.reference_no),
+      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => copyText(data.reference_no, 'Reference number copied.') }, icon('copy', { size: 16 }), 'Copy reference number')),
     h('p', { class: 'muted my-4' }, 'Keep it safe. You need this number and your email address to check the status. If the registration is approved, a temporary password is sent to your email address. You will choose your own password when you first sign in.'),
     homeLinks(linkButton('Check my registration status', () => showStatus())));
 }
@@ -126,6 +143,7 @@ function showResult(d, email) {
 // ---------------- 4. correct and resubmit ----------------
 function showCorrection(d, email) {
   const form = buildForm(personFields, d);
+  groupFields(form.el);
   const btn = h('button', { type: 'submit', class: 'btn btn-primary w-full' }, 'Send corrected registration');
   form.el.append(btn);
   form.el.addEventListener('submit', async (e) => {

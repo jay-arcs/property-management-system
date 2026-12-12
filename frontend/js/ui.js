@@ -125,6 +125,19 @@ export function loading(text) {
       h('div', { class: 'sk-rows' }, [1, 2, 3, 4, 5].map(() => sk('sk-row')))));
 }
 
+// Wraps a password input with a Show / Hide button (changes only the input type)
+export function passwordToggle(input) {
+  const btn = h('button', { type: 'button', class: 'icon-btn pw-toggle', 'aria-label': 'Show password', 'aria-pressed': 'false' }, icon('eye'));
+  btn.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    btn.replaceChildren(icon(show ? 'eyeOff' : 'eye'));
+  });
+  return h('div', { class: 'pw-wrap' }, input, btn);
+}
+
 // Round avatar with initials, coloured by role
 const ROLE_TILE = { 'Administrator': 'navy', 'Property Owner': 'violet', 'Property Manager': 'teal', 'Tenant': 'blue',
   'Maintenance Staff': 'amber', 'Leasing Officer': 'rose', 'Accountant': 'green' };

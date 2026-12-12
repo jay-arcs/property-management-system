@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Redesign Phase 2 (2026-12-13): landing page, sign-in, registration, MFA screens (CSS only) and the change-password meter (section 9).
 Redesign Phase 1 (2026-12-13): navy and teal gradient palette, Plus Jakarta Sans, 44px buttons, icon Back button, more-actions menu, avatars, icon tiles, skeleton loading, sticky table headers and the logo (sections 2, 3 and 3a).
 
 ## 1. Ground rules
@@ -37,7 +38,8 @@ All tokens live in `:root` in `frontend/css/app.css`.
 | `--on-dark-line`, `--on-dark-hover` | Lines and hover background on navy |
 | `--success-*`, `--warn-*`, `--danger-*`, `--info-*`, `--neutral-*` | Status colours: `-bg` background, `-fg` text, `-border` border. `--danger-hover` for the danger button |
 | `--chart-1` to `--chart-4` | Chart series, in this order |
-| `--photo-scrim`, `--photo-scrim-strong` | Navy layer over photos (85% to 95%), so brand text keeps 4.5:1 even over white parts of the photo |
+| `--hero-scrim` | Navy layer (55%) over Aurora in the landing hero, so white text keeps 5.7:1 even at the light end |
+| `--on-dark-border` | Border of outline buttons on dark backgrounds (`.btn-light`) |
 | `--placeholder-bg` | Background shown while a picture loads, and behind the property placeholder |
 
 ### 2.1a Gradients and contrast (checked 2026-12-13, WCAG ratios)
@@ -197,18 +199,22 @@ Rules:
 
 ## 9. Sign-in, registration and landing pages (P3 Delivery 3)
 - **Sign-in (`app.html`) and registration (`register.html`)** share one layout, `authLayout()` in `frontend/js/authLayout.js`:
-  - left: the navy brand panel (brand, headline, short lead, then key points or numbered steps, and a footer line);
+  - left: the Deep Ocean brand panel (brand, headline, short lead, key points or numbered steps, a framed photo, and a footer line);
   - right: `<main>` with the page's card (`.auth-card`; `.auth-card.wide` for the MFA setup and registration forms).
-  - Under 900px the brand panel becomes a short bar above the form (points and footer hidden). Under 600px the form sits directly on the page, without the card frame.
+  - Under 900px the brand panel becomes a short bar above the form (points, photo and footer hidden). Under 600px the form sits directly on the page, without the card frame.
   - The layout is presentation only. The sign-in, MFA, recovery-code and registration steps stay in `pages/login.js` and `register.js`.
 - **Landing page (`index.html` + `css/landing.css`)**: static HTML that uses the same tokens. Landing-only classes start with `l-`. Its text is the public description of the system; change it only on purpose.
-- Brand text on navy, including over the teal glow, was checked for contrast (lowest: `--on-dark-subtle` at 5.05:1 where the glow is strongest).
-- The brand panel can show a photo behind the navy: `authLayout({ photo: 'signin' | 'register' })` (classes `.auth-brand--signin`, `.auth-brand--register`). In forced-colours mode the photo is removed.
+- Panel text is white or `--on-dark` (lowest 4.64:1 at the teal corner; the text sits on the navy part). `authLayout({ photo: 'signin' | 'register' })` adds the photo as a decorative framed picture (`.auth-photo`), not behind text.
+- **Sign-in:** a Show / Hide button in the password box (`passwordToggle(input)` in `ui.js`; it only changes the input type).
+- **Registration:** fields are grouped into sections (`.form-group`); the reference number is shown large in `.ref-card` with a copy button.
+- **MFA screens (CSS only, `mfaUi.js` unchanged):** the code field is one field styled as large spaced digits (`.code-input`), numbered setup steps, the QR code in a card, recovery codes as numbered tiles, a Teal Glow shield (`.auth-icon`).
+- **Change password (Account):** a five-segment meter and the five rules ticking off while typing (`.pw-meter`); it reads the same rules as `backend/validators/password.js`, and the server still decides.
+- **Landing:** header see-through over the Aurora hero and solid white once scrolled (`.is-scrolled`); hero buttons `.btn-light` and `.btn-text-light`; features on Soft Mint with rotating tile colours; How it works and the footer on Night Sky; a Roles section with the seven roles (icon colours match the avatars); a Midnight call-to-action band (`.l-cta`).
 
 ## 9a. Images (Final T6)
 - Photos live in `frontend/assets/images/` (WebP, under 200 KB each). Every source and licence is in `docs/IMAGE_CREDITS.md`; add a row there for any new photo. Never hotlink: the security policy only allows images from the site itself.
 - Every `<img>` has `width`, `height` and `alt`. Decorative images (empty states, property placeholder, thumbnails) use `alt=""`; content photos describe what they show. Photos below the fold use `loading="lazy"`.
-- Text never sits directly on a photo: use the `--photo-scrim` layer (at least 85%).
+- Text never sits directly on a photo.
 - Landing: hero photo and the "In practice" section (`.l-photo-card`).
 - Properties: until property photos exist, the list shows a thumbnail and the detail page a picture of `property-placeholder.svg` with the caption "No photo yet" (`.prop-thumb`, `.prop-overview`, `.prop-figure`).
 

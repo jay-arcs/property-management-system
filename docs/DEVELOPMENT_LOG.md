@@ -483,6 +483,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 ## Redesign Phase 1: tokens and shared components (2026-12-13)
 **Plan approved:** five phases, design only (no route, validation, permission, database or MFA change); files written directly; MFA screens styled with CSS only; suggestions S1 (print), S2 (tables), S4 (micro-animations) and S5 (logo) included.
 **Built:** new palette and gradients in `:root` (old token names kept); Plus Jakarta Sans served locally (OFL); 44px buttons with Teal Glow primary and a busy spinner; icon Back button beside the breadcrumb; "More actions" popover when a table row has more than two actions; `avatar()`; icon tiles, highlight and tint cards; skeleton loading; sticky table headers and row hover; Amber notification count; `logo.svg` favicon and brand mark. Contrast of every gradient checked (DESIGN_SYSTEM 2.1a).
+**Commit:** `6397545` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** Phase 1 browser checklist 1 to 8 passed, MFA sign-in unchanged.
+
+---
+
+## Redesign Phase 2: public and sign-in pages (2026-12-13)
+**Built:** landing page with a see-through header over the Aurora hero (solid once scrolled), new hero buttons and a floating feature card, features on Soft Mint, How it works and footer on Night Sky, a new Roles section (the seven roles replace the four-card About section), a Midnight call-to-action band; sign-in and registration panel on Deep Ocean with a framed photo; Show / Hide password on sign-in; registration fields in sections and a large reference number card; MFA screens restyled with CSS only (`mfaUi.js` and the MFA steps unchanged); a password meter on Account. Removed the unused `--photo-scrim` tokens.
 **Commit:** (by the owner)
 
 ---

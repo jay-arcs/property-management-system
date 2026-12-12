@@ -94,6 +94,25 @@ function confirmReplacement(ctx, info) {
   });
 }
 
+// The same five rules as backend/validators/password.js, shown while typing
+const RULES = [['At least 12 characters', (p) => p.length >= 12], ['An upper-case letter', (p) => /[A-Z]/.test(p)],
+  ['A lower-case letter', (p) => /[a-z]/.test(p)], ['A number', (p) => /[0-9]/.test(p)], ['A symbol', (p) => /[^A-Za-z0-9]/.test(p)]];
+function strengthMeter(input) {
+  const bars = RULES.map(() => h('span'));
+  const items = RULES.map(([label]) => h('li', null, icon('minus', { size: 16 }), h('span', null, label)));
+  const summary = h('p', { class: 'sr-only', 'aria-live': 'polite' });
+  const update = () => {
+    const met = RULES.map(([, test]) => test(input.value));
+    const n = met.filter(Boolean).length;
+    bars.forEach((b, i) => b.classList.toggle('on', i < n));
+    items.forEach((li, i) => { li.classList.toggle('ok', met[i]); li.firstChild.replaceWith(icon(met[i] ? 'checkCircle' : 'minus', { size: 16 })); });
+    summary.textContent = input.value ? `${n} of 5 password rules met` : '';
+  };
+  input.addEventListener('input', update);
+  input.form && input.form.addEventListener('reset', () => setTimeout(update, 0));
+  return h('div', { class: 'pw-meter' }, h('div', { class: 'pw-bar', 'aria-hidden': 'true' }, bars), h('ul', { class: 'pw-rules' }, items), summary);
+}
+
 async function render(ctx) {
   const form = buildForm([
     { name: 'currentPassword', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
@@ -103,6 +122,7 @@ async function render(ctx) {
   ]);
   const btn = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Change password');
   form.el.append(btn);
+  form.el.elements.newPassword.closest('.field').after(strengthMeter(form.el.elements.newPassword));
   form.el.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!form.validate()) return;

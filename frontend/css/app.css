@@ -153,10 +153,9 @@
   --overlay: rgba(11, 31, 58, .55);
   --brand-glow: rgba(11, 122, 108, .35);     /* soft teal light in the corner of navy brand panels */
   --scrim: rgba(11, 31, 58, .5);
-  /* Navy over photos: at .85 or more, every brand text colour keeps 4.5:1 even over white */
-  --photo-scrim: rgba(11, 31, 58, .85);
-  --photo-scrim-strong: rgba(11, 31, 58, .95);
   --placeholder-bg: var(--teal-100);
+  --hero-scrim: rgba(11, 31, 58, .55);    /* navy over Aurora: white text keeps 5.7:1 even at the light end */
+  --on-dark-border: rgba(255, 255, 255, .6);   /* outline buttons on dark backgrounds */
   --skeleton: #E7ECF3;
   --skeleton-shine: #F4F7FA;
   --lift: translateY(-2px);   /* card hover */
@@ -167,6 +166,7 @@
   --sidebar-w: 256px;
   --sidebar-w-collapsed: 72px;
   --topbar-h: 64px;
+  --landing-header-h: 72px;
   --content-max: 1280px;
 
   color-scheme: light;
@@ -404,7 +404,7 @@ a:hover {
 
 .auth-brand {
   position: relative;
-  background: radial-gradient(circle at 85% 10%, var(--brand-glow), transparent 45%), var(--navy-900);
+  background: radial-gradient(circle at 85% 10%, var(--brand-glow), transparent 45%), var(--grad-ocean);
   color: var(--white);
   padding: var(--space-10) var(--space-12);
   display: flex;
@@ -412,18 +412,18 @@ a:hover {
   gap: var(--space-8);
 }
 
-.auth-brand--signin,
-.auth-brand--register {
-  background-size: cover;
-  background-position: center;
-}
-
-.auth-brand--signin {
-  background-image: linear-gradient(160deg, var(--photo-scrim), var(--photo-scrim-strong)), url("../assets/images/auth-signin.webp");
-}
-
-.auth-brand--register {
-  background-image: linear-gradient(160deg, var(--photo-scrim), var(--photo-scrim-strong)), url("../assets/images/auth-register.webp");
+/* Photo in the brand panel (decorative, hidden on phones) */
+.auth-photo {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 1px solid var(--on-dark-line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  background: var(--placeholder-bg);
 }
 
 .auth-brand-body {
@@ -434,12 +434,13 @@ a:hover {
 
 .auth-brand h1 {
   font-size: var(--text-2xl);
+  font-weight: 800;
   line-height: 1.2;
   max-width: 18ch;
 }
 
 .auth-lead {
-  color: var(--on-dark-muted);
+  color: var(--on-dark);
   max-width: 38ch;
   font-size: var(--text-md);
 }
@@ -479,10 +480,10 @@ a:hover {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--white);
+  background: var(--grad-glow);
+  color: var(--on-glow);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .auth-steps li > span {
@@ -491,7 +492,7 @@ a:hover {
 
 .auth-brand-foot {
   font-size: var(--text-xs);
-  color: var(--on-dark-subtle);
+  color: var(--on-dark);
 }
 
 .auth-panel {
@@ -507,12 +508,121 @@ a:hover {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-md);
 }
 
 .auth-card h2 {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
+  font-weight: 800;
   margin-bottom: var(--space-1);
+}
+
+/* Password box with a Show / Hide button inside it */
+.pw-wrap {
+  position: relative;
+}
+
+.pw-wrap input {
+  padding-right: calc(var(--touch-min) + var(--space-1));
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--muted);
+}
+
+.pw-toggle:hover {
+  color: var(--text);
+}
+
+/* Registration form sections */
+.form-group {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+
+.form-group legend {
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--navy-800);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+/* Registration received: the reference number, large */
+.ref-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-5) 0;
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--grad-mint);
+  text-align: center;
+}
+
+.ref-card .stat-icon {
+  margin-bottom: var(--space-1);
+}
+
+.ref-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ref-number {
+  font: 700 clamp(1.4rem, 5vw, 2rem) var(--font-mono);
+  letter-spacing: .06em;
+  color: var(--navy-900);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+/* Change password: how many of the five rules are met */
+.pw-meter {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
+
+.pw-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.pw-bar span {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--skeleton);
+}
+
+.pw-bar span.on {
+  background: var(--grad-lagoon-bar);
+}
+
+.pw-rules {
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.pw-rules li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pw-rules li.ok {
+  color: var(--success-fg);
 }
 
 .brand {
@@ -2146,7 +2256,8 @@ a.attention-item:hover {
   }
 
   .auth-points,
-  .auth-brand-foot {
+  .auth-brand-foot,
+  .auth-photo {
     display: none;
   }
 
@@ -2317,8 +2428,12 @@ a.attention-item:hover {
 
 @media (forced-colors: active) {
 
-  .auth-brand--signin,
-  .auth-brand--register {
+  .auth-brand,
+  .code-input,
+  .ref-card,
+  .recovery-grid li,
+  .auth-icon,
+  .steps > li::before {
     background-image: none;
   }
 
@@ -2362,11 +2477,20 @@ a.attention-item:hover {
   width: min(100%, 520px);
 }
 
+/* The code field looks like a row of digit boxes but stays one field (paste and "123 456" keep working) */
 .code-input {
-  font: 600 1.5rem var(--font-mono);
-  letter-spacing: .3em;
-  text-indent: .3em;
+  min-height: 60px;
+  font: 700 1.75rem var(--font-mono);
+  letter-spacing: .5em;
+  text-indent: .5em;
   text-align: center;
+  background: var(--grad-mint);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.code-input:focus {
+  border-color: var(--focus);
 }
 
 .linkbtn {
@@ -2396,24 +2520,49 @@ a.attention-item:hover {
 }
 
 .steps {
-  list-style: decimal;
-  padding-left: var(--space-6);
-  margin: var(--space-4) 0;
+  list-style: none;
+  counter-reset: mfa-step;
+  padding: 0;
+  margin: var(--space-5) 0;
+}
+
+.steps > li {
+  position: relative;
+  padding-left: calc(32px + var(--space-3));
+}
+
+.steps > li::before {
+  counter-increment: mfa-step;
+  content: counter(mfa-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--grad-glow);
+  color: var(--on-glow);
+  font-size: var(--text-sm);
+  font-weight: 800;
 }
 
 .steps li+li {
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
 }
 
+/* QR code in its own card */
 .qr {
   display: block;
-  width: 200px;
-  height: 200px;
-  margin: var(--space-3) auto;
-  padding: var(--space-1);
+  width: 216px;
+  height: 216px;
+  margin: var(--space-4) auto;
+  padding: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 var(--space-3) var(--teal-100), var(--shadow-md);
 }
 
 .manual-key {
@@ -2435,12 +2584,27 @@ a.attention-item:hover {
   margin: var(--space-4) 0;
 }
 
+.recovery-grid {
+  counter-reset: code;
+}
+
 .recovery-grid li {
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface-hover);
-  border: 1px solid var(--border-strong);
+  position: relative;
+  padding: var(--space-3);
+  background: var(--grad-mint);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   text-align: center;
+}
+
+.recovery-grid li::before {
+  counter-increment: code;
+  content: counter(code);
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--muted);
 }
 
 .recovery-grid code {
@@ -2495,7 +2659,7 @@ a.attention-item:hover {
 .kv.kv-single { grid-template-columns: minmax(0, 1fr); }       /* one key-value pair per row */
 .badge-group { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 .issue-list { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
-.auth-icon { display: inline-block; color: var(--accent); margin-bottom: var(--space-2); }
+.auth-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--space-3); border-radius: var(--radius); background: var(--grad-glow); color: var(--on-glow); box-shadow: var(--shadow-glow); }
 .noscript-note { padding: var(--space-4); }
 
 /* P4: text typed by people on detail pages (textBlock in ui.js): keep line breaks, wrap long words */

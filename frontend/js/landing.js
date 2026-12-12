@@ -40,7 +40,7 @@
       var spy = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) { if (en.isIntersecting && map[en.target.id]) mark(en.target.id); });
       }, { rootMargin: '-35% 0px -60% 0px' });
-      ['home', 'about', 'features', 'how-it-works', 'contact'].forEach(function (id) { var s = document.getElementById(id); if (s) spy.observe(s); });
+      ['home', 'features', 'how-it-works', 'roles', 'contact'].forEach(function (id) { var s = document.getElementById(id); if (s) spy.observe(s); });
     }
     mark('home');
 

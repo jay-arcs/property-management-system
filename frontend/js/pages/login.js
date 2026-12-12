@@ -1,5 +1,5 @@
 import { api, setCsrf } from '../api.js';
-import { h, alertBox, nextId, loading } from '../ui.js';
+import { h, alertBox, nextId, loading, passwordToggle } from '../ui.js';
 import { icon } from '../icons.js';
 import { qrBlock, recoveryCodesBlock } from '../mfaUi.js';
 import { authLayout } from '../authLayout.js';
@@ -34,7 +34,7 @@ export function renderLogin({ message, onSuccess }) {
       h('div', { class: 'field' }, h('label', { for: emailId }, 'Email address'),
         h('input', { id: emailId, name: 'email', type: 'email', autocomplete: 'username', required: true, value: lastEmail })),
       h('div', { class: 'field' }, h('label', { for: pwId }, 'Password'),
-        h('input', { id: pwId, name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
+        passwordToggle(h('input', { id: pwId, name: 'password', type: 'password', autocomplete: 'current-password', required: true }))),
       btn);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -56,8 +56,8 @@ export function renderLogin({ message, onSuccess }) {
       }
     });
     setCard(
-      h('h2', null, 'Sign in'),
-      h('p', { class: 'muted mb-5' }, 'Use the account provided by your administrator.'),
+      h('h2', null, 'Welcome back'),
+      h('p', { class: 'muted mb-5' }, 'Sign in with the account provided by your administrator.'),
       note ? alertBox('info', note) : null,
       form,
       h('p', { class: 'demo-note' }, 'Forgot your password? Ask an administrator to reset it for you.'),
