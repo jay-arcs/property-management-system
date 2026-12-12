@@ -110,7 +110,7 @@ async function renderDetail(ctx) {
       back: { href: listHref('/complaints'), label: 'Back to complaints' },
       breadcrumbs: [{ label: 'Complaints', href: listHref('/complaints') }, { label: c.title }] }),
     notes,
-    h('div', { class: 'card' }, h('dl', { class: 'kv' },
+    h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
       h('div', null, h('dt', null, 'Category'), h('dd', null, c.category)),
       staff ? h('div', null, h('dt', null, 'Tenant'), h('dd', null, c.tenant_name)) : null,
       h('div', null, h('dt', null, 'Filed'), h('dd', null, fmtDateTime(c.created_at))),

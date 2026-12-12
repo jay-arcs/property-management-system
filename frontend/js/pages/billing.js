@@ -1,6 +1,6 @@
 import { get, post, qs, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, buildForm, toast, money, fmtDate, fmtDateTime, nextId, alertBox, section,
-  localToday, monthLabel, actionButton, runAction, filterBar, isFiltered, resultsCount, listEmpty, tabNav, closeDialog } from '../ui.js';
+  localToday, monthLabel, actionButton, runAction, filterBar, isFiltered, resultsCount, listEmpty, tabNav, closeDialog, printButton } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 import { barChart } from '../charts.js';
@@ -66,7 +66,7 @@ async function billsTab(ctx, tab, q, page) {
     ], rows: res.data })
     : listEmpty({ filtered, total: res.total, path: '/billing', query: q, keep: { tab }, noun,
         title: `No ${noun[1]} yet`, text: tenant ? 'Your bills will appear here once they are issued.' : 'Bills will appear here once they are issued.' });
-  return h('div', null, filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+  return h('div', null, filters, listTools(resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), res.data.length),
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ ...q, tab, page: n })) }));
 }
 
@@ -94,14 +94,17 @@ async function paymentsTab(ctx, q, page) {
         title: 'No payments yet', text: tenant ? 'Payments recorded for your lease will appear here.' : 'Recorded payments will appear here.' });
   return h('div', null,
     acct ? alertBox('info', 'Payments here are recorded by accounting staff. They are not verified online. A mistake is fixed by reversing the payment and entering a new one.') : null,
-    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    filters, listTools(resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), res.data.length),
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ tab: 'payments', search: q.search, page: n })) }));
 }
+
+// Results line with a Print button beside it
+const listTools = (count, any) => (any ? h('div', { class: 'list-tools' }, count, printButton('Print list', 'sm')) : count);
 
 async function paymentDetails(p) {
   let d;
   try { d = (await get(`/api/payments/${p.payment_id}`)).data; } catch (e) { toast(e.message, 'error'); return; }
-  openDialog({ title: 'Payment details', actions: [h('button', { type: 'button', class: 'btn btn-secondary', onClick: closeDialog }, 'Close')],
+  openDialog({ title: 'Payment details', actions: [h('button', { type: 'button', class: 'btn btn-secondary', onClick: closeDialog }, 'Close'), printButton('Print receipt')],
     content: h('div', null,
       h('dl', { class: 'kv mb-4' },
         h('div', null, h('dt', null, 'Status'), h('dd', null, d.reversed_at ? statusBadge('Reversed') : statusBadge('Recorded'))),

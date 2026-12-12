@@ -56,7 +56,7 @@ async function renderDetail(ctx) {
       breadcrumbs: [{ label: 'Registrations', href: listHref('/admin/registrations') }, { label: r.reference_no }] }),
     r.status === 'Needs Correction' ? alertBox('info', 'Waiting for the applicant to correct and resubmit. They can do this from the public status page.') : null,
     r.status === 'Approved' ? alertBox('success', 'This registration was approved and the tenant account exists. Manage it in Users.') : null,
-    h('div', { class: 'card' }, h('dl', { class: 'kv' },
+    h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
       h('div', null, h('dt', null, 'Email'), h('dd', null, r.email)),
       h('div', null, h('dt', null, 'Phone'), h('dd', null, r.phone)),
       h('div', null, h('dt', null, 'Date of birth'), h('dd', null, fmtDate(r.birth_date))),

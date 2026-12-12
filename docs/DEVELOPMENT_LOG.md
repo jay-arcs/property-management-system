@@ -497,6 +497,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ## Redesign Phase 3: app shell and dashboards (2026-12-13)
 **Built:** sidebar on a subtle Midnight gradient with a Teal Glow current item; white top bar; account menu with role-coloured avatars (`avatar()`). Dashboards for all seven roles: Midnight welcome banner (avatar, date, greeting, top three actions), stat cards with coloured icon tiles and one Midnight highlight card, count-up numbers (S4), tinted attention alerts with a hover lift, Lagoon occupancy bar and collected bars (SVG gradient from CSS tokens `--lagoon-1`, `--lagoon-2`), role cards for the Administrator. Same data as before (no new requests). `.btn-light` moved to `app.css`.
+**Commit:** `55e2021` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** Phase 3 browser checklist 1 to 8 passed.
+
+---
+
+## Redesign Phase 4: module pages and print (2026-12-13)
+**Built:** summary cards on detail pages (`card-summary`), Teal Glow bar on section titles, timelines with a line and dots, buildings as cards, filter bar actions on the right, pager bar, Lagoon tab underline (S4), notice hover lift. Properties list shows property cards (photo placeholder, badges, address, buildings, units, occupancy bar) from the same list API. Print (S1): `printButton()`, Print summary on a lease, Print list on billing tabs, Print receipt in Payment details, `@media print` rules. New icons `mapPin` and `printer`. No API, validation or permission change.
 **Commit:** (by the owner)
 
 ---

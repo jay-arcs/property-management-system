@@ -125,6 +125,11 @@ export function loading(text) {
       h('div', { class: 'sk-rows' }, [1, 2, 3, 4, 5].map(() => sk('sk-row')))));
 }
 
+// Opens the browser's print dialog (print styles hide the menus and buttons)
+export function printButton(label = 'Print', size) {
+  return h('button', { type: 'button', class: `btn btn-secondary${size === 'sm' ? ' btn-sm' : ''}`, onClick: () => window.print() }, icon('printer', { size: 18 }), label);
+}
+
 // Wraps a password input with a Show / Hide button (changes only the input type)
 export function passwordToggle(input) {
   const btn = h('button', { type: 'button', class: 'icon-btn pw-toggle', 'aria-label': 'Show password', 'aria-pressed': 'false' }, icon('eye'));

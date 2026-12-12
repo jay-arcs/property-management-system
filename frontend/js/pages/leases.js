@@ -1,6 +1,6 @@
 import { get, post, put, qs, ApiError, getAll } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, confirmDialog, formDialog, toast, money, fmtDate, fmtDateTime, alertBox, section, listHref, rememberList,
-  actionButton, runAction, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
+  actionButton, runAction, textBlock, filterBar, isFiltered, resultsCount, listEmpty, printButton } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -98,9 +98,10 @@ async function renderDetail(ctx) {
     actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => requestAmendment(ctx, l) }, 'Request amendment'));
     if (isMgr) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => terminate(ctx, l) }, 'Terminate lease'));
   }
+  actions.push(printButton('Print summary'));
   if (!['Draft'].includes(l.status) && l.approved_at) notes.push(alertBox('info', 'This lease is approved and locked. Rent and end date can only change through an approved amendment.'));
 
-  const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
+  const info = h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
     role !== 'Tenant' ? h('div', null, h('dt', null, 'Tenant'), h('dd', null, l.tenant_name)) : null,
     h('div', null, h('dt', null, 'Unit'), h('dd', null, `${l.unit_number}, ${l.building}`)),
     h('div', null, h('dt', null, 'Property'), h('dd', null, l.property)),

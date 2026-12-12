@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Redesign Phase 4 (2026-12-13): module pages and print styles (sections 11, 12 and 12a).
 Redesign Phase 3 (2026-12-13): app shell and the seven dashboards (sections 5 and 8).
 Redesign Phase 2 (2026-12-13): landing page, sign-in, registration, MFA screens (CSS only) and the change-password meter (section 9).
 Redesign Phase 1 (2026-12-13): navy and teal gradient palette, Plus Jakarta Sans, 44px buttons, icon Back button, more-actions menu, avatars, icon tiles, skeleton loading, sticky table headers and the logo (sections 2, 3 and 3a).
@@ -227,7 +228,7 @@ Rules:
 ## 11. Detail pages (Phase 4)
 Every detail page uses the same order. Each module still shows only the fields that matter for it.
 1. **Header:** `pageHeader({ title, back, breadcrumbs, status, actions })`. The status badge sits beside the title (screen readers hear "Status: ..."). Actions are the buttons the role may use now.
-2. **Main facts:** a `.kv` list in a card.
+2. **Main facts:** a `.kv` list in a summary card (`card card-summary`: Lagoon bar on top, each fact with a light teal line on its left).
 3. **Long text:** `textBlock(title, text)` for descriptions, findings, notes and reasons. It returns nothing when the text is empty and keeps line breaks.
 4. **Related records** (contracts, units, responses, work notes), each in its own section with `.mt-8` between sections.
 5. **Activity history** last: `historyList(items, { emptyText, tenantView, labels, formatValue })`.
@@ -235,6 +236,7 @@ Every detail page uses the same order. Each module still shows only the fields t
 Rules:
 - `historyList` with `tenantView: true` shows only who acted (as the server labels it for tenants), what happened and the date. Never show tenants internal reasons, old and new values, or staff and administrative details.
 - Long names and text must wrap on phones (the CSS already does this for headers, `.kv`, timelines, text blocks and notices).
+- Look (Redesign Phase 4): section titles have a small Teal Glow bar; responses, work notes and history show as a timeline (teal line and dots); each building on a property is its own card.
 
 ## 12. List pages (Phase 4)
 Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
@@ -246,6 +248,12 @@ Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
   - otherwise the page's own "nothing yet" title and text, written for the role (for example tenant versus staff).
 - Only offer filters the API already supports. Missing filters are listed in `FUTURE_REQUIREMENTS.md` (FR-5).
 - On phones each filter field is full width and Apply and Reset share one row.
+- Look (Redesign Phase 4): the filter bar is a white card with Apply and Reset on the right; the pager is a white bar; tabs get a Lagoon underline that grows in (S4, off for reduced motion); notices lift on hover.
+- **Properties** show as cards instead of a table (`.prop-grid`, `.prop-card`): placeholder photo, type and status badges, name (the whole card opens the property), address, buildings, units and occupancy with a Lagoon bar (`.meter`, decorative; the text gives the value). Only fields the list API already returns.
+
+## 12a. Print (Redesign Phase 4, S1)
+- `printButton(label, size)` opens the browser's print dialog. Used for: the lease summary (lease detail page), the bill and payment lists (Billing, "Print list") and the payment receipt (Payment details dialog, "Print receipt").
+- `@media print` hides the sidebar, top bar, filters, tabs, pager, page and row actions, and adds a "Haven Property Management" line on top. An open dialog prints on its own (the receipt).
 
 ## 13. Feedback (Phase 4)
 - **Buttons that send a request** use `actionButton({ label, icon, kind, onClick })` or `runAction(fn, success, after)`: the button is marked busy (`aria-busy`, `aria-disabled`), a second click is ignored until the request ends, success shows a toast, failure shows an error toast.

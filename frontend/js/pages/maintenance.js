@@ -137,7 +137,7 @@ async function renderDetail(ctx) {
     if (await confirmDialog({ title: 'Cancel this request?', message: 'The maintenance team will no longer see it.', confirmLabel: 'Cancel request', danger: true })) await status('Cancelled', undefined, 'Request cancelled.');
   } }));
 
-  const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
+  const info = h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Priority'), h('dd', null, statusBadge(m.priority))),
     h('div', null, h('dt', null, isTenant ? 'Your urgency' : 'Urgency from the tenant'), h('dd', null, m.reported_urgency || '—')),
     h('div', null, h('dt', null, 'Category'), h('dd', null, m.category)),

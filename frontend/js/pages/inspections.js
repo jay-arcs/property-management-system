@@ -83,7 +83,7 @@ async function renderDetail(ctx) {
       back: { href: listHref('/inspections'), label: 'Back to inspections' },
       breadcrumbs: [{ label: 'Inspections', href: listHref('/inspections') }, { label: `Unit ${i.unit_number}` }] }),
     i.status === 'Completed' ? alertBox('info', 'This inspection is complete. Its findings are a permanent record.') : null,
-    h('div', { class: 'card' }, h('dl', { class: 'kv' },
+    h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
       h('div', null, h('dt', null, 'Scheduled for'), h('dd', null, fmtDate(i.scheduled_for))),
       h('div', null, h('dt', null, 'Inspector'), h('dd', null, i.inspector_name)), h('div', null, h('dt', null, 'Created'), h('dd', null, fmtDateTime(i.created_at)))),
       textBlock('Findings', i.findings),

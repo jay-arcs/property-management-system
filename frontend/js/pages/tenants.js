@@ -39,7 +39,7 @@ async function renderDetail(ctx) {
   ctx.setTitle(t.full_name);
   const dash = (v) => v || h('span', { class: 'muted' }, 'Not given');
 
-  const profile = h('div', { class: 'card' }, h('dl', { class: 'kv' },
+  const profile = h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Email'), h('dd', null, t.email)),
     h('div', null, h('dt', null, 'Phone'), h('dd', null, dash(t.phone))),
     h('div', null, h('dt', null, 'Birth date'), h('dd', null, t.birth_date ? fmtDate(t.birth_date) : dash(null))),

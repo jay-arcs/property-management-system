@@ -124,7 +124,7 @@ async function renderDetail(ctx) {
       back: { href: listHref('/applications'), label: 'Back to applications' },
       breadcrumbs: [{ label: 'Applications', href: listHref('/applications') }, { label: `Unit ${a.unit_number}` }] }),
     notes,
-    h('div', { class: 'card' }, h('dl', { class: 'kv' },
+    h('div', { class: 'card card-summary' }, h('dl', { class: 'kv' },
       staff ? h('div', null, h('dt', null, 'Applicant'), h('dd', null, `${a.applicant_name} (${a.applicant_email})`)) : null,
       h('div', null, h('dt', null, 'Move-in date'), h('dd', null, fmtDate(a.desired_start_date))),
       h('div', null, h('dt', null, 'Occupants'), h('dd', null, String(a.occupants))),

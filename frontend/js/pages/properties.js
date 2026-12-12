@@ -45,19 +45,7 @@ async function renderList(ctx) {
   ] });
   const filtered = isFiltered(q, ['search', 'type', 'archived']), noun = ['property', 'properties'];
   const addButton = (withIcon, label) => actionButton({ label, icon: withIcon ? 'plus' : null, kind: 'primary', onClick: () => addPropertyDialog((id) => go(`/properties/${id}`)) });
-  const table = res.data.length ? dataTable({
-    caption: 'Properties',
-    columns: [
-      { label: 'Property', render: (p) => h('span', { class: 'prop-name' },
-          h('img', { class: 'prop-thumb', src: PLACEHOLDER, width: '64', height: '40', alt: '', loading: 'lazy' }),
-          h('a', { href: `#/properties/${p.property_id}` }, p.name)) },
-      { label: 'Type', key: 'property_type' },
-      { label: 'Location', render: (p) => `${p.address_line}, ${p.city}` },
-      { label: 'Buildings', key: 'buildings', align: 'end' },
-      { label: 'Units', key: 'units', align: 'end' },
-      { label: 'Occupancy', align: 'end', render: (p) => (p.units ? `${p.occupied_units} of ${p.units} (${Math.round((p.occupied_units / p.units) * 100)}%)` : 'No units') },
-      { label: 'Status', render: (p) => (p.archived_at ? statusBadge('Archived') : statusBadge('Active')) },
-    ], rows: res.data })
+  const table = res.data.length ? propertyCards(res.data)
     : listEmpty({ filtered, total: res.total, path: '/properties', query: q, noun,
         title: 'No properties yet', text: isAdmin(ctx.user) ? 'Add a property, then choose its owner and manager.' : 'Properties you are given access to will appear here.',
         action: isAdmin(ctx.user) ? addButton(false, 'Add your first property') : null });
@@ -66,6 +54,25 @@ async function renderList(ctx) {
     pageHeader({ title: 'Properties', description: 'Buildings and units you can see.', actions: isAdmin(ctx.user) ? [addButton(true, 'Add property')] : [] }),
     filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), table,
     pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/properties' + qs({ ...q, page: n })) }));
+}
+
+// Property cards: photo area, name, address, status and the numbers the list already returns
+function propertyCards(rows) {
+  return h('ul', { class: 'prop-grid', 'aria-label': 'Properties' }, rows.map((p) => {
+    const pct = p.units ? Math.round((p.occupied_units / p.units) * 100) : 0;
+    return h('li', { class: 'prop-card' },
+      h('img', { class: 'prop-card-img', src: PLACEHOLDER, width: '400', height: '250', alt: '', loading: 'lazy' }),
+      h('div', { class: 'prop-card-body' },
+        h('div', { class: 'prop-card-tags' }, h('span', { class: 'badge badge-neutral' }, p.property_type), p.archived_at ? statusBadge('Archived') : statusBadge('Active')),
+        h('h2', { class: 'prop-card-title' }, h('a', { href: `#/properties/${p.property_id}` }, p.name)),
+        h('p', { class: 'prop-card-addr' }, icon('mapPin', { size: 16 }), `${p.address_line}, ${p.city}`),
+        h('dl', { class: 'prop-card-stats' },
+          h('div', null, h('dt', null, 'Buildings'), h('dd', null, String(p.buildings))),
+          h('div', null, h('dt', null, 'Units'), h('dd', null, String(p.units))),
+          h('div', null, h('dt', null, 'Occupied'), h('dd', null, p.units ? `${pct}%` : '—'))),
+        h('div', { class: 'meter', 'aria-hidden': 'true' }, h('span', { style: `width: ${pct}%` })),
+        h('p', { class: 'prop-card-occ' }, p.units ? `${p.occupied_units} of ${p.units} units occupied` : 'No units yet')));
+  }));
 }
 
 // Administrator only. Also used by the Property access page (admin.js). onCreated receives the new property id.
@@ -103,7 +110,7 @@ async function renderDetail(ctx) {
   if (isAdmin(ctx.user) && !p.archived_at) actions.push(actionButton({ label: 'Archive', icon: 'archive', onClick: () => archiveProperty(ctx, p) }));
   if (isAdmin(ctx.user) && p.archived_at) actions.push(actionButton({ label: 'Restore', icon: 'refresh', kind: 'primary', onClick: () => restoreProperty(ctx, p) }));
 
-  const info = h('div', { class: 'card prop-overview' },
+  const info = h('div', { class: 'card card-summary prop-overview' },
     h('figure', { class: 'prop-figure' },
       h('img', { src: PLACEHOLDER, width: '800', height: '500', alt: '' }),
       h('figcaption', null, 'No photo yet')),
