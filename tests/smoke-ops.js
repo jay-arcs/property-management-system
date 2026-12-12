@@ -1,10 +1,10 @@
 const { client, check, summary, iso, has, readAll } = require('./helpers');
 
 (async () => {
-  const tenant1 = client(), tenant2 = client(), manager = client(), leasing = client(), maint = client(), acct = client();
+  const tenant1 = client(), tenant2 = client(), manager = client(), leasing = client(), maint = client(), acct = client(), admin = client();
   await Promise.all([
     tenant1.login('tenant1@demo.test'), tenant2.login('tenant2@demo.test'), manager.login('manager@demo.test'),
-    leasing.login('leasing@demo.test'), maint.login('maint@demo.test'), acct.login('accountant@demo.test'),
+    leasing.login('leasing@demo.test'), maint.login('maint@demo.test'), acct.login('accountant@demo.test'), admin.login('admin@demo.test'),
   ]);
   const uniq = Date.now() % 1000000;
 
@@ -43,7 +43,11 @@ const { client, check, summary, iso, has, readAll } = require('./helpers');
   check('unassigned staff list excludes request', r.status === 200 && !has(r.data.data, 'request_id', R), r.status);
 
   console.log('Maintenance: assignment and work');
-  r = await manager.call('GET', '/api/maintenance/staff');
+  // Maintenance staff must be assigned to the property before they can get its jobs or inspections.
+  const PID = (await manager.call('GET', `/api/maintenance/${R}`)).data.data.property_id;
+  r = await admin.call('POST', '/api/admin/property-staff', { user_id: maintId, property_id: PID });
+  check('setup: maintenance staff assigned to the property', r.status === 201 || r.status === 200, r.status + JSON.stringify(r.data));
+  r = await manager.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
   check('manager lists assignable staff', r.status === 200 && has(r.data.data, 'user_id', maintId), r.status);
   r = await tenant1.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId });
   check('tenant cannot assign (403)', r.status === 403, r.status);

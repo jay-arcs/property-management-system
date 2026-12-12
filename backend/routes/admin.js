@@ -13,7 +13,7 @@ const { sendTempPassword } = require('../services/mailer');
 const router = express.Router();
 const ADMIN = 'Administrator';
 const ROLE_NAMES = ['Administrator', 'Property Owner', 'Property Manager', 'Tenant', 'Maintenance Staff', 'Leasing Officer', 'Accountant'];
-const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant'];
+const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant', 'Maintenance Staff'];
 const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
 const notFound = (res) => res.status(404).json({ error: 'Not found.' });
@@ -238,7 +238,7 @@ router.post('/admin/property-staff', async (req, res, next) => {
     const { values: v, errors } = validate(req.body, assignRules);
     if (errors.length) return bad(res, errors);
     const u = await loadUser(v.user_id);
-    if (!u || !u.is_active || !STAFF_ROLES.includes(u.role)) return bad(res, ['Only active property managers, leasing officers and accountants can be assigned to properties.']);
+    if (!u || !u.is_active || !STAFF_ROLES.includes(u.role)) return bad(res, ['Only active property managers, leasing officers, accountants and maintenance staff can be assigned to properties.']);
     const p = await pool.query('SELECT 1 FROM properties WHERE property_id = $1 AND archived_at IS NULL', [v.property_id]);
     if (!p.rowCount) return notFound(res);
     const r = await pool.query('INSERT INTO property_staff (user_id, property_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [v.user_id, v.property_id]);
@@ -285,18 +285,19 @@ router.get('/admin/property-access', async (req, res, next) => {
        ORDER BY p.name`);
     const data = r.rows.map((p) => {
       const active = (role) => p.staff.filter((x) => x.role === role && x.is_active);
-      const managers = active('Property Manager'), leasing = active('Leasing Officer'), accountants = active('Accountant');
+      const managers = active('Property Manager'), leasing = active('Leasing Officer'), accountants = active('Accountant'), maintenance = active('Maintenance Staff');
       const issues = [];
       if (!p.owner_user_id) issues.push('No owner');
       else if (!p.owner_valid) issues.push('Owner account is inactive or no longer a Property Owner');
       if (!managers.length) issues.push('No active manager: not open for applications');
       if (!leasing.length) issues.push('No leasing officer');
       if (!accountants.length) issues.push('No accountant');
+      if (!maintenance.length) issues.push('No maintenance staff');
       if (p.staff.some((x) => !x.is_active)) issues.push('Inactive staff still assigned');
       if (p.staff.some((x) => x.is_active && !STAFF_ROLES.includes(x.role))) issues.push('Assigned person no longer has a staff role');
       return { property_id: p.property_id, name: p.name, city: p.city, property_type: p.property_type,
                owner_user_id: p.owner_user_id, owner_name: p.owner_name, owner_valid: !!p.owner_valid,
-               managers, leasing_officers: leasing, accountants, open_for_applications: managers.length > 0, issues };
+               managers, leasing_officers: leasing, accountants, maintenance, open_for_applications: managers.length > 0, issues };
     });
     // Properties that need attention first, then by name.
     data.sort((a, b) => (b.issues.length > 0) - (a.issues.length > 0) || a.name.localeCompare(b.name));

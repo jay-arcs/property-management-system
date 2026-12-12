@@ -3,7 +3,7 @@ const pool = require('../db/pool');
 const { audit } = require('../services/audit');
 const { notifySafe } = require('../services/notify');
 const { requireRole } = require('../middleware/auth');
-const { propertyFilter, loadVisibleUnit } = require('../services/access');
+const { propertyFilter, loadVisibleUnit, loadVisibleProperty } = require('../services/access');
 const { validate, paging, toId } = require('../validators/common');
 
 const router = express.Router();
@@ -153,14 +153,19 @@ router.post('/maintenance', requireRole(TENANT, MANAGER), async (req, res, next)
   } catch (e) { next(e); }
 });
 
-// Assignable staff (managers only)
+// Assignable staff: active maintenance staff assigned to the property (managers of that property only)
 router.get('/maintenance/staff', requireRole(MANAGER), async (req, res, next) => {
   try {
+    const pid = toId(req.query.propertyId);
+    if (!pid) return bad(res, ['propertyId is required.']);
+    if (!(await loadVisibleProperty(me(req), pid))) return notFound(res);
     const r = await pool.query(
       `SELECT u.user_id, u.full_name, u.email,
          (SELECT COUNT(*) FROM maintenance_assignments ma JOIN maintenance_requests mr ON mr.request_id = ma.request_id
            WHERE ma.staff_user_id = u.user_id AND ma.is_current AND mr.status IN ('Assigned','In Progress'))::int AS open_jobs
-       FROM users u JOIN roles r ON r.role_id = u.role_id WHERE r.name = 'Maintenance Staff' AND u.is_active ORDER BY u.full_name`);
+       FROM users u JOIN roles r ON r.role_id = u.role_id
+       JOIN property_staff ps ON ps.user_id = u.user_id AND ps.property_id = $1
+       WHERE r.name = 'Maintenance Staff' AND u.is_active ORDER BY u.full_name`, [pid]);
     res.json({ data: r.rows });
   } catch (e) { next(e); }
 });
@@ -308,8 +313,10 @@ router.post('/maintenance/:id/assign', requireRole(MANAGER), async (req, res, ne
     if (!m) return notFound(res);
     if (!OPEN.includes(m.status)) return res.status(409).json({ error: 'Completed or cancelled requests cannot be assigned.' });
     const staff = await pool.query(
-      `SELECT u.full_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = $1 AND r.name = 'Maintenance Staff' AND u.is_active`, [v.staff_user_id]);
-    if (!staff.rowCount) return bad(res, ['The selected user is not an active maintenance staff member.']);
+      `SELECT u.full_name FROM users u JOIN roles r ON r.role_id = u.role_id
+       JOIN property_staff ps ON ps.user_id = u.user_id AND ps.property_id = $2
+       WHERE u.user_id = $1 AND r.name = 'Maintenance Staff' AND u.is_active`, [v.staff_user_id, m.property_id]);
+    if (!staff.rowCount) return bad(res, ['The selected person is not an active maintenance staff member of this property.']);
     if (m.assigned_to && String(m.assigned_to) === String(v.staff_user_id)) return res.status(409).json({ error: 'This request is already assigned to that person.' });
     const out = await withTx(async (c) => {
       const cur = (await c.query('SELECT status FROM maintenance_requests WHERE request_id = $1 FOR UPDATE', [req.recordId])).rows[0];
@@ -424,12 +431,12 @@ async function loadInspectionHistory(id) {
      WHERE rh.inspection_id = $1 ORDER BY rh.created_at, rh.history_id`, [id]);
   return r.rows;
 }
-// Who may inspect a unit: any active maintenance staff member, or an active manager assigned to the unit's property.
+// Who may inspect a unit: an active maintenance staff member or manager assigned to the unit's property.
 async function inspectorAllowed(inspectorId, propertyId) {
   const r = await pool.query(
     `SELECT u.full_name FROM users u JOIN roles r ON r.role_id = u.role_id
-     WHERE u.user_id = $1 AND u.is_active AND (r.name = 'Maintenance Staff'
-       OR (r.name = 'Property Manager' AND EXISTS (SELECT 1 FROM property_staff ps WHERE ps.user_id = u.user_id AND ps.property_id = $2)))`,
+     WHERE u.user_id = $1 AND u.is_active AND r.name IN ('Maintenance Staff', 'Property Manager')
+       AND EXISTS (SELECT 1 FROM property_staff ps WHERE ps.user_id = u.user_id AND ps.property_id = $2)`,
     [inspectorId, propertyId]);
   return r.rows[0] || null;
 }
@@ -451,7 +458,7 @@ router.post('/inspections', requireRole(MANAGER), async (req, res, next) => {
     const unit = await loadVisibleUnit(me(req), v.unit_id);
     if (!unit) return notFound(res);
     const insp = await inspectorAllowed(v.inspector_id, unit.property_id);
-    if (!insp) return bad(res, ['The inspector must be maintenance staff or a manager of this property.']);
+    if (!insp) return bad(res, ['The inspector must be maintenance staff or a manager assigned to this property.']);
     const r = await withTx(async (c) => {
       const ins = await c.query(
         `INSERT INTO inspections (unit_id, inspector_id, scheduled_for, created_by) VALUES ($1,$2,$3,$4) RETURNING inspection_id, status`,
@@ -549,8 +556,11 @@ router.put('/inspections/:id', requireRole(MANAGER), async (req, res, next) => {
     if (errors.length) return bad(res, errors);
     const i = await loadInspection(me(req), req.recordId);
     if (!i) return notFound(res);
-    const insp = await inspectorAllowed(v.inspector_id, i.property_id);
-    if (!insp) return bad(res, ['The inspector must be maintenance staff or a manager of this property.']);
+    if (i.status !== 'Scheduled') return res.status(409).json({ error: 'Only scheduled inspections can be rescheduled. Completed and cancelled inspections are locked.' });
+    // Keeping the current inspector is allowed even if they were later removed from the property.
+    const sameInspector = String(v.inspector_id) === String(i.inspector_id);
+    const insp = sameInspector ? null : await inspectorAllowed(v.inspector_id, i.property_id);
+    if (!sameInspector && !insp) return bad(res, ['The inspector must be maintenance staff or a manager assigned to this property.']);
     const out = await withTx(async (c) => {
       const cur = (await c.query(
         `SELECT i.status, i.scheduled_for::text AS scheduled_for, i.inspector_id, u.full_name AS inspector_name
@@ -559,6 +569,7 @@ router.put('/inspections/:id', requireRole(MANAGER), async (req, res, next) => {
       const dateChanged = cur.scheduled_for !== v.scheduled_for;
       const inspectorChanged = String(cur.inspector_id) !== String(v.inspector_id);
       if (!dateChanged && !inspectorChanged) throw httpErr(409, 'Nothing changed: choose a different date or inspector.');
+      if (inspectorChanged && !insp) throw httpErr(409, 'This inspection was changed by someone else. Reload the page and try again.');
       await c.query('UPDATE inspections SET scheduled_for = $1, inspector_id = $2 WHERE inspection_id = $3', [v.scheduled_for, v.inspector_id, req.recordId]);
       const changes = {};
       if (dateChanged) changes.scheduled_for = { from: cur.scheduled_for, to: v.scheduled_for };

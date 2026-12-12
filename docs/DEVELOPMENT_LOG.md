@@ -470,5 +470,15 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Maintenance staff per property (2026-12-13)
+**Why:** suggested by the owner: with many maintenance accounts, a manager should only see the maintenance staff of the property.
+**Built:** the Administrator can assign Maintenance Staff to a property (Property access, new Maintenance column; "No maintenance staff" shows as an issue but does not close applications). `GET /api/maintenance/staff` now needs `propertyId` and lists only that property's active maintenance staff; assigning a request and choosing an inspector are refused for anyone not assigned to the property. Keeping the current inspector is allowed even after removal; open jobs stay with the person. The schedule dialog refills the inspector list when the unit changes (`onChange` option in `buildForm`). No database change.
+**Also (owner's professor):** the top "Assign staff" button on Property access was removed, and the row's Assign staff dialog no longer asks for the property.
+**Tests:** `smoke-maintenance`, `smoke-ops`, `smoke-p2` and `smoke-e2e` assign the maintenance account to the property first; new checks for refusals before assignment and after removal. `smoke-property-access` expects the new `maintenance` field. Reschedule now answers "locked" (409) before checking the inspector.
+**Test result (owner-reported):** `run-all --mfa` all 18 passed; browser checks 1 to 4 passed (removal with open jobs is allowed, as planned).
+**Commit:** (by the owner)
+
+---
+
 ## Next
 Final checks and the demonstration.

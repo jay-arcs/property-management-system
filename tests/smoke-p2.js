@@ -27,7 +27,7 @@ const { client, check, summary, iso, has } = require('./helpers');
   const offered = async (unitId) => has((await allRows(tenant2, '/api/available-units')).rows, 'unit_id', unitId);
 
   // Everything the clean-up block must undo.
-  let pid = null, leaseId = null, leaseActive = false, appId = null, inspId = null, billId = null, noticeId = null;
+  let pid = null, leaseId = null, leaseActive = false, appId = null, inspId = null, inspId2 = null, billId = null, noticeId = null, maintAssigned = false;
   const archivedByTest = new Set();
 
   try {
@@ -129,6 +129,16 @@ const { client, check, summary, iso, has } = require('./helpers');
     // ======================= 5. inspection reschedule =======================
     console.log('Inspection reschedule');
     r = await manager.call('POST', '/api/inspections', { unit_id: UA, inspector_id: maintUser.id, scheduled_for: iso(3) });
+    check('maintenance staff not assigned to the property cannot inspect (400)', r.status === 400, r.status + JSON.stringify(r.data));
+    r = await admin.call('POST', '/api/admin/property-staff', { user_id: maintUser.id, property_id: pid });
+    check('admin assigns maintenance staff to the property (201)', r.status === 201, r.status + JSON.stringify(r.data));
+    maintAssigned = r.status === 201;
+    r = await manager.call('GET', `/api/admin/property-access`);
+    check('manager cannot read the property access summary (403)', r.status === 403, r.status);
+    r = await admin.call('GET', '/api/admin/property-access');
+    const pRow = r.status === 200 ? r.data.data.find((p) => Number(p.property_id) === Number(pid)) : null;
+    check('property access shows the maintenance staff', !!pRow && has(pRow.maintenance, 'user_id', maintUser.id) && !pRow.issues.includes('No maintenance staff'), JSON.stringify(pRow));
+    r = await manager.call('POST', '/api/inspections', { unit_id: UA, inspector_id: maintUser.id, scheduled_for: iso(3) });
     check('manager schedules an inspection (201)', r.status === 201, r.status + JSON.stringify(r.data));
     inspId = r.data.data && r.data.data.inspection_id;
     r = await manager.call('PUT', `/api/inspections/${inspId}`, { scheduled_for: iso(5), inspector_id: mgrUser.id });
@@ -150,6 +160,18 @@ const { client, check, summary, iso, has } = require('./helpers');
     check('history keeps old and new inspector', !!resch && resch.changes.inspector && resch.changes.inspector.from === maintUser.name && resch.changes.inspector.to === mgrUser.name, JSON.stringify(resch));
     check('history keeps the reason and the acting user', !!resch && resch.reason === 'P2 test: inspector on leave' && resch.actor_name === mgrUser.name, JSON.stringify(resch));
     check('detail shows the new date and inspector', r.status === 200 && r.data.data.scheduled_for === iso(5) && Number(r.data.data.inspector_id) === Number(mgrUser.id), JSON.stringify(r.data && r.data.data));
+    r = await manager.call('POST', '/api/inspections', { unit_id: UA, inspector_id: maintUser.id, scheduled_for: iso(7) });
+    check('a second inspection with the maintenance staff (201)', r.status === 201, r.status + JSON.stringify(r.data));
+    inspId2 = r.data.data && r.data.data.inspection_id;
+    r = await admin.call('DELETE', '/api/admin/property-staff', { user_id: maintUser.id, property_id: pid });
+    check('admin removes the maintenance staff from the property (200)', r.status === 200, r.status);
+    maintAssigned = r.status !== 200;
+    r = await manager.call('PUT', `/api/inspections/${inspId}`, { scheduled_for: iso(5), inspector_id: maintUser.id, reason: 'Test' });
+    check('a removed staff member cannot be chosen as the new inspector (400)', r.status === 400, r.status + JSON.stringify(r.data));
+    r = await manager.call('PUT', `/api/inspections/${inspId2}`, { scheduled_for: iso(8), inspector_id: maintUser.id, reason: 'P2 test: date only' });
+    check('an inspection they already have keeps them when only the date changes (200)', r.status === 200 && r.data.date_changed && !r.data.inspector_changed, r.status + JSON.stringify(r.data));
+    r = await manager.call('POST', `/api/inspections/${inspId2}/cancel`, { reason: 'P2 test clean-up' });
+    check('the second inspection is cancelled (200)', r.status === 200, r.status);
     r = await manager.call('POST', `/api/inspections/${inspId}/cancel`, { reason: 'P2 test clean-up' });
     check('manager cancels the inspection (200)', r.status === 200, r.status);
     r = await manager.call('PUT', `/api/inspections/${inspId}`, { scheduled_for: iso(6), inspector_id: maintUser.id, reason: 'Test' });
@@ -228,6 +250,7 @@ const { client, check, summary, iso, has } = require('./helpers');
     if (noticeId) await step('mark the test notice read for tenant1', () => tenant1.call('POST', `/api/notices/${noticeId}/read`));
     if (billId) await step('void the test bill', () => acct.call('POST', `/api/rent-bills/${billId}/void`, { reason: 'P2 test clean-up' }));
     if (inspId) await step('cancel the test inspection', () => manager.call('POST', `/api/inspections/${inspId}/cancel`, { reason: 'P2 test clean-up' }));
+    if (inspId2) await step('cancel the second test inspection', () => manager.call('POST', `/api/inspections/${inspId2}/cancel`, { reason: 'P2 test clean-up' }));
     if (appId) await step('withdraw the test application', () => tenant1.call('POST', `/api/applications/${appId}/withdraw`));
     if (leaseId && leaseActive) await step('terminate the test lease', () => manager.call('POST', `/api/leases/${leaseId}/terminate`, { reason: 'P2 test clean-up' }));
     if (pid) {
@@ -236,6 +259,7 @@ const { client, check, summary, iso, has } = require('./helpers');
       if (arch && arch.status === 409 && !/already archived/i.test(JSON.stringify(arch.data))) console.log(`  CLEAN-UP FAILED: archive the test property (${JSON.stringify(arch.data)})`);
       await step('remove the accountant', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: acctUser.id, property_id: pid }));
       await step('remove the leasing officer', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: leasingUser.id, property_id: pid }));
+      if (maintAssigned) await step('remove the maintenance staff', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: maintUser.id, property_id: pid }));
       await step('remove the manager', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: mgrUser.id, property_id: pid }));
     }
     if (leaseId && leaseActive) console.log('  NOTE: the test lease could not be terminated; it stays on the archived-attempt test property.');

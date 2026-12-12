@@ -11,7 +11,7 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 |---|---|---|---|---|---|---|---|
 | Create users, change roles, deactivate, unlock, reset password/MFA | Y | | | | | | |
 | System settings, audit log | Y | | | | | | |
-| Assign staff to properties | Y | | | | | | |
+| Assign staff to properties (managers, leasing officers, accountants, maintenance staff) | Y | | | | | | |
 | Property access overview (owners, staff, readiness; no tenant or financial data) | Y | | | | | | |
 | Set, change or clear a property's owner | Y | | | | | | |
 | Add a property (optionally choose its owner and a first manager) | Y | | | | | | |
@@ -46,7 +46,7 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Overdue report (balances, no payment detail) | | | Assigned | | Assigned | | |
 | Report maintenance problem | | | Assigned | | | | Own leased unit |
 | View maintenance requests | | | Assigned | | | Assigned jobs | Own |
-| Assign request to staff | | | Assigned | | | | |
+| Assign request to staff (only maintenance staff assigned to the request's property) | | | Assigned | | | | |
 | Start work and complete job | | | | | | Assigned jobs | |
 | Add internal work note | | | Assigned | | | Assigned jobs | |
 | Edit request details | | | Assigned (reason needed once In Progress) | | | | Own, while Pending |
@@ -59,7 +59,7 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | Respond to complaint | | | Assigned | Assigned | | | |
 | Assign complaint | | | Assigned | | | | |
 | Resolve complaint | | | Assigned | Only if assigned to them | | | |
-| Schedule and cancel inspection | | | Assigned | | | | |
+| Schedule and cancel inspection (inspector: a manager or maintenance staff member assigned to the property) | | | Assigned | | | | |
 | Reschedule inspection (date and/or inspector, reason required, only while Scheduled) | | | Assigned | | | | |
 | Record inspection findings | | | Assigned | | | Own (as inspector) | |
 | Send notices (to all active tenants of a property, or to one tenant with an Active lease) | | | Assigned | | | | |
@@ -97,7 +97,7 @@ The Administrator can read and decide on **tenant registration records only**. A
 - Applications: the unit and the applicant can never be changed. Staff never change the applicant's remarks. Approved applications are locked except for cancellation, which is refused once any lease exists. Rejected, Withdrawn and Cancelled applications are locked for everyone (also enforced by database triggers). The tenant sees the cancellation reason but not which staff member released the unit, and never sees staff reasons or old and new values in the history. The Administrator, Owner, Accountant and Maintenance Staff still have no access to applications.
 
 ## 7. Property access (P1 and P1b, implemented)
-- Owners see only properties where they are the recorded owner; Owner A never sees Owner B's properties. Managers, leasing officers and accountants see only properties they are assigned to. Maintenance staff see no property list, only the unit and property names on jobs and inspections assigned to them.
+- Owners see only properties where they are the recorded owner; Owner A never sees Owner B's properties. Managers, leasing officers and accountants see only properties they are assigned to. Maintenance staff see no property list, only the unit and property names on jobs and inspections assigned to them. Assigning maintenance staff to a property gives them no extra access: it only decides which managers can give them jobs and inspections there. Jobs and inspections they already have stay with them if they are removed from the property.
 - A property is **open for applications** when it is not archived and has at least one assigned, active Property Manager. Otherwise its units are hidden from tenants and applications are refused (409). Existing applications are never changed. A missing leasing officer or accountant is shown as a warning on the Property access page.
 - Changing ownership, assignments and readiness is audited (`PROPERTY_OWNER_CHANGED`, `PROPERTY_STAFF_ASSIGNED`, `PROPERTY_STAFF_REMOVED`; refused owner changes as `ACCESS_DENIED`). Owner notices name only the property and city.
 

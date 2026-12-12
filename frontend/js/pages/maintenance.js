@@ -163,8 +163,8 @@ async function renderDetail(ctx) {
 
 async function assign(ctx, m) {
   let staff;
-  try { staff = (await get('/api/maintenance/staff')).data; } catch (e) { toast(e.message, 'error'); return; }
-  if (!staff.length) { toast('There are no active maintenance staff to assign.', 'error'); return; }
+  try { staff = (await get('/api/maintenance/staff' + qs({ propertyId: m.property_id }))).data; } catch (e) { toast(e.message, 'error'); return; }
+  if (!staff.length) { toast(`No maintenance staff are assigned to ${m.property}. Ask the Administrator to assign maintenance staff to this property.`, 'error'); return; }
   formDialog({
     title: m.assigned_to ? 'Reassign request' : 'Assign request', submitLabel: 'Assign',
     intro: m.status === 'In Progress' ? 'The work has already started, so the request stays In Progress with the new person.' : null,

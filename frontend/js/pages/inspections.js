@@ -33,17 +33,34 @@ async function renderList(ctx) {
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/inspections' + qs({ ...q, page: n })) }));
 }
 
+// "Me" plus the maintenance staff of one property.
+const inspectorOptions = (user, staff) => [{ value: String(user.id), label: `Me (${user.name})` },
+  ...staff.map((s) => ({ value: String(s.user_id), label: `${s.full_name} (maintenance)` }))];
+const staffOf = async (propertyId) => (await get('/api/maintenance/staff' + qs({ propertyId }))).data;
+
 async function schedule(ctx) {
-  let units, staff;
-  try { [units, staff] = await Promise.all([getAll('/api/units'), get('/api/maintenance/staff')]); } catch (e) { toast(e.message, 'error'); return; }
+  let units;
+  try { units = await getAll('/api/units'); } catch (e) { toast(e.message, 'error'); return; }
   if (!units.data.length) { toast('There are no units to inspect.', 'error'); return; }
-  const inspectors = [{ value: ctx.user.id, label: `Me (${ctx.user.name})` }, ...staff.data.map((s) => ({ value: s.user_id, label: `${s.full_name} (maintenance)` }))];
+  let latest = 0;
+  // The inspector list follows the chosen unit's property.
+  const onUnit = async (unitId, inputs) => {
+    const sel = inputs.inspector_id, keep = sel.value, ticket = ++latest;
+    const unit = units.data.find((u) => String(u.unit_id) === unitId);
+    let staff = [];
+    if (unit) { try { staff = await staffOf(unit.property_id); } catch (e) { toast(e.message, 'error'); } }
+    if (ticket !== latest) return;
+    const opts = inspectorOptions(ctx.user, staff);
+    sel.replaceChildren(...opts.map((o) => h('option', { value: o.value }, o.label)));
+    if (opts.some((o) => o.value === keep)) sel.value = keep;
+  };
   formDialog({
     title: 'Schedule inspection', submitLabel: 'Schedule',
     intro: 'The inspector, and the tenant if the unit is occupied, are notified.',
     fields: [
-      { name: 'unit_id', label: 'Unit', type: 'select', required: true, placeholder: 'Choose a unit', options: units.data.map((u) => ({ value: u.unit_id, label: `${u.property}, ${u.building}, unit ${u.unit_number}` })) },
-      { name: 'inspector_id', label: 'Inspector', type: 'select', required: true, options: inspectors },
+      { name: 'unit_id', label: 'Unit', type: 'select', required: true, placeholder: 'Choose a unit', onChange: onUnit, options: units.data.map((u) => ({ value: u.unit_id, label: `${u.property}, ${u.building}, unit ${u.unit_number}` })) },
+      { name: 'inspector_id', label: 'Inspector', type: 'select', required: true, options: inspectorOptions(ctx.user, []),
+        hint: 'Choose the unit first: only the maintenance staff of its property are listed.' },
       { name: 'scheduled_for', label: 'Date', type: 'date', required: true, min: today() },
     ],
     onSubmit: async (v) => { const r = await post('/api/inspections', v); toast('Inspection scheduled.'); go(`/inspections/${r.data.inspection_id}`); },
@@ -82,8 +99,8 @@ const shown = (v) => (v === null || v === undefined || v === '' ? 'none' : Strin
 // Manager only, while Scheduled. Reason required. The server records old and new date and inspector in the history.
 async function reschedule(ctx, i) {
   let staff;
-  try { staff = await get('/api/maintenance/staff'); } catch (e) { toast(e.message, 'error'); return; }
-  const inspectors = [{ value: String(ctx.user.id), label: `Me (${ctx.user.name})` }, ...staff.data.map((s) => ({ value: String(s.user_id), label: `${s.full_name} (maintenance)` }))];
+  try { staff = await staffOf(i.property_id); } catch (e) { toast(e.message, 'error'); return; }
+  const inspectors = inspectorOptions(ctx.user, staff);
   if (!inspectors.some((o) => o.value === String(i.inspector_id))) inspectors.push({ value: String(i.inspector_id), label: `${i.inspector_name} (current)` });
   formDialog({
     title: `Reschedule inspection of unit ${i.unit_number}`, submitLabel: 'Save changes',

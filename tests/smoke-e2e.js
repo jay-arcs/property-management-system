@@ -24,7 +24,7 @@ const { client, check, summary, iso, has, readAll, takeTempPassword } = require(
     let r = await admin.call('POST', '/api/properties', { name: 'E2E test ' + uniq, address_line: `${uniq} Story Lane`, city: 'Demo City', property_type: 'Apartment', manager_user_id: mgrUser.id });
     if (r.status !== 201) throw new Error('Could not create the test property: ' + r.status + JSON.stringify(r.data));
     pid = r.data.data.property_id;
-    for (const [u, label] of [[leasingUser, 'leasing officer'], [acctUser, 'accountant']]) {
+    for (const [u, label] of [[leasingUser, 'leasing officer'], [acctUser, 'accountant'], [maintUser, 'maintenance staff']]) {
       r = await admin.call('POST', '/api/admin/property-staff', { user_id: u.id, property_id: pid });
       if (r.status !== 201) throw new Error(`Could not assign the ${label}: ${r.status}`);
     }
@@ -222,6 +222,7 @@ const { client, check, summary, iso, has, readAll, takeTempPassword } = require(
       if (arch && arch.status === 409 && !/already archived/i.test(JSON.stringify(arch.data))) console.log(`  CLEAN-UP FAILED: archive the test property (${JSON.stringify(arch.data)})`);
       await step('remove the accountant', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: acctUser.id, property_id: pid }));
       await step('remove the leasing officer', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: leasingUser.id, property_id: pid }));
+      await step('remove the maintenance staff', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: maintUser.id, property_id: pid }));
       await step('remove the manager', () => admin.call('DELETE', '/api/admin/property-staff', { user_id: mgrUser.id, property_id: pid }));
     }
     if (tenantUserId) await step('deactivate the test tenant account', () => admin.call('POST', `/api/admin/users/${tenantUserId}/deactivate`));

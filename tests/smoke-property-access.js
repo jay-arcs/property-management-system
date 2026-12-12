@@ -133,10 +133,10 @@ const { client, check, summary, iso, has, takeTempPassword } = require('./helper
     check('access summary lists the property with its gaps', !!row && row.open_for_applications === true
       && row.issues.includes('No owner') && row.issues.includes('No leasing officer') && row.issues.includes('No accountant'), JSON.stringify(row));
     // Exactly these fields, nothing else (so no tenant, lease, application, money or email data can slip in).
-    const ROW_KEYS = 'accountants,city,issues,leasing_officers,managers,name,open_for_applications,owner_name,owner_user_id,owner_valid,property_id,property_type';
+    const ROW_KEYS = 'accountants,city,issues,leasing_officers,maintenance,managers,name,open_for_applications,owner_name,owner_user_id,owner_valid,property_id,property_type';
     const STAFF_KEYS = 'full_name,is_active,role,user_id';
     const rowKeys = row ? Object.keys(row).sort().join(',') : '';
-    const staffKeys = row ? [...new Set([...row.managers, ...row.leasing_officers, ...row.accountants].map((x) => Object.keys(x).sort().join(',')))] : [];
+    const staffKeys = row ? [...new Set([...row.managers, ...row.leasing_officers, ...row.accountants, ...row.maintenance].map((x) => Object.keys(x).sort().join(',')))] : [];
     check('access summary has only property, owner and staff fields', rowKeys === ROW_KEYS && staffKeys.every((k) => k === STAFF_KEYS), rowKeys + ' ' + staffKeys.join('|'));
     r = await manager.call('GET', '/api/admin/property-access');
     check('non-admin cannot read the access summary (403)', r.status === 403, r.status);

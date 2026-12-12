@@ -362,6 +362,8 @@ export function buildForm(fields, initial = {}) {
       input = h('input', { ...common, type: f.type || 'text', autocomplete: f.autocomplete || 'off', min: f.min, max: f.max, step: f.step, maxlength: f.maxlength, minlength: f.minlength });
     }
     if (f.type !== 'file' && initial[f.name] !== undefined && initial[f.name] !== null) input.value = initial[f.name];
+    // Optional: react to a change (for example, refill another select)
+    if (f.onChange) input.addEventListener('change', () => f.onChange(input.value, inputs));
     inputs[f.name] = input;
     errEls[f.name] = h('p', { class: 'field-error', id: errId, hidden: true });
     return h('div', { class: 'field' },

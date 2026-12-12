@@ -89,6 +89,23 @@ const { client, check, summary, iso, has, readAll, takeTempPassword } = require(
   r = await manager.call('PUT', `/api/maintenance/${R}`, { title: 'Kitchen sink leak: pipe under sink ' + uniq, category: 'Plumbing', description: 'Water under the sink, now dripping fast', priority: 'High' });
   check('manager edits the title while Pending without a reason (200)', r.status === 200, r.status + JSON.stringify(r.data));
 
+  console.log('Maintenance staff of the property');
+  const PID = (await manager.call('GET', `/api/maintenance/${R}`)).data.data.property_id;
+  r = await admin.call('POST', '/api/admin/property-staff', { user_id: maintId, property_id: PID });
+  check('admin assigns maintenance staff to the property (201 or already 200)', r.status === 201 || r.status === 200, r.status + JSON.stringify(r.data));
+  r = await manager.call('GET', '/api/maintenance/staff');
+  check('staff list without a property is refused (400)', r.status === 400, r.status);
+  r = await maint.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
+  check('maintenance staff cannot read the staff list (403)', r.status === 403, r.status);
+  r = await manager.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
+  check('staff list shows the property\'s maintenance staff only', r.status === 200 && has(r.data.data, 'user_id', maintId) && !has(r.data.data, 'user_id', maint2Id), JSON.stringify(r.data));
+  r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maint2Id });
+  check('assigning maintenance staff not assigned to the property is refused (400)', r.status === 400, r.status + JSON.stringify(r.data));
+  r = await admin.call('POST', '/api/admin/property-staff', { user_id: maint2Id, property_id: PID });
+  check('admin assigns the second maintenance staff member to the property (201)', r.status === 201, r.status + JSON.stringify(r.data));
+  r = await manager.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
+  check('the staff list now includes the second staff member', r.status === 200 && has(r.data.data, 'user_id', maint2Id), JSON.stringify(r.data));
+
   console.log('Assignment');
   r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId, notes: 'Bring spare washers' });
   check('manager assigns the request (200), status Assigned', r.status === 200 && r.data.status === 'Assigned', r.status + JSON.stringify(r.data));
@@ -144,6 +161,10 @@ const { client, check, summary, iso, has, readAll, takeTempPassword } = require(
   check('a completed request cannot be edited by the tenant (409)', r.status === 409, r.status);
   r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maint2Id });
   check('a completed request cannot be reassigned (409)', r.status === 409, r.status);
+  r = await admin.call('DELETE', '/api/admin/property-staff', { user_id: maint2Id, property_id: PID });
+  check('admin removes the second staff member from the property (200)', r.status === 200, r.status);
+  r = await manager.call('POST', `/api/maintenance/${RM}/assign`, { staff_user_id: maint2Id });
+  check('after removal they cannot be given new jobs there (400)', r.status === 400, r.status + JSON.stringify(r.data));
   r = await manager.call('GET', `/api/maintenance/${RM}`);
   check('the manager-created request has its own history and stays at priority High', r.status === 200 && r.data.data.priority === 'High' && r.data.data.history.length === 1, JSON.stringify(r.data));
 
