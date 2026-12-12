@@ -32,7 +32,7 @@ function unitsBlock(u) {
 
 function collectionsBlock(rows) {
   const total = rows.reduce((s, r) => s + Number(r.billed) + Number(r.collected), 0);
-  if (!total) return emptyState({ title: 'No billing activity yet', text: 'Billed and collected amounts for the last six months will appear here.' });
+  if (!total) return emptyState({ title: 'No billing activity yet', text: 'Billed and collected amounts for the last six months will appear here.', image: false });
   return h('div', { class: 'card' }, barChart({ title: 'Billed and collected, last 6 months', categories: rows.map((r) => monthLabel(r.month)),
     series: [{ name: 'Billed', values: rows.map((r) => Number(r.billed)), cls: 'bar-1' }, { name: 'Collected', values: rows.map((r) => Number(r.collected)), cls: 'bar-2' }] }));
 }

@@ -116,8 +116,10 @@ export function pageHeader({ title, description, actions, breadcrumbs, back, sta
 }
 export const loading = (text = 'Loading…') =>
   h('div', { class: 'loading', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', null, text));
-export function emptyState({ title, text, action }) {
-  return h('div', { class: 'empty' }, h('h2', null, title), text && h('p', null, text), action || null);
+export function emptyState({ title, text, action, image = true }) {
+  return h('div', { class: 'empty' },
+    image ? h('img', { class: 'empty-img', src: 'assets/images/empty-state.webp', width: '480', height: '320', alt: '', loading: 'lazy', decoding: 'async' }) : null,
+    h('h2', null, title), text && h('p', null, text), action || null);
 }
 export function errorState(err, retry) {
   return h('div', { class: 'alert alert-danger', role: 'alert' }, icon('alert'),

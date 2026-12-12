@@ -33,6 +33,8 @@ All tokens live in `:root` in `frontend/css/app.css`.
 | `--on-dark-line`, `--on-dark-hover` | Lines and hover background on navy |
 | `--success-*`, `--warn-*`, `--danger-*`, `--info-*`, `--neutral-*` | Status colours: `-bg` background, `-fg` text, `-border` border. `--danger-hover` for the danger button |
 | `--chart-1` to `--chart-4` | Chart series, in this order |
+| `--photo-scrim`, `--photo-scrim-strong` | Navy layer over photos (85% to 95%), so brand text keeps 4.5:1 even over white parts of the photo |
+| `--placeholder-bg` | Background shown while a picture loads, and behind the property placeholder |
 
 ### 2.2 Spacing
 | Token | Value | Typical use |
@@ -83,7 +85,7 @@ Build screens from these helpers in `frontend/js/ui.js`. Their signatures are st
 | `pager({ page, limit, total, onPage })` | Previous and next page controls |
 | `statusBadge(status)` | A coloured badge for a record status |
 | `alertBox(kind, ...content)` | `info`, `success`, `warn` or `danger` message |
-| `emptyState({ title, text, action })` | Shown when a list has nothing to show |
+| `emptyState({ title, text, action, image })` | Shown when a list has nothing to show; a small decorative photo unless `image: false` |
 | `loading()`, `errorState(err, retry)` | Loading and error states |
 | `timeline(items)` | A list of dated entries (responses, notes) |
 | `openDialog`, `confirmDialog`, `formDialog`, `buildForm` | Dialogs and forms with built-in validation messages |
@@ -168,6 +170,14 @@ Rules:
   - The layout is presentation only. The sign-in, MFA, recovery-code and registration steps stay in `pages/login.js` and `register.js`.
 - **Landing page (`index.html` + `css/landing.css`)**: static HTML that uses the same tokens. Landing-only classes start with `l-`. Its text is the public description of the system; change it only on purpose.
 - Brand text on navy, including over the teal glow, was checked for contrast (lowest: `--on-dark-subtle` at 5.05:1 where the glow is strongest).
+- The brand panel can show a photo behind the navy: `authLayout({ photo: 'signin' | 'register' })` (classes `.auth-brand--signin`, `.auth-brand--register`). In forced-colours mode the photo is removed.
+
+## 9a. Images (Final T6)
+- Photos live in `frontend/assets/images/` (WebP, under 200 KB each). Every source and licence is in `docs/IMAGE_CREDITS.md`; add a row there for any new photo. Never hotlink: the security policy only allows images from the site itself.
+- Every `<img>` has `width`, `height` and `alt`. Decorative images (empty states, property placeholder, thumbnails) use `alt=""`; content photos describe what they show. Photos below the fold use `loading="lazy"`.
+- Text never sits directly on a photo: use the `--photo-scrim` layer (at least 85%).
+- Landing: hero photo and the "In practice" section (`.l-photo-card`).
+- Properties: until property photos exist, the list shows a thumbnail and the detail page a picture of `property-placeholder.svg` with the caption "No photo yet" (`.prop-thumb`, `.prop-overview`, `.prop-figure`).
 
 ## 10. Not part of the design system
 - Dark mode (decided: not in P3).

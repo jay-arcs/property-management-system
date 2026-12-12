@@ -35,7 +35,7 @@ html { scroll-padding-top: 76px; }
 .l-chips { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-8); }
 .l-chips li { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 600; color: var(--navy-800); }
 .l-chips .ico { width: 18px; height: 18px; color: var(--accent); }
-.l-hero-art img { display: block; width: 100%; height: auto; border-radius: var(--radius-2xl); box-shadow: var(--shadow-art); }
+.l-hero-art img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; border-radius: var(--radius-2xl); box-shadow: var(--shadow-art); background: var(--placeholder-bg); }
 
 /* ---------- Sections ---------- */
 .l-section { padding: var(--space-20) 0; background: var(--surface); }
@@ -56,6 +56,11 @@ html { scroll-padding-top: 76px; }
 .l-card-action { margin-top: var(--space-4); }
 .l-benefit { display: flex; gap: var(--space-4); align-items: flex-start; padding: var(--space-5); border-radius: var(--radius-xl); }
 .l-benefit .l-card-icon { flex: none; }
+.l-photo-card { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow); }
+.l-photo-card img { display: block; width: 100%; height: auto; aspect-ratio: 10 / 7; object-fit: cover; background: var(--placeholder-bg); }
+.l-photo-body { padding: var(--space-5) var(--space-6) var(--space-6); }
+.l-photo-body h3 { font-size: var(--text-md); color: var(--navy-900); margin-bottom: var(--space-2); }
+.l-photo-body p { color: var(--muted); }
 
 /* ---------- Dark sections ---------- */
 .l-dark { background: var(--navy-900); color: var(--on-dark); }
@@ -115,5 +120,5 @@ html { scroll-padding-top: 76px; }
   .l-footer-grid { flex-direction: column; }
 }
 @media (forced-colors: active) {
-  .l-card, .l-audience, .l-step { border: 1px solid CanvasText; }
+  .l-card, .l-audience, .l-step, .l-photo-card { border: 1px solid CanvasText; }
 }

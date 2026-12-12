@@ -7,6 +7,7 @@ import { go } from '../router.js';
 const READERS = ['Administrator', 'Property Owner', 'Property Manager', 'Leasing Officer', 'Accountant'];
 const PROPERTY_TYPES = ['Apartment', 'Condominium', 'Commercial', 'Mixed-Use'];
 const UNIT_TYPES = ['Studio', '1BR', '2BR', '3BR', 'Commercial', 'Other'];
+const PLACEHOLDER = 'assets/images/property-placeholder.svg';      // property photos are not stored yet
 const isManager = (u) => u.role === 'Property Manager';
 const isAdmin = (u) => u.role === 'Administrator';   // adds and archives properties, sets owners (decision P1b)
 
@@ -47,7 +48,9 @@ async function renderList(ctx) {
   const table = res.data.length ? dataTable({
     caption: 'Properties',
     columns: [
-      { label: 'Property', render: (p) => h('a', { href: `#/properties/${p.property_id}` }, p.name) },
+      { label: 'Property', render: (p) => h('span', { class: 'prop-name' },
+          h('img', { class: 'prop-thumb', src: PLACEHOLDER, width: '64', height: '40', alt: '', loading: 'lazy' }),
+          h('a', { href: `#/properties/${p.property_id}` }, p.name)) },
       { label: 'Type', key: 'property_type' },
       { label: 'Location', render: (p) => `${p.address_line}, ${p.city}` },
       { label: 'Buildings', key: 'buildings', align: 'end' },
@@ -100,12 +103,16 @@ async function renderDetail(ctx) {
   if (isAdmin(ctx.user) && !p.archived_at) actions.push(actionButton({ label: 'Archive', icon: 'archive', onClick: () => archiveProperty(ctx, p) }));
   if (isAdmin(ctx.user) && p.archived_at) actions.push(actionButton({ label: 'Restore', icon: 'refresh', kind: 'primary', onClick: () => restoreProperty(ctx, p) }));
 
-  const info = h('div', { class: 'card' }, h('dl', { class: 'kv' },
+  const info = h('div', { class: 'card prop-overview' },
+    h('figure', { class: 'prop-figure' },
+      h('img', { src: PLACEHOLDER, width: '800', height: '500', alt: '' }),
+      h('figcaption', null, 'No photo yet')),
+    h('div', null, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Type'), h('dd', null, p.property_type)),
     h('div', null, h('dt', null, 'Address'), h('dd', null, `${p.address_line}, ${p.city}`)),
     h('div', null, h('dt', null, 'Owner'), h('dd', null, p.owner_name || h('span', { class: 'muted' }, 'Not set (the Administrator assigns the owner)'))),
     p.archived_at ? h('div', null, h('dt', null, 'Archived on'), h('dd', null, fmtDate(p.archived_at))) : null),
-    textBlock('Description', p.description));
+    textBlock('Description', p.description)));
 
   const buildingSections = buildings.length ? buildings.map((b, i) => buildingCard(ctx, p, b, unitLists[i].data, canEdit))
     : [emptyState({ title: 'No buildings yet', text: canEdit ? 'Add a building, then add its units.' : isAdmin(ctx.user) ? 'The assigned property manager adds the buildings and units.' : 'Buildings will appear here once they are added.',

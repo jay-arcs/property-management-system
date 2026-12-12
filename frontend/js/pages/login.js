@@ -227,6 +227,7 @@ export function renderLogin({ message, onSuccess }) {
     headline: 'Property management, all in one place.',
     lead: 'Track units, leases, rent and maintenance for every property you look after.',
     points: ['Role-based access', 'Auditable lease history', 'Live dashboards'],
+    photo: 'signin',
     card,
   });
 }

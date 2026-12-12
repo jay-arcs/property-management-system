@@ -30,7 +30,8 @@ function layout(...nodes) {
   app.replaceChildren(authLayout({
     headline: 'Register as a tenant',
     lead: 'Send your details once. An administrator reviews them and creates your tenant account.',
-    points: ['Send your details with this form.', 'An administrator reviews them.', 'Sign in with the temporary password you receive, then choose your own.'],
+    points: ['Send your details with this form.', 'An administrator reviews them.', 'Sign in with the temporary password we email you, then choose your own.'],
+    photo: 'register',
     numbered: true,
     card: h('div', { class: 'auth-card wide' }, ...nodes),
   }));
@@ -70,7 +71,7 @@ function showSubmitted(data, again) {
     h('p', null, 'Your reference number is:'),
     h('code', { class: 'secret', 'aria-label': 'Reference number' }, data.reference_no),
     h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => copyText(data.reference_no, 'Reference number copied.') }, 'Copy reference number')),
-    h('p', { class: 'muted my-4' }, 'Keep it safe. You need this number and your email address to check the status. If the registration is approved, the administrator will give you a temporary password. You will choose your own password when you first sign in.'),
+    h('p', { class: 'muted my-4' }, 'Keep it safe. You need this number and your email address to check the status. If the registration is approved, a temporary password is sent to your email address. You will choose your own password when you first sign in.'),
     homeLinks(linkButton('Check my registration status', () => showStatus())));
 }
 
@@ -102,7 +103,7 @@ function showResult(d, email) {
   const MESSAGES = {
     'Pending Approval': 'Your registration is waiting for administrator review. Please check again later.',
     'Needs Correction': 'The administrator asked you to correct your details. Update them and send the registration again.',
-    'Approved': 'Your registration was approved. The administrator will give you a temporary password. Then sign in with your email address and choose your own password.',
+    'Approved': 'Your registration was approved. A temporary password was sent to your email address (check the spam folder too). Sign in with your email address and choose your own password.',
     'Rejected': 'Your registration was not approved.',
   };
   const actions = [];

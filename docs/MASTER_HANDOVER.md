@@ -42,7 +42,7 @@ Keep this file current after every major task. It is the single place a new Clau
 | Session cookie | `haven.sid` | `pms_test.sid` |
 
 - Both use the `pms_app` login. The server refuses to start unless `PMS_INSTANCE`, the database name, the database comment (settable only by `postgres`), the uploads folder, cookie and port all agree (`backend/config/instance.js`). The tests stop (exit 2) unless `/api/health` reports `instance: "test"`.
-- Each instance has its own `SESSION_SECRET` (checked at start). `MFA_ENCRYPTION_KEY` is the same in both files.
+- Each instance has its own `SESSION_SECRET` (checked at start). Since 2026-12-12 each also has its own `MFA_ENCRYPTION_KEY` (main got a new key before any account enrolled); the main key must be backed up with the main database.
 - Dropped on 2026-12-12 (owner's approval, backups in `G:\My Drive\PMS-Backups\before-final-reset`): `property_mgmt_demo` (the D1 demo copy) and `pms` (an old prototype schema).
 - Read-only guard check: `node database/tools/check-instance-guard.js`.
 
@@ -86,7 +86,9 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | DB D2 | Demo data seed in `property_mgmt_demo` | Cancelled 2026-12-12 (no sample data; demo database dropped) |
 | Final T1 | Keep `property_mgmt` (main) and `property_mgmt_test` (tests); drop `property_mgmt_demo` and `pms` | Done 2026-12-12 (`478c3c7`) |
 | Final T2 | Empty `property_mgmt` with `reset_data.sql` (TRUNCATE as postgres; structure kept) | Done 2026-12-12 (`caceafc`) |
-| Final T3 | 7 Gmail accounts (`backend/db/create-initial-accounts.js`); temporary passwords emailed, never shown or returned | Built 2026-12-12 |
+| Final T3 | 7 Gmail accounts (`backend/db/create-initial-accounts.js`); temporary passwords emailed, never shown or returned | Done 2026-12-12 (`09b3920`) |
+| Final T5 | Remove files no longer needed (seed data, one-off D1/T1 tools, outdated reports, old local backups) | Done 2026-12-12 |
+| Final T6 | Design with photos: landing, sign-in and register panels, empty states, property placeholder; `docs/IMAGE_CREDITS.md` | Done 2026-12-12 |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
@@ -110,7 +112,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 ## 7. Open issues
 - `schema.sql` lacks migrations 001 to 010 (a consolidated schema is a documentation task). Note for it: migrations 006 to 008 have CRLF line endings, and the live `protect_leases()` in `property_mgmt` has a comment line ("-- end date / rent may only change through the definer function ...") that is in no repository file.
 - D1 differences accepted by the owner (harmless): `property_mgmt_test` shows 24 structure items written differently from the original (22 CHECK constraints, index `ux_reg_open_email`, view `v_pending_maintenance`: cast notation only, PostgreSQL re-prints them after a restore); `property_mgmt_demo` shows 4 function texts that differ only in line endings (`check_registration_age`, `protect_registrations`, `block_record_deletes`) or the comment line above (`protect_leases`). The `DEMO_ACCOUNTS_COPIED` audit entry has id 2, not 1 (the dry run used up id 1).
-- `backups/mfa-secrets.before-fix.json` still needs an owner decision (see `DATABASE_CLEANUP_ASSESSMENT.md`).
+- Since Final T2 the main database holds no test records. The open issues below that name specific records (leases 14, 29, 146, unit 101, test properties, demo accounts) now apply only to `property_mgmt_test`.
 - Applications: rows from before migration 010 have no history (same as old maintenance requests and complaints). Smoke tests leave a property named "Applications scope test" (reused on every run).
 - Smoke tests leave test data (registrations, maintenance requests, complaints and history cannot be deleted by design). Test data grows with every run (for example tenant1 gains a lease per run of several tests), so tests must read every page of a list instead of assuming one page is enough. `smoke-property-access` leaves an archived "Access test" property, a withdrawn application and a deactivated "QA Owner B" account per run.
 - Unit 101 (unit id 1, Sampaguita Residences) was restored on 2026-12-10 (P2). It stays unavailable while lease 14 is Pending Approval; that lease can only be closed once lease cancellation exists (P5).

@@ -2,13 +2,14 @@ import { h } from './ui.js';
 import { icon } from './icons.js';
 
 // points: short lines shown in the brand panel; numbered: show them as numbered steps instead of check marks.
-export function authLayout({ headline, lead, points = [], numbered = false, card }) {
+// photo: 'signin' or 'register' puts that photo behind the navy panel.
+export function authLayout({ headline, lead, points = [], numbered = false, photo = null, card }) {
   const list = points.length
     ? h(numbered ? 'ol' : 'ul', { class: `auth-points${numbered ? ' auth-steps' : ''}` }, points.map((p) =>
         h('li', null, numbered ? null : h('span', { class: 'auth-point-icon', 'aria-hidden': 'true' }, icon('checkCircle', { size: 20 })), h('span', null, p))))
     : null;
   return h('div', { class: 'auth' },
-    h('div', { class: 'auth-brand' },
+    h('div', { class: photo ? `auth-brand auth-brand--${photo}` : 'auth-brand' },
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 22 })), h('span', null, 'Haven')),
       h('div', { class: 'auth-brand-body' }, h('h1', null, headline), lead ? h('p', { class: 'auth-lead' }, lead) : null, list),
       h('p', { class: 'auth-brand-foot' }, 'Property Rental & Management')),
