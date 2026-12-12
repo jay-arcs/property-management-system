@@ -39,7 +39,7 @@ function run(test) {
 
 (async () => {
   if (plan.some((t) => t.pw)) {
-    const BASE = process.env.BASE || 'http://localhost:3000';
+    const BASE = process.env.BASE || 'http://localhost:3100';
     let d = null;
     try { d = await (await fetch(BASE + '/api/health')).json(); } catch {}
     if (!d || d.instance !== 'test') {

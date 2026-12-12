@@ -12,7 +12,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Source priority: current source > requirements/rules > handover documents.
 - The Claude Project's GitHub connection may lag behind. Obtain current files from the owner's working copy when needed.
 - Documents live in `docs/` only (the copies in Git were stale before 2026-12-07).
-- **Databases (from 2026-12-11, see section 2a):** `property_mgmt` is the frozen original. Never start the app against it, never change it, never run tests against it; only read-only checks and `pg_dump` backups may touch it.
+- **Databases (from 2026-12-12, see section 2a):** `property_mgmt` is the real database (`npm start`). `property_mgmt_test` is only for the automated tests (`npm run start:test`). Never run tests against `property_mgmt`.
 - Front-end look: follow `docs/DESIGN_SYSTEM.md` (tokens, components, layout helpers, menu groups, dashboards, accessibility checklist).
 
 ## 2. Latest confirmed state (checked 2026-12-11)
@@ -31,20 +31,20 @@ Keep this file current after every major task. It is the single place a new Clau
 - Database separation D1, 2026-12-11: test database `property_mgmt_test` and demo database `property_mgmt_demo` created; `property_mgmt` frozen and unchanged (fingerprints before and after match). `run-all --mfa` against the test instance: all 18 tests passed (978 checks); session isolation 11 passed / 0 failed; demo browser checks for all eight demo accounts passed (owner-reported). Commit `afe2da1`, pushed by the owner.
 - Migrations applied to `property_mgmt` (and therefore to its copy `property_mgmt_test`): 001 to 010. `property_mgmt_demo` was built from the repository files (`schema.sql` and migrations 001 to 010). Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
-## 2a. Databases and instances (D1, 2026-12-11)
-| | Original | Test | Demo |
-|---|---|---|---|
-| Database | `property_mgmt` (frozen) | `property_mgmt_test` | `property_mgmt_demo` |
-| Contents | Everything up to 2026-12-11 | Copy of the original (from the D1 backup), sessions cleared | The 10 demo accounts only (8 active; `accountant2` and `qa.admin` inactive), tenants 1 and 2, recovery codes, one `DEMO_ACCOUNTS_COPIED` audit entry; no other data yet (demo data is D2) |
-| Uploads folder | `uploads` (do not change) | `uploads-test` (copy, 22 files) | `uploads-demo` (empty) |
-| Settings file | `.env.original` (old settings, kept only for reference) | `.env` | `.env.demo` |
-| Start | Never | `npm start`, port 3000 | `npm run start:demo`, port 3100 |
-| Session cookie | (`pms.sid`, old) | `pms_test.sid` | `pms_demo.sid` |
+## 2a. Databases and instances (from 2026-12-12)
+| | Main | Test |
+|---|---|---|
+| Database | `property_mgmt` (marker `PMS_INSTANCE=main`) | `property_mgmt_test` (marker `PMS_INSTANCE=test`) |
+| Contents | The real data, entered by hand through the website | Copy of the old data with the `@demo.test` accounts; tests add records on every run |
+| Uploads folder | `uploads` | `uploads-test` |
+| Settings file | `.env` | `.env.test` |
+| Start | `npm start`, port 3000 | `npm run start:test`, port 3100 |
+| Session cookie | `haven.sid` | `pms_test.sid` |
 
-- All three use the same `pms_app` login (the `protect_leases()` trigger requires it), so database permissions do not keep them apart. What does: the server refuses to start unless `PMS_INSTANCE`, the database name, the database comment (`PMS_INSTANCE=test` or `PMS_INSTANCE=demo`, settable only by `postgres`), the uploads folder, cookie and port all agree (`backend/config/instance.js`); it refuses `property_mgmt` outright. The tests stop (exit 2) unless `/api/health` reports `instance: "test"`.
-- Each instance has its own `SESSION_SECRET`; `.env` and `.env.demo` must not share a secret, cookie, database or uploads folder (checked at start). `MFA_ENCRYPTION_KEY` is the same in all files, because the MFA secrets are tied to it and to the user ids (the demo accounts keep their original ids).
-- Tools: `database/tools/` (`fingerprint.js` read-only fingerprints and compare, `check-instance-guard.js` read-only guard check, `db.js`, `envfile.js`); `database/demo/` (demo build SQL, `make-env-demo.js`, `copy-accounts.js`, `compare-accounts.js`); `database/test-env/` (`update-env-test.js`, `clear-test-sessions.sql`, `check-session-isolation.js`). D1 fingerprints and the pre-D1 backup `property_mgmt_before_D1_20261211-074749.dump` are in `G:\My Drive\PMS-Backups` (`D1-fingerprints\`).
-- Do not drop or rebuild `property_mgmt_test` or `property_mgmt_demo` without the owner's separate approval.
+- Both use the `pms_app` login. The server refuses to start unless `PMS_INSTANCE`, the database name, the database comment (settable only by `postgres`), the uploads folder, cookie and port all agree (`backend/config/instance.js`). The tests stop (exit 2) unless `/api/health` reports `instance: "test"`.
+- Each instance has its own `SESSION_SECRET` (checked at start). `MFA_ENCRYPTION_KEY` is the same in both files.
+- Dropped on 2026-12-12 (owner's approval, backups in `G:\My Drive\PMS-Backups\before-final-reset`): `property_mgmt_demo` (the D1 demo copy) and `pms` (an old prototype schema).
+- Read-only guard check: `node database/tools/check-instance-guard.js`.
 
 ## 3. Completed
 - 14 original modules, 7 roles, MFA (backend, screens, admin reset). MFA smoke test 103 passed / 0 failed (`docs/testing/mfa-test-record.md`).
@@ -83,8 +83,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (`a110d97`) |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Done: Deliveries 1 (security review), 2 (fixes, permission test), 3 (end-to-end test, runner) and 4 (MFA on, final regression) |
 | DB D1 | Separate databases: frozen original, test copy, clean demo with the demo accounts; instance guard; session isolation | Done 2026-12-11 (`afe2da1`) |
-| DB D2 | Demo data seed in `property_mgmt_demo` | Not started (needs approval) |
-| DB D3 | Switch-over and final docs | Not started (needs approval) |
+| DB D2 | Demo data seed in `property_mgmt_demo` | Cancelled 2026-12-12 (no sample data; demo database dropped) |
+| Final T1 | Keep `property_mgmt` (main) and `property_mgmt_test` (tests); drop `property_mgmt_demo` and `pms` | Done 2026-12-12 |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
@@ -94,7 +94,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Tenants page (built, P2): `frontend/js/pages/tenants.js`; it uses the `tenantId` filter on leases and applications, which only narrows the normal visibility rule.
 - Design system (built, P3): tokens and layout helpers in `css/app.css` (no raw colours or fixed inline styles outside `:root`); menu groups from `nav.group` and `NAV_GROUPS` in `app.js`; dashboards built only from `/api/dashboard` data (`ATTENTION` and `QUICK` in `pages/dashboard.js`, links only when `canAccess` allows the path); sign-in and registration frame from `js/authLayout.js`. Check contrast when adding colours.
 - Page polish (built, Phase 4): list pages use `filterBar`, `resultsCount` and `listEmpty`; detail pages use `pageHeader({ status })`, `textBlock` and `historyList`; buttons that send a request use `actionButton` or `runAction`. See `DESIGN_SYSTEM.md` sections 11 to 13. `historyList` with `tenantView` must keep hiding reasons, old and new values and staff details from tenants.
-- Tests: run them all with `node tests/run-all.js $pw` (one at a time, summary table at the end; `--only a,b` for some, `--mfa` adds `smoke-mfa` when `MFA_REQUIRED=true`). Tests run only against the test instance (`npm start`, port 3000, database `property_mgmt_test`); pointed anywhere else they stop with exit code 2 and run nothing. It runs `unit-mfa`, `unit-mfa-flow`, `unit-instance` and 14 smoke tests: admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, permissions, properties, property-access, registration, e2e. Start the server with `LOGIN_RATE_MAX`, `REG_SUBMIT_MAX`, `REG_STATUS_MAX` and `MFA_RATE_MAX` raised (for example 500) and `ENFORCE_PASSWORD_CHANGE=true`; restart with plain `npm start` afterwards. Do not sign in by hand during the run, and wait about one minute after a manual sign-in before running tests (a code cannot be used twice, so the test would be refused). `tests/.mfa-secrets.json` must be kept: without it the tests cannot sign in to the enrolled demo accounts. `node tests/show-mfa-key.js <email>` shows one account's key on screen (never paste its output). List APIs return at most 50 rows per page: use `readAll` from `tests/helpers.js` when a record may not be on page 1. Every test must use the shared `client` from `helpers.js` (it completes MFA).
+- Tests: run them all with `node tests/run-all.js $pw` (one at a time, summary table at the end; `--only a,b` for some, `--mfa` adds `smoke-mfa` when `MFA_REQUIRED=true`). Tests run only against the test instance (`npm run start:test`, port 3100, database `property_mgmt_test`); pointed anywhere else they stop with exit code 2 and run nothing. It runs `unit-mfa`, `unit-mfa-flow`, `unit-instance` and 14 smoke tests: admin, applications, complaints, contracts, finance, leasing, maintenance, ops, p2, permissions, properties, property-access, registration, e2e. Start the server with `LOGIN_RATE_MAX`, `REG_SUBMIT_MAX`, `REG_STATUS_MAX` and `MFA_RATE_MAX` raised (for example 500) and `ENFORCE_PASSWORD_CHANGE=true`; restart with plain `npm run start:test` afterwards. Do not sign in by hand during the run, and wait about one minute after a manual sign-in before running tests (a code cannot be used twice, so the test would be refused). `tests/.mfa-secrets.json` must be kept: without it the tests cannot sign in to the enrolled demo accounts. `node tests/show-mfa-key.js <email>` shows one account's key on screen (never paste its output). List APIs return at most 50 rows per page: use `readAll` from `tests/helpers.js` when a record may not be on page 1. Every test must use the shared `client` from `helpers.js` (it completes MFA).
 - Picklists in dialogs use `getAll()` from `api.js` (all pages, up to 1,000 rows); normal list pages keep paging.
 - Shared navigation (built): detail pages use `pageHeader({ back })`; list pages call `rememberList(path)` and detail pages use `listHref(path)` for Back and the first breadcrumb. A new list must also be added to `LIST_PATHS` in `ui.js`.
 - Applications (built): cancelling or releasing an approved application locks the application and unit rows and is refused if any lease exists from that application (also enforced by the database triggers from migration 010).
@@ -132,17 +132,17 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Pager text "Page x of y (n results)" repeats part of the new results line (cosmetic).
 
 ## 8. Demo-day checklist
-Done in Phase 5 Delivery 4: `MFA_REQUIRED=true`, all seven demo roles enrolled, `run-all --mfa` passed (owner-reported 2026-12-11). From D1 (2026-12-11) the demonstration uses the demo instance (`npm run start:demo`, `http://localhost:3100`, database `property_mgmt_demo`); tests use only the test instance (port 3000). Never start the app against `property_mgmt`.
+From 2026-12-12 the demonstration uses the main instance (`npm start`, `http://localhost:3000`, database `property_mgmt`); tests use only the test instance (`npm run start:test`, port 3100).
 
 **The day before**
-1. Take a backup of `property_mgmt_demo` as `pms_app` to `G:\My Drive\PMS-Backups` and check the file is there.
-2. Check `.env.demo` (and `.env`): `MFA_REQUIRED=true`, `ENFORCE_PASSWORD_CHANGE=true`, `MFA_RATE_MAX=30`.
-3. Start the test server (`npm start`, port 3000) with the raised test limits and run `node tests/run-all.js $pw --mfa` once. Then stop it.
+1. Take a backup of `property_mgmt` as `pms_app` to `G:\My Drive\PMS-Backups` and check the file is there.
+2. Check `.env` (and `.env.test`): `MFA_REQUIRED=true`, `ENFORCE_PASSWORD_CHANGE=true`, `MFA_RATE_MAX=30`.
+3. Start the test server (`npm run start:test`, port 3100) with the raised test limits and run `node tests/run-all.js $pw --mfa` once. Then stop it.
 4. Check the phone's authenticator app has all seven role accounts and the phone is charged. Keep the recovery codes (password manager) at hand.
 
 **On the day**
-1. Start the demo server with plain `npm run start:demo` (normal limits). Do not run tests during the demonstration.
-2. Open `http://localhost:3100` and sign in as each role you will show, with the code from the phone. Wait for a new code before signing in to the same account twice within 30 seconds.
+1. Start the server with plain `npm start` (normal limits). Do not run tests during the demonstration.
+2. Open `http://localhost:3000` and sign in as each role you will show, with the code from the phone. Wait for a new code before signing in to the same account twice within 30 seconds.
 3. Suggested order: Administrator (users, property access, audit), Property Owner (dashboard), Property Manager (properties, applications, lease approval), Leasing Officer (lease draft), Tenant (registration status, application, bills, maintenance, complaint), Maintenance Staff (job), Accountant (record payment, reports).
 4. If a code is refused: check the phone's time is set automatically, wait for the next code. After 5 wrong codes the account is locked for 15 minutes; use a recovery code or another role meanwhile.
 5. Mention for public use: HTTPS, `NODE_ENV=production`, and the other notes in `SECURITY_REVIEW.md` section 7.

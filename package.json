@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node backend/server.js",
-    "start:demo": "node backend/server.js --instance=demo",
+    "start:test": "node backend/server.js --instance=test",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const totp = require('../backend/services/totp');
 
-const BASE = process.env.BASE || 'http://localhost:3000';
+const BASE = process.env.BASE || 'http://localhost:3100';
 const PASSWORD = process.argv[2];
 if (!PASSWORD) { console.error('Pass the demo password as the first argument.'); process.exit(1); }
 
@@ -27,7 +27,7 @@ function ensureTestInstance() {
     let d = null;
     try { d = await (await fetch(BASE + '/api/health')).json(); } catch {}
     if (!d || d.instance !== 'test') {
-      console.error(`STOPPED: ${BASE} is not the test instance (it reports ${d && d.instance ? `instance "${d.instance}"` : 'no instance'}). Tests run only against the test server (npm start with PMS_INSTANCE=test).`);
+      console.error(`STOPPED: ${BASE} is not the test instance (it reports ${d && d.instance ? `instance "${d.instance}"` : 'no instance'}). Tests run only against the test server (npm run start:test, port 3100).`);
       process.exit(2);
     }
   })();

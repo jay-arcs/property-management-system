@@ -13,7 +13,7 @@ function setKeys(text, values) {
     return `${m[1]}=${values[m[1]]}`;
   });
   const missing = Object.keys(values).filter((k) => !done.has(k));
-  if (missing.length) out.push('', '# Added by the Phase 5 D1 setup script', ...missing.map((k) => `${k}=${values[k]}`));
+  if (missing.length) out.push('', '# Added by a setup script', ...missing.map((k) => `${k}=${values[k]}`));
   return out.join(eol) + eol;
 }
 

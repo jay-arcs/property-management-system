@@ -421,5 +421,15 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Final T1: one real database plus the test database (2026-12-12)
+**Decision (owner, option A):** keep `property_mgmt` as the main database and `property_mgmt_test` for the automated tests; drop `property_mgmt_demo` and `pms` (old prototype). The "frozen original" rule ends.
+**Built:** instances `main` (`.env`, port 3000, `uploads`, cookie `haven.sid`, `npm start`) and `test` (`.env.test`, port 3100, `uploads-test`, `npm run start:test`); `FROZEN` removed; one-off `database/tools/split-env.js` creates `.env.test` and the main `.env` (new session secret, normal rate limits); tests default to port 3100; `.gitignore` ignores every `.env.*` except the examples.
+**Removed (owner-approved):** `database/demo/`, `database/test-env/update-env-test.js`, `database/test-env/check-session-isolation.js`, `.env.demo.example`, `.env.demo`, `.env.original`, `uploads-demo/`.
+**Checks by Claude:** `unit-instance` 31/0 against the new files.
+**Test result (owner-reported):** (fill in)
+**Commit:** (by the owner)
+
+---
+
 ## Next
-Phase 5 is complete. Database separation D1 is complete; D2 (demo data in `property_mgmt_demo`) and D3 (switch-over and docs) need approval. Remaining optional work, each only after the owner's approval: the demo-day checklist in `MASTER_HANDOVER.md` section 8; P4 property images (migration 011); P5 lease return and cancel draft (migration 012); the combined `schema.sql` (documentation task).
+Final tasks 2 to 6: empty `property_mgmt` (reset script), the 7 accounts with emailed temporary passwords, file clean-up, design with photos.

@@ -3,23 +3,23 @@ const fs = require('fs');
 const dotenv = require('dotenv');
 
 const INSTANCES = {
-  test: { database: 'property_mgmt_test', marker: 'PMS_INSTANCE=test', uploadDir: 'uploads-test', cookie: 'pms_test.sid', port: 3000, file: '.env' },
-  demo: { database: 'property_mgmt_demo', marker: 'PMS_INSTANCE=demo', uploadDir: 'uploads-demo', cookie: 'pms_demo.sid', port: 3100, file: '.env.demo' },
+  main: { database: 'property_mgmt', marker: 'PMS_INSTANCE=main', uploadDir: 'uploads', cookie: 'haven.sid', port: 3000, file: '.env' },
+  test: { database: 'property_mgmt_test', marker: 'PMS_INSTANCE=test', uploadDir: 'uploads-test', cookie: 'pms_test.sid', port: 3100, file: '.env.test' },
 };
-const FROZEN = ['property_mgmt'];          // the original database: kept exactly as it is, never used by the app
+const DEFAULT = 'main';
 
-// env: the loaded settings; root: project folder; requested: 'demo' from --instance=demo, or null; cwd: current folder.
+// requested: the name from --instance=..., or null for the default (main).
 // readOther(file) returns the other instance's settings (or null) so the two can be compared.
 function checkSettings(env, { root, requested = null, cwd = process.cwd(), readOther = defaultReadOther } = {}) {
   const errors = [];
   const name = env.PMS_INSTANCE;
   const inst = INSTANCES[name];
   if (!inst) {
-    errors.push(`PMS_INSTANCE must be "test" or "demo" (found ${name ? `"${name}"` : 'nothing'}).`);
+    errors.push(`PMS_INSTANCE must be "main" or "test" (found ${name ? `"${name}"` : 'nothing'}).`);
     return { ok: false, errors };
   }
-  if ((requested || 'test') !== name) errors.push(`The settings file says PMS_INSTANCE=${name}, but the server was started as the ${requested || 'test'} instance.`);
-  if (FROZEN.includes(env.DB_NAME)) errors.push(`DB_NAME=${env.DB_NAME} is the original database. It is kept unchanged and the app must never use it.`);
+  const wanted = requested || DEFAULT;
+  if (wanted !== name) errors.push(`The settings file says PMS_INSTANCE=${name}, but the server was started as the ${wanted} instance.`);
   if (env.DB_NAME !== inst.database) errors.push(`The ${name} instance must use DB_NAME=${inst.database} (found ${env.DB_NAME || 'nothing'}).`);
   const uploads = path.resolve(cwd, env.UPLOAD_DIR || './uploads');
   if (uploads !== path.join(root, inst.uploadDir)) errors.push(`The ${name} instance must use UPLOAD_DIR=./${inst.uploadDir}, started from the project folder (found ${env.UPLOAD_DIR || 'nothing'}).`);
@@ -27,7 +27,7 @@ function checkSettings(env, { root, requested = null, cwd = process.cwd(), readO
   if (Number(env.PORT || 3000) !== inst.port) errors.push(`The ${name} instance must use PORT=${inst.port} (found ${env.PORT || 'nothing (3000)'}).`);
   if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) errors.push('SESSION_SECRET must be at least 32 characters.');
 
-  const otherName = name === 'test' ? 'demo' : 'test';
+  const otherName = name === 'main' ? 'test' : 'main';
   const other = readOther(path.join(root, INSTANCES[otherName].file));
   if (other) {
     if (other.SESSION_SECRET && other.SESSION_SECRET === env.SESSION_SECRET) errors.push(`The ${name} and ${otherName} settings use the same SESSION_SECRET; each must have its own.`);
@@ -50,10 +50,9 @@ async function verifyDatabase(pool, name) {
        FROM pg_database d WHERE d.datname = current_database()`);
   const { db, marker } = rows[0];
   const errors = [];
-  if (FROZEN.includes(db)) errors.push(`Connected to ${db}, the original database. The app must never use it.`);
   if (db !== inst.database) errors.push(`Connected to ${db}, but the ${name} instance must use ${inst.database}.`);
   if (marker !== inst.marker) errors.push(`Database ${db} is not marked as the ${name} database (its comment is ${marker ? `"${marker}"` : 'empty'}; expected "${inst.marker}").`);
   return { ok: errors.length === 0, errors, db };
 }
 
-module.exports = { INSTANCES, FROZEN, checkSettings, verifyDatabase };
+module.exports = { INSTANCES, DEFAULT, checkSettings, verifyDatabase };

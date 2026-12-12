@@ -41,7 +41,7 @@ const pool = require('./db/pool');
 
   app.use(session({
     store: new PgSession({ pool, tableName: 'session' }),
-    name: settings.instance.cookie,            // pms_test.sid or pms_demo.sid: the two never share a cookie
+    name: settings.instance.cookie,            // haven.sid or pms_test.sid: the two never share a cookie
     secret: process.env.SESSION_SECRET,        // each instance has its own secret (checked by the guard)
     resave: false,
     saveUninitialized: false,

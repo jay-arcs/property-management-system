@@ -4,10 +4,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const dotenv = require(path.join(ROOT, 'node_modules', 'dotenv'));
 const { Client } = require(path.join(ROOT, 'node_modules', 'pg'));
 
-const ORIGINAL = 'property_mgmt';
+const MAIN = 'property_mgmt';
 const TEST = 'property_mgmt_test';
-const DEMO = 'property_mgmt_demo';
-const MARKERS = { [TEST]: 'PMS_INSTANCE=test', [DEMO]: 'PMS_INSTANCE=demo' };
+const MARKERS = { [MAIN]: 'PMS_INSTANCE=main', [TEST]: 'PMS_INSTANCE=test' };
 
 function login() {
   const env = dotenv.parse(fs.readFileSync(path.join(ROOT, '.env')));
@@ -44,4 +43,4 @@ async function identity(q) {
   return r;
 }
 
-module.exports = { ROOT, Client, RAW_TYPES, login, readOnly, identity, ORIGINAL, TEST, DEMO, MARKERS };
+module.exports = { ROOT, Client, RAW_TYPES, login, readOnly, identity, MAIN, TEST, MARKERS };

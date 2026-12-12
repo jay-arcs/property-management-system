@@ -1,11 +1,10 @@
 node_modules/
 .env
+.env.*
+!.env.example
+!.env.test.example
 uploads/
+uploads-*/
 backups/
 *.log
 tests/.mfa-secrets.json
-# Phase 5, D1: demo settings, the saved original settings, and the test and demo upload folders
-.env.demo
-.env.original
-uploads-test/
-uploads-demo/
