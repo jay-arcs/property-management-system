@@ -79,7 +79,7 @@ function buildShell() {
   const nav = h('div', { class: 'nav-groups' });
   const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'sidebar-head' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 20 })), h('span', { class: 'brand-text' }, 'Haven')),
+      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('logo', { size: 22 })), h('span', { class: 'brand-text' }, 'Haven')),
       h('button', { type: 'button', class: 'icon-btn sidebar-close', 'aria-label': 'Close navigation', onClick: () => setDrawer(false) }, icon('x'))),
     h('nav', { 'aria-label': 'Main' }, nav),
     h('p', { class: 'sidebar-foot' }, 'Property Rental & Management'));

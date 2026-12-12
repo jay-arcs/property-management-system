@@ -89,7 +89,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | Final T3 | 7 Gmail accounts (`backend/db/create-initial-accounts.js`); temporary passwords emailed, never shown or returned | Done 2026-12-12 (`09b3920`) |
 | Final T5 | Remove files no longer needed (seed data, one-off D1/T1 tools, outdated reports, old local backups) | Done 2026-12-12 (`c15cb04`) |
 | Final T6 | Design with photos: landing, sign-in and register panels, empty states, property placeholder; `docs/IMAGE_CREDITS.md` | Done 2026-12-12 (`c15cb04`) |
-| Maint per property | Administrator assigns maintenance staff to properties; managers assign jobs and inspections only to that property's maintenance staff | Built 2026-12-13 |
+| Maint per property | Administrator assigns maintenance staff to properties; managers assign jobs and inspections only to that property's maintenance staff | Done 2026-12-13 (`8dc75aa`) |
+| Redesign 1 to 5 | Visual redesign (navy and teal gradients), design only, five phases | Phase 1 built 2026-12-13 |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.

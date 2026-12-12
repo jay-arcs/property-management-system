@@ -2,11 +2,12 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Redesign Phase 1 (2026-12-13): navy and teal gradient palette, Plus Jakarta Sans, 44px buttons, icon Back button, more-actions menu, avatars, icon tiles, skeleton loading, sticky table headers and the logo (sections 2, 3 and 3a).
 
 ## 1. Ground rules
-- **Identity:** navy and teal. Do not add new brand colours.
+- **Identity:** navy and teal, with the gradients in section 2.1a. Do not add new brand colours. Use at most 2 or 3 gradients per screen; plain white cards stay the default surface.
 - **No frameworks or libraries.** Plain HTML, CSS and JavaScript only. Icons are inline SVG from `frontend/js/icons.js`.
-- **System fonts only.** The security policy (Helmet defaults) blocks external fonts and images, so never link to Google Fonts, CDNs or remote images.
+- **Local font only.** Plus Jakarta Sans (OFL 1.1) is served from `frontend/assets/fonts/` with system fonts as the fallback. The security policy (Helmet defaults) blocks external fonts and images, so never link to Google Fonts, CDNs or remote images.
 - **Tokens, not raw values.** Colours, spacing, font sizes, radii and shadows come from the CSS variables in `:root` at the top of `frontend/css/app.css`. A raw colour (`#...`, `rgb(...)`) outside `:root` is a bug.
 - **No inline styles** for layout. Use the layout helpers (section 4). The only allowed inline styles are values computed from data, such as chart bar widths in `charts.js`.
 - **Accessibility is part of the design:** visible focus, keyboard use, `prefers-reduced-motion`, `forced-colors` and touch targets of at least 44px for main navigation (section 7).
@@ -18,9 +19,12 @@ All tokens live in `:root` in `frontend/css/app.css`.
 ### 2.1 Colour
 | Token | Use |
 |---|---|
-| `--navy-900`, `--navy-800`, `--navy-700` | Brand navy: sidebar, dark sections, toasts, avatar |
-| `--teal-700`, `--teal-800`, `--teal-100`, `--teal-300` | Brand teal (prefer the `--accent` names below in components) |
-| `--accent`, `--accent-hover`, `--accent-soft` | Primary buttons, links, the current menu item, ghost-button hover |
+| `--navy-900` #0B1F3A, `--navy-800` #16365F, `--navy-700` #1D4A7A | Brand navy: sidebar, dark sections, toasts |
+| `--teal-700` #0B7A6C, `--teal-800`, `--teal-500` #14B8A6, `--teal-300` #5EEAD4, `--teal-100` #E3F4F1 | Brand teal (prefer the `--accent` names below in components) |
+| `--accent`, `--accent-hover`, `--accent-soft` | Links, the current menu item, ghost-button hover (primary buttons use Teal Glow) |
+| `--on-glow` #06221F, `--on-amber` #3B1A00, `--on-grad` white | Text on Teal Glow, on Amber, and on the dark gradients |
+| `--tile-{teal,blue,amber,red,gray,violet,rose,green,navy}-bg` and `-fg` | Icon tiles and avatars (classes `.tile-*`) |
+| `--skeleton`, `--skeleton-shine` | Loading placeholders |
 | `--bg` | Page background |
 | `--surface` | Cards, tables, dialogs, inputs |
 | `--surface-alt` | Table header row |
@@ -35,6 +39,22 @@ All tokens live in `:root` in `frontend/css/app.css`.
 | `--chart-1` to `--chart-4` | Chart series, in this order |
 | `--photo-scrim`, `--photo-scrim-strong` | Navy layer over photos (85% to 95%), so brand text keeps 4.5:1 even over white parts of the photo |
 | `--placeholder-bg` | Background shown while a picture loads, and behind the property placeholder |
+
+### 2.1a Gradients and contrast (checked 2026-12-13, WCAG ratios)
+| Token | Where | Text on it | Lowest ratio where text sits |
+|---|---|---|---|
+| `--grad-midnight` | Dashboard welcome banners, `.card-highlight` | white only | 5.23 (teal end) |
+| `--grad-sidebar` | Sidebar (a subtle Midnight) | `--on-dark-subtle` and stronger | 5.60 (bottom) |
+| `--grad-ocean` | Sign-in, registration and MFA panels | white | 5.47 (teal end) |
+| `--grad-aurora` | Landing hero and header | white, only on the dark left part (a navy layer covers the light end) | 9.48 (middle); the light end #2DD4BF is 1.9 and never carries text |
+| `--grad-night` | Landing footer, dark feature cards | white | 10.36 |
+| `--grad-glow`, `--grad-glow-hover` | Primary buttons, active menu item | `--on-glow` | 6.72 (5.20 on hover) |
+| `--grad-lagoon` | Decoration only | none | the light end is 2.49 on white, so not for bars |
+| `--grad-lagoon-bar` | Charts, progress and occupancy bars | none | 5.3 against white (3:1 needed) |
+| `--grad-amber` | "New" badge, notification count | `--on-amber` | 5.62 |
+| `--grad-mint` | Light sections, `.card-tint`, empty states | `--text`, `--muted`, `--accent` | 4.60 (`--accent`), 4.72 (`--muted`) |
+
+Other pairs: `--muted` on `--bg` 4.97; `--accent` on white 5.23; `--border-strong` on white 3.69 (form fields); status badges 5.82 to 7.57; tile colours 4.51 to 10.24.
 
 ### 2.2 Spacing
 | Token | Value | Typical use |
@@ -53,7 +73,7 @@ All tokens live in `:root` in `frontend/css/app.css`.
 Values under .25rem (hairlines such as `.15rem`) and fixed component sizes (for example 42px control height) are not spacing and may stay as they are.
 
 ### 2.3 Type
-Font stacks: `--font-sans` (system UI fonts) and `--font-mono` (codes, keys, JSON).
+Font stacks: `--font-sans` (Plus Jakarta Sans, then system UI fonts) and `--font-mono` (codes, keys, JSON). Glyphs the font lacks, such as ₱, come from the system font.
 
 | Token | Value | Use |
 |---|---|---|
@@ -68,10 +88,11 @@ Font stacks: `--font-sans` (system UI fonts) and `--font-mono` (codes, keys, JSO
 | `--text-display` | 2.1 to 3.4rem (grows with the screen) | Landing hero heading |
 
 ### 2.4 Shape, elevation and sizes
-- Radius: `--radius-sm` (6px, menu rows), `--radius-md` (8px, buttons and inputs), `--radius` (10px, cards and tables), `--radius-lg` (12px, dialogs and the sign-in card), `--radius-xl` (14px, landing cards), `--radius-2xl` (28px, landing hero picture), `--radius-pill` (badges).
+- Radius: `--radius-sm` (6px, menu rows), `--radius-md` (10px, buttons and inputs), `--radius` (12px, cards and tables), `--radius-lg` (16px, dialogs and the sign-in card), `--radius-xl` (18px, landing cards), `--radius-2xl` (28px, landing hero picture), `--radius-pill` (badges).
 - Shadows: `--shadow` (cards), `--shadow-md` (menus), `--shadow-lg` (dialogs), `--shadow-toast`, `--shadow-drawer` (mobile menu); landing only: `--shadow-header`, `--shadow-menu`, `--shadow-raised`, `--shadow-art`.
 - Overlays: `--hover-tint` (icon buttons), `--overlay` (dialog backdrop), `--scrim` (behind the mobile menu), `--brand-glow` (the soft teal light on navy brand panels).
-- Sizes: `--control-h` (42px buttons and inputs), `--control-h-sm` (36px small buttons), `--touch-min` (44px menu links and tabs), `--sidebar-w`, `--sidebar-w-collapsed`, `--topbar-h`, `--content-max` (1280px page width).
+- Motion: `--lift` (2px up on hover for clickable cards; off for reduced motion); `--shadow-glow` (primary button).
+- Sizes: `--control-h` (44px: every button and input, `.btn-sm` only has smaller text), `--touch-min` (44px icon buttons, menu links and tabs), `--sidebar-w`, `--sidebar-w-collapsed`, `--topbar-h`, `--content-max` (1280px page width).
 
 ## 3. Components
 Build screens from these helpers in `frontend/js/ui.js`. Their signatures are stable; pages should not re-create them.
@@ -86,16 +107,28 @@ Build screens from these helpers in `frontend/js/ui.js`. Their signatures are st
 | `statusBadge(status)` | A coloured badge for a record status |
 | `alertBox(kind, ...content)` | `info`, `success`, `warn` or `danger` message |
 | `emptyState({ title, text, action, image })` | Shown when a list has nothing to show; a small decorative photo unless `image: false` |
-| `loading()`, `errorState(err, retry)` | Loading and error states |
+| `loading()`, `loading(text)`, `errorState(err, retry)` | Skeleton placeholders for a page; with text, a spinner and the text; error state |
+| `avatar(name, role, size)` | Round initials, one colour per role; `size` is `sm` or `lg` |
+| `moreMenu(items)` | "More actions" button with a popover menu; `dataTable` uses it automatically when a row has more than two actions |
 | `timeline(items)` | A list of dated entries (responses, notes) |
 | `openDialog`, `confirmDialog`, `formDialog`, `buildForm` | Dialogs and forms with built-in validation messages |
 | `toast(message, kind)`, `announce(text)` | Short messages; screen-reader announcements |
-| `rememberList`, `listHref`, `backButton` | Back behaviour for list and detail pages (add new lists to `LIST_PATHS`) |
+| `rememberList`, `listHref`, `backButton` | Back behaviour for list and detail pages (add new lists to `LIST_PATHS`). The Back button is an arrow icon ("Go back") top-left beside the breadcrumb; its label is the tooltip |
 | `textBlock(title, text)`, `historyList(items, options)` | Long text on detail pages; activity history (section 11) |
 | `filterBar`, `resultsCount`, `listEmpty`, `isFiltered`, `tabNav` | List pages (section 12) |
 | `actionButton`, `runAction`, `passwordSentDialog` | Request buttons and feedback (section 13) |
 
 CSS classes used with them: `.btn` with `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`, `.btn-sm`; `.icon-btn`; `.card`; `.stat-grid` and `.stat-card` (with `.tone-warn` or `.tone-danger`); `.kv` (key and value list); `.filters` (search and filter bar); `.tabs`; `.btn-row`; `.cell-actions`; `.badge-*`; `.alert-*`.
+
+### 3a. Redesign components (Phase 1, 2026-12-13)
+- **Buttons:** primary (Teal Glow, `--on-glow` text), secondary (white and border), ghost (text), danger (red), `.icon-btn` (44px square, always with `aria-label`) and `.icon-btn-bordered`. A running request shows a spinner (`aria-busy`).
+- **Stat cards:** `.stat-card` with a `.stat-icon` tile and one `.tile-*` colour: teal (people, totals), blue (active, in progress), amber (warnings, pending), red or gray (locked, denied, overdue).
+- **Highlight cards:** `.card-highlight` (Midnight gradient, white text) for important totals; `.card-tint` (Soft Mint) for soft highlights.
+- **Alerts:** `.alert` with an icon, `.alert-title` and one link; links take the alert colour.
+- **Avatars:** `avatar()`: Administrator navy, Owner violet, Manager teal, Tenant blue, Maintenance amber, Leasing rose, Accountant green.
+- **Tables:** header row stays visible while the table scrolls (max 70% of the screen height), row hover, number columns use tabular figures.
+- **Badges:** status badges keep the soft status colours; `.badge-new` and the notification count use Amber.
+- **Logo:** `assets/images/logo.svg` (favicon) and `icon('logo')` in the brand mark (Teal Glow tile).
 
 Rules:
 - One primary button per area. Destructive actions use `.btn-danger` and a confirmation dialog.

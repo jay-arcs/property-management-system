@@ -1,59 +1,106 @@
+/* Plus Jakarta Sans (OFL 1.1, assets/fonts/OFL.txt); missing glyphs such as ₱ come from the system font */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --navy-900: #0b2545;
-  --navy-800: #12335d;
-  --navy-700: #1b4478;
-  --teal-700: #0b7a6b;
-  --teal-800: #09665a;
-  --teal-100: #dff3ef;
-  --teal-300: #7fd4c6;
-  --white: #ffffff;
+  /* Brand palette */
+  --navy-900: #0B1F3A;
+  --navy-800: #16365F;
+  --navy-700: #1D4A7A;
+  --teal-800: #09665A;
+  --teal-700: #0B7A6C;
+  --teal-500: #14B8A6;
+  --teal-300: #5EEAD4;
+  --teal-100: #E3F4F1;
+  --white: #FFFFFF;
+
+  /* Gradients (text on each is checked in docs/DESIGN_SYSTEM.md) */
+  --grad-midnight: linear-gradient(135deg, #0B1F3A 0%, #0B7A6C 100%);
+  --grad-ocean: linear-gradient(135deg, #0B1F3A 0%, #1D4A7A 55%, #0F766E 100%);
+  --grad-aurora: linear-gradient(120deg, #0B1F3A 0%, #134E4A 50%, #2DD4BF 100%);
+  --grad-night: linear-gradient(160deg, #0F172A 0%, #1E3A8A 100%);
+  --grad-glow: linear-gradient(135deg, #14B8A6 0%, #5EEAD4 100%);
+  --grad-glow-hover: linear-gradient(135deg, #0FA192 0%, #4FD8C4 100%);
+  --grad-lagoon: linear-gradient(90deg, #0E7490 0%, #14B8A6 100%);
+  --grad-lagoon-bar: linear-gradient(90deg, #0E7490 0%, #0F766E 100%);   /* bars: both ends 5.3:1 on white */
+  --grad-amber: linear-gradient(135deg, #F59E0B 0%, #F97316 100%);
+  --grad-mint: linear-gradient(135deg, #E3F4F1 0%, #E6F0FF 100%);
+  --grad-sidebar: linear-gradient(180deg, #0B1F3A 0%, #0F3B4C 100%);    /* subtle Midnight */
+  --on-glow: #06221F;     /* text on Teal Glow */
+  --on-amber: #3B1A00;    /* text on Amber */
+  --on-grad: #FFFFFF;     /* text on Midnight, Ocean, Aurora (dark part) and Night */
 
   /* Surfaces and text */
-  --bg: #f3f6f9;
+  --bg: #F3F5F9;
   --surface: var(--white);
-  --surface-alt: #f8fafc;          /* table headers */
-  --surface-hover: #f1f5f9;        /* hover rows and menu items, code boxes */
-  --border: #d5dce5;
-  --border-hover: #b9c6d6;
-  --border-strong: #8794a5;
-  --text: #13233a;
-  --muted: #4a5b70;
-  --focus: #0f9d8a;
+  --surface-alt: #F7F9FC;          /* table headers */
+  --surface-hover: #EEF2F7;        /* hover rows and menu items, code boxes */
+  --border: #E4E8F0;               /* card and divider lines */
+  --border-hover: #C5CFDC;
+  --border-strong: #7A8699;        /* form fields: 3.7:1 on white */
+  --text: #0F1B2D;
+  --muted: #5B6B82;
+  --focus: var(--teal-700);
 
   /* Text and lines on dark (navy) backgrounds */
-  --on-dark: #e6edf5;
-  --on-dark-muted: #c9d6e6;
-  --on-dark-subtle: #9fb3cc;
+  --on-dark: #E6EDF5;
+  --on-dark-muted: #C9D6E6;
+  --on-dark-subtle: #9FB3CC;
   --on-dark-line: rgba(255, 255, 255, .15);
   --on-dark-hover: rgba(255, 255, 255, .1);
 
-  /* Accent (primary actions, links, current item) */
+  /* Accent (links, current item) */
   --accent: var(--teal-700);
   --accent-hover: var(--teal-800);
   --accent-soft: var(--teal-100);
 
   /* Status colours: background, text, border */
-  --success-bg: #e3f5ea;
-  --success-fg: #0a6b3d;
-  --success-border: #a9dcc0;
-  --warn-bg: #fff1d6;
-  --warn-fg: #7a4b00;
-  --warn-border: #f0d08a;
-  --danger-bg: #fde8e8;
-  --danger-fg: #a4161a;
-  --danger-border: #f2b8b8;
-  --danger-hover: #82101a;
-  --info-bg: #e1effb;
-  --info-fg: #0b4f8a;
-  --info-border: #b5d3ee;
-  --neutral-bg: #e9edf2;
-  --neutral-fg: #3d4b5c;
+  --success-bg: #E3F5EA;
+  --success-fg: #0A6B3D;
+  --success-border: #A9DCC0;
+  --warn-bg: #FFF1D6;
+  --warn-fg: #7A4B00;
+  --warn-border: #F0D08A;
+  --danger-bg: #FDE8E8;
+  --danger-fg: #A4161A;
+  --danger-border: #F2B8B8;
+  --danger-hover: #82101A;
+  --info-bg: #E1EFFB;
+  --info-fg: #0B4F8A;
+  --info-border: #B5D3EE;
+  --neutral-bg: #E9EDF2;
+  --neutral-fg: #3D4B5C;
+
+  /* Icon tiles and avatars: soft background and matching dark colour */
+  --tile-teal-bg: var(--teal-100);
+  --tile-teal-fg: var(--teal-700);
+  --tile-blue-bg: var(--info-bg);
+  --tile-blue-fg: var(--navy-700);
+  --tile-amber-bg: var(--warn-bg);
+  --tile-amber-fg: var(--warn-fg);
+  --tile-red-bg: var(--danger-bg);
+  --tile-red-fg: var(--danger-fg);
+  --tile-gray-bg: var(--neutral-bg);
+  --tile-gray-fg: var(--neutral-fg);
+  --tile-violet-bg: #EDE9FE;
+  --tile-violet-fg: #6D28D9;
+  --tile-rose-bg: #FCE7F3;
+  --tile-rose-fg: #9D174D;
+  --tile-green-bg: var(--success-bg);
+  --tile-green-fg: var(--success-fg);
+  --tile-navy-bg: #E6ECF5;
+  --tile-navy-fg: var(--navy-800);
 
   /* Charts (series 1 and 2 use navy and teal) */
   --chart-1: var(--navy-700);
   --chart-2: var(--teal-700);
-  --chart-3: #b07a00;
-  --chart-4: #6b7a8c;
+  --chart-3: #B07A00;
+  --chart-4: #6B7A8C;
 
   /* Spacing scale: use these for margin, padding and gap */
   --space-1: .25rem;
@@ -69,8 +116,8 @@
   --space-18: 4.5rem;
   --space-20: 5rem;
 
-  /* Type scale (system fonts only) */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Type scale */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, Menlo, Consolas, monospace;
   --text-xs: .8rem;
   --text-sm: .875rem;
@@ -84,39 +131,42 @@
 
   /* Radius */
   --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;     /* landing cards */
+  --radius-md: 10px;     /* buttons and fields */
+  --radius: 12px;        /* cards */
+  --radius-lg: 16px;     /* dialogs, banners */
+  --radius-xl: 18px;     /* landing cards */
   --radius-2xl: 28px;    /* landing hero picture */
   --radius-pill: 999px;
 
   /* Elevation and overlays */
-  --shadow: 0 1px 2px rgba(11, 37, 69, .06), 0 1px 3px rgba(11, 37, 69, .08);
-  --shadow-md: 0 8px 24px rgba(11, 37, 69, .15);
-  --shadow-lg: 0 20px 50px rgba(11, 37, 69, .35);
-  --shadow-toast: 0 8px 24px rgba(11, 37, 69, .3);
+  --shadow: 0 1px 2px rgba(11, 31, 58, .05), 0 1px 3px rgba(11, 31, 58, .07);
+  --shadow-md: 0 8px 24px rgba(11, 31, 58, .14);
+  --shadow-lg: 0 24px 60px rgba(11, 31, 58, .3);
+  --shadow-toast: 0 10px 30px rgba(11, 31, 58, .22);
   --shadow-drawer: 0 0 40px rgba(0, 0, 0, .4);
-  --shadow-header: 0 4px 16px rgba(11, 37, 69, .08);
-  --shadow-menu: 0 12px 24px rgba(11, 37, 69, .12);
-  --shadow-raised: 0 10px 24px rgba(11, 37, 69, .1);
-  --shadow-art: 0 20px 50px rgba(11, 37, 69, .16);
-  --hover-tint: rgba(11, 37, 69, .08);
-  --overlay: rgba(11, 37, 69, .55);
-  --brand-glow: rgba(11, 122, 107, .35);     /* soft teal light in the corner of navy brand panels */
-  --scrim: rgba(11, 37, 69, .5);
+  --shadow-header: 0 4px 16px rgba(11, 31, 58, .08);
+  --shadow-menu: 0 12px 28px rgba(11, 31, 58, .16);
+  --shadow-raised: 0 12px 28px rgba(11, 31, 58, .12);
+  --shadow-art: 0 20px 50px rgba(11, 31, 58, .16);
+  --shadow-glow: 0 6px 18px rgba(20, 184, 166, .35);    /* primary button */
+  --hover-tint: rgba(11, 31, 58, .07);
+  --overlay: rgba(11, 31, 58, .55);
+  --brand-glow: rgba(11, 122, 108, .35);     /* soft teal light in the corner of navy brand panels */
+  --scrim: rgba(11, 31, 58, .5);
   /* Navy over photos: at .85 or more, every brand text colour keeps 4.5:1 even over white */
-  --photo-scrim: rgba(11, 37, 69, .85);
-  --photo-scrim-strong: rgba(11, 37, 69, .95);
+  --photo-scrim: rgba(11, 31, 58, .85);
+  --photo-scrim-strong: rgba(11, 31, 58, .95);
   --placeholder-bg: var(--teal-100);
+  --skeleton: #E7ECF3;
+  --skeleton-shine: #F4F7FA;
+  --lift: translateY(-2px);   /* card hover */
 
   /* Sizes */
-  --control-h: 42px;
-  --control-h-sm: 36px;
+  --control-h: 44px;
   --touch-min: 44px;
-  --sidebar-w: 248px;
+  --sidebar-w: 256px;
   --sidebar-w-collapsed: 72px;
-  --topbar-h: 60px;
+  --topbar-h: 64px;
   --content-max: 1280px;
 
   color-scheme: light;
@@ -134,9 +184,16 @@ html {
 
 body {
   margin: 0;
-  font: var(--text-base)/1.5 var(--font-sans);
+  font: var(--text-base)/1.55 var(--font-sans);
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -.01em;
 }
 
 h1,
@@ -206,31 +263,35 @@ a:hover {
 }
 
 /* ---------- Buttons ---------- */
+/* One height (44px) and radius for every button; .btn-sm only uses smaller text and padding */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--control-h);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font: inherit;
   font-weight: 600;
+  line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
   background: transparent;
   color: inherit;
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--white);
+  background: var(--grad-glow);
+  color: var(--on-glow);
+  box-shadow: var(--shadow-glow);
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
-  color: var(--white);
+  background: var(--grad-glow-hover);
+  color: var(--on-glow);
 }
 
 .btn-secondary {
@@ -242,6 +303,7 @@ a:hover {
 .btn-secondary:hover {
   background: var(--surface-hover);
   color: var(--navy-900);
+  border-color: var(--navy-700);
 }
 
 .btn-danger {
@@ -260,30 +322,51 @@ a:hover {
 
 .btn-ghost:hover {
   background: var(--accent-soft);
+  color: var(--accent-hover);
 }
 
 .btn-sm {
-  min-height: var(--control-h-sm);
   padding: 0 var(--space-3);
   font-size: var(--text-sm);
+}
+
+.btn:active:not([disabled]):not([aria-disabled="true"]) {
+  transform: translateY(1px);
 }
 
 .btn[disabled],
 .btn[aria-disabled="true"] {
   opacity: .55;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-/* P4: a button whose request is running (see actionButton and formDialog in ui.js) */
+/* A running request (actionButton and formDialog set aria-busy): spinner before the label */
 .btn[aria-busy="true"] {
   cursor: progress;
+}
+
+.btn[aria-busy="true"][disabled],
+.btn[aria-busy="true"][aria-disabled="true"] {
+  opacity: .8;
+}
+
+.btn[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
 }
 
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: var(--touch-min);
+  height: var(--touch-min);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
@@ -291,10 +374,23 @@ a:hover {
   cursor: pointer;
   position: relative;
   text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease;
 }
 
 .icon-btn:hover {
   background: var(--hover-tint);
+}
+
+.icon-btn-bordered {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--navy-900);
+}
+
+.icon-btn-bordered:hover {
+  background: var(--surface-hover);
+  border-color: var(--navy-700);
+  color: var(--navy-900);
 }
 
 /* ---------- Auth: sign-in and registration (layout from js/authLayout.js; P3 Delivery 3) ---------- */
@@ -433,8 +529,8 @@ a:hover {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
-  background: var(--accent);
-  color: var(--white);
+  background: var(--grad-glow);
+  color: var(--on-glow);
 }
 
 .demo-note {
@@ -619,8 +715,8 @@ a:hover {
   height: 20px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--danger-fg);
-  color: var(--white);
+  background: var(--grad-amber);
+  color: var(--on-amber);
   font-size: var(--text-xs);
   font-weight: 700;
   display: grid;
@@ -741,6 +837,7 @@ main:focus {
 
 .page-header h1 {
   font-size: var(--text-xl);
+  font-weight: 800;
   line-height: 1.25;
   overflow-wrap: anywhere;              /* P4: long names wrap instead of widening the page */
 }
@@ -793,7 +890,7 @@ main:focus {
 }
 
 .breadcrumb li+li::before {
-  content: "/";
+  content: "\203A";
   margin-right: var(--space-2);
 }
 
@@ -805,9 +902,22 @@ main:focus {
   white-space: nowrap;
 }
 
-/* Shared Back button: the first header action. On wide screens it sits in the row with the other actions. */
-.page-back {
-  display: contents;
+/* Top row of a page header: the Back icon button, then the breadcrumb */
+.page-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-bottom: var(--space-2);
+}
+
+.page-top .breadcrumb {
+  min-width: 0;
+  margin: 0;
+}
+
+.back-btn {
+  flex: none;
 }
 
 .section {
@@ -865,8 +975,84 @@ main:focus {
 }
 
 a.stat-card:hover {
-  border-color: var(--accent);
+  border-color: var(--border-hover);
   color: inherit;
+}
+
+/* Hover lift for clickable cards (turned off for reduced motion) */
+.card-hover,
+a.stat-card,
+.quick-link {
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.card-hover:hover,
+a.stat-card:hover,
+.quick-link:hover {
+  transform: var(--lift);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Coloured icon tile on a stat card (stat-icon + one tile-* colour) */
+.stat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.tile-teal { background: var(--tile-teal-bg); color: var(--tile-teal-fg); }
+.tile-blue { background: var(--tile-blue-bg); color: var(--tile-blue-fg); }
+.tile-amber { background: var(--tile-amber-bg); color: var(--tile-amber-fg); }
+.tile-red { background: var(--tile-red-bg); color: var(--tile-red-fg); }
+.tile-gray { background: var(--tile-gray-bg); color: var(--tile-gray-fg); }
+.tile-violet { background: var(--tile-violet-bg); color: var(--tile-violet-fg); }
+.tile-rose { background: var(--tile-rose-bg); color: var(--tile-rose-fg); }
+.tile-green { background: var(--tile-green-bg); color: var(--tile-green-fg); }
+.tile-navy { background: var(--tile-navy-bg); color: var(--tile-navy-fg); }
+
+/* Highlight cards: important totals (gradient) and soft highlights (mint) */
+.card-highlight {
+  background: var(--grad-midnight);
+  color: var(--on-grad);
+  border-color: transparent;
+}
+
+.card-highlight a,
+.card-highlight .muted {
+  color: var(--on-grad);
+}
+
+.card-tint {
+  background: var(--grad-mint);
+  border-color: transparent;
+}
+
+/* Round avatar with initials; colour by role (avatar() in ui.js) */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.avatar-sm {
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-xs);
+}
+
+.avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-md);
 }
 
 .stat-label {
@@ -877,7 +1063,7 @@ a.stat-card:hover {
 
 .stat-value {
   font-size: var(--text-xl);
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.25;
   margin-top: .15rem;
 }
@@ -1035,6 +1221,16 @@ textarea[aria-invalid="true"] {
   padding: 0;
 }
 
+.alert a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.alert-title {
+  display: block;
+  font-weight: 700;
+}
+
 .alert-danger {
   background: var(--danger-bg);
   color: var(--danger-fg);
@@ -1156,9 +1352,36 @@ textarea[aria-invalid="true"] {
   }
 }
 
+/* Skeleton placeholders while a page loads (loading() in ui.js) */
+.skeleton {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.sk {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--skeleton) 0%, var(--skeleton-shine) 50%, var(--skeleton) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.sk-title { width: min(320px, 60%); height: 30px; }
+.sk-line { width: min(480px, 80%); height: 14px; }
+.sk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-4); }
+.sk-card { height: 112px; border-radius: var(--radius); }
+.sk-rows { display: grid; gap: var(--space-2); }
+.sk-row { height: 48px; }
+
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
 /* ---------- Tables ---------- */
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 70vh;                 /* long tables scroll inside, so the header row can stay visible */
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1180,6 +1403,21 @@ table.data th {
   background: var(--surface-alt);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+table.data tbody tr {
+  transition: background-color .12s ease;
+}
+
+table.data tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+table.data .end {
+  font-variant-numeric: tabular-nums;
 }
 
 table.data td {
@@ -1203,6 +1441,44 @@ table.data .end {
   justify-content: flex-end;
 }
 
+/* "More actions" menu for table rows with more than two actions (moreMenu in ui.js) */
+.more-panel[popover] {
+  inset: auto;
+  margin: 0;
+  min-width: 200px;
+  padding: var(--space-1);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+
+.more-panel:popover-open {
+  display: grid;
+  gap: 2px;
+}
+
+.more-panel .btn {
+  justify-content: flex-start;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.more-panel .btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.more-panel .btn-danger,
+.more-panel .btn-danger:hover {
+  color: var(--danger-fg);
+}
+
 .pager {
   display: flex;
   flex-wrap: wrap;
@@ -1222,7 +1498,7 @@ table.data .end {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: .15rem var(--space-2) .15rem var(--space-2);
+  padding: .2rem .6rem;
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -1252,6 +1528,12 @@ table.data .end {
 .badge-neutral {
   background: var(--neutral-bg);
   color: var(--neutral-fg);
+}
+
+/* "New" marker (Amber) */
+.badge-new {
+  background: var(--grad-amber);
+  color: var(--on-amber);
 }
 
 /* ---------- Dialog ---------- */
@@ -1944,6 +2226,7 @@ a.attention-item:hover {
     background: transparent;
     box-shadow: none;
     overflow: visible;
+    max-height: none;
   }
 
   table.data,
@@ -2008,12 +2291,6 @@ a.attention-item:hover {
     font-size: var(--text-lg);
   }
 
-  /* On narrow screens the Back button gets its own row above the other actions. */
-  .page-back {
-    display: block;
-    flex-basis: 100%;
-  }
-
   .breadcrumb li[aria-current="page"] {
     max-width: 24ch;
   }
@@ -2029,6 +2306,13 @@ a.attention-item:hover {
     transition-duration: .001ms !important;
     scroll-behavior: auto !important;
   }
+
+  .card-hover:hover,
+  a.stat-card:hover,
+  .quick-link:hover,
+  .btn:active {
+    transform: none !important;
+  }
 }
 
 @media (forced-colors: active) {
@@ -2042,6 +2326,16 @@ a.attention-item:hover {
   .btn-danger,
   .badge {
     border: 1px solid CanvasText;
+  }
+
+  .btn-primary,
+  .badge-new,
+  .badge-count,
+  .brand-mark,
+  .card-highlight,
+  .card-tint,
+  .sk {
+    background-image: none;
   }
 
   .nav a[aria-current="page"] {

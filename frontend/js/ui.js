@@ -92,21 +92,22 @@ export function clearListMemory() {
     }
   } catch { /* storage unavailable */ }
 }
-// The standard Back button: always the first header action. On narrow screens it gets its own row (CSS .page-back).
+// The standard Back button: an arrow icon to the parent page, top-left beside the breadcrumb. label is the tooltip.
 export function backButton(href, label) {
-  return h('div', { class: 'page-back' }, h('a', { class: 'btn btn-secondary', href }, icon('chevronL', { size: 16 }), label));
+  return h('a', { class: 'icon-btn icon-btn-bordered back-btn', href, 'aria-label': 'Go back', title: label || 'Go back' }, icon('arrowLeft', { size: 20 }));
 }
 
 // status (optional): a badge, or a list of badges, shown beside the title on detail pages.
 export function pageHeader({ title, description, actions, breadcrumbs, back, status }) {
-  const all = [back ? backButton(back.href, back.label) : null, ...(actions || [])].filter(Boolean);
+  const all = (actions || []).filter(Boolean);
+  const crumbs = breadcrumbs && h('nav', { class: 'breadcrumb', 'aria-label': 'Breadcrumb' },
+    h('ol', null, breadcrumbs.map((b, i) => {
+      const last = i === breadcrumbs.length - 1;
+      return h('li', last ? { 'aria-current': 'page', title: String(b.label) } : null, b.href ? h('a', { href: b.href }, b.label) : b.label);
+    })));
   return h('header', { class: 'page-header' },
     h('div', null,
-      breadcrumbs && h('nav', { class: 'breadcrumb', 'aria-label': 'Breadcrumb' },
-        h('ol', null, breadcrumbs.map((b, i) => {
-          const last = i === breadcrumbs.length - 1;
-          return h('li', last ? { 'aria-current': 'page', title: String(b.label) } : null, b.href ? h('a', { href: b.href }, b.label) : b.label);
-        }))),
+      back || crumbs ? h('div', { class: 'page-top' }, back ? backButton(back.href, back.label) : null, crumbs) : null,
       status
         ? h('div', { class: 'page-title' }, h('h1', { tabindex: '-1' }, title),
             h('span', { class: 'page-status' }, h('span', { class: 'sr-only' }, 'Status: '), status))
@@ -114,8 +115,23 @@ export function pageHeader({ title, description, actions, breadcrumbs, back, sta
       description && h('p', null, description)),
     all.length ? h('div', { class: 'page-actions' }, all) : null);
 }
-export const loading = (text = 'Loading…') =>
-  h('div', { class: 'loading', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', null, text));
+// No text: skeleton placeholders for a whole page. With text: a spinner and the text (small inline waits).
+export function loading(text) {
+  if (text) return h('div', { class: 'loading', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('span', null, text));
+  const sk = (cls) => h('span', { class: `sk ${cls}` });
+  return h('div', { class: 'skeleton', role: 'status' }, h('span', { class: 'sr-only' }, 'Loading…'),
+    h('div', { class: 'skeleton', 'aria-hidden': 'true' }, sk('sk-title'), sk('sk-line'),
+      h('div', { class: 'sk-cards' }, [1, 2, 3, 4].map(() => sk('sk-card'))),
+      h('div', { class: 'sk-rows' }, [1, 2, 3, 4, 5].map(() => sk('sk-row')))));
+}
+
+// Round avatar with initials, coloured by role
+const ROLE_TILE = { 'Administrator': 'navy', 'Property Owner': 'violet', 'Property Manager': 'teal', 'Tenant': 'blue',
+  'Maintenance Staff': 'amber', 'Leasing Officer': 'rose', 'Accountant': 'green' };
+export function avatar(name, role, size) {
+  const initials = String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  return h('span', { class: `avatar tile-${ROLE_TILE[role] || 'gray'}${size ? ' avatar-' + size : ''}`, 'aria-hidden': 'true' }, initials);
+}
 export function emptyState({ title, text, action, image = true }) {
   return h('div', { class: 'empty' },
     image ? h('img', { class: 'empty-img', src: 'assets/images/empty-state.webp', width: '480', height: '320', alt: '', loading: 'lazy', decoding: 'async' }) : null,
@@ -233,10 +249,40 @@ export function listEmpty({ filtered, total = 0, path, query = {}, keep = {}, no
   return emptyState({ title, text, action });
 }
 
+// "More actions" button: the extra row actions in a popover (Esc and clicking outside close it).
+export function moreMenu(items, label = 'More actions') {
+  const id = nextId('more');
+  const panel = h('div', { class: 'more-panel', id, popover: 'auto' }, items);
+  const trigger = h('button', { type: 'button', class: 'icon-btn icon-btn-bordered', popovertarget: id, 'aria-label': label, title: label }, icon('moreH'));
+  panel.addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') return;
+    const r = trigger.getBoundingClientRect(), w = panel.offsetWidth, ph = panel.offsetHeight;
+    const top = r.bottom + 4 + ph > window.innerHeight ? Math.max(8, r.top - 4 - ph) : r.bottom + 4;
+    panel.style.top = `${top}px`;
+    panel.style.left = `${Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))}px`;
+    const first = panel.querySelector('button, a'); if (first) first.focus({ preventScroll: true });
+  });
+  // Close first and return focus to the trigger, so a dialog opened by the item returns focus there.
+  panel.addEventListener('click', (e) => { if (e.target.closest('button, a')) { panel.hidePopover(); trigger.focus(); } }, true);
+  return h('span', { class: 'more-wrap' }, trigger, panel);
+}
+// The menu is placed once when it opens, so scrolling closes it.
+window.addEventListener('scroll', () => document.querySelectorAll('.more-panel:popover-open').forEach((p) => p.hidePopover()), { passive: true, capture: true });
+// Row actions: at most two visible, the rest go into the More actions menu.
+function collapseActions(v) {
+  if (!v || !v.nodeType) return v;
+  const btns = [...v.children].filter((c) => c.matches('.btn, a, button'));
+  if (btns.length <= 2) return v;
+  const extra = btns.slice(2);
+  extra.forEach((b) => b.remove());
+  v.append(moreMenu(extra));
+  return v;
+}
+
 export function dataTable({ caption, columns, rows }) {
   const head = h('tr', null, columns.map((c) => h('th', { scope: 'col', class: c.align === 'end' ? 'end' : null }, c.label)));
   const body = rows.map((row) => h('tr', null, columns.map((c) => {
-    const v = c.render ? c.render(row) : row[c.key];
+    const v = c.actions ? collapseActions(c.render ? c.render(row) : row[c.key]) : c.render ? c.render(row) : row[c.key];
     const cls = [c.align === 'end' ? 'end' : '', c.actions ? 'actions-cell' : ''].filter(Boolean).join(' ');
     return h('td', { 'data-label': c.label, class: cls || null }, v === null || v === undefined || v === '' ? '—' : v);
   })));

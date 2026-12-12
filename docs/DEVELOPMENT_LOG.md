@@ -476,6 +476,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Also (owner's professor):** the top "Assign staff" button on Property access was removed, and the row's Assign staff dialog no longer asks for the property.
 **Tests:** `smoke-maintenance`, `smoke-ops`, `smoke-p2` and `smoke-e2e` assign the maintenance account to the property first; new checks for refusals before assignment and after removal. `smoke-property-access` expects the new `maintenance` field. Reschedule now answers "locked" (409) before checking the inspector.
 **Test result (owner-reported):** `run-all --mfa` all 18 passed; browser checks 1 to 4 passed (removal with open jobs is allowed, as planned).
+**Commit:** `8dc75aa` (by the owner) | **Pushed:** by the owner
+
+---
+
+## Redesign Phase 1: tokens and shared components (2026-12-13)
+**Plan approved:** five phases, design only (no route, validation, permission, database or MFA change); files written directly; MFA screens styled with CSS only; suggestions S1 (print), S2 (tables), S4 (micro-animations) and S5 (logo) included.
+**Built:** new palette and gradients in `:root` (old token names kept); Plus Jakarta Sans served locally (OFL); 44px buttons with Teal Glow primary and a busy spinner; icon Back button beside the breadcrumb; "More actions" popover when a table row has more than two actions; `avatar()`; icon tiles, highlight and tint cards; skeleton loading; sticky table headers and row hover; Amber notification count; `logo.svg` favicon and brand mark. Contrast of every gradient checked (DESIGN_SYSTEM 2.1a).
 **Commit:** (by the owner)
 
 ---

@@ -10,7 +10,7 @@ export function authLayout({ headline, lead, points = [], numbered = false, phot
     : null;
   return h('div', { class: 'auth' },
     h('div', { class: photo ? `auth-brand auth-brand--${photo}` : 'auth-brand' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 22 })), h('span', null, 'Haven')),
+      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('logo', { size: 22 })), h('span', null, 'Haven')),
       h('div', { class: 'auth-brand-body' }, h('h1', null, headline), lead ? h('p', { class: 'auth-lead' }, lead) : null, list),
       h('p', { class: 'auth-brand-foot' }, 'Property Rental & Management')),
     h('main', { id: 'main', class: 'auth-panel', tabindex: '-1' }, card));

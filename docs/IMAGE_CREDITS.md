@@ -13,4 +13,9 @@ Downloaded on 2026-12-12 through Unsplash's image service, already cropped, resi
 | `auth-register.webp` | Registration page, brand panel | Jakub Żerdzicki | https://unsplash.com/photos/bqUZEAeWuok |
 | `empty-state.webp` | Empty lists and dashboards | Kam Idris | https://unsplash.com/photos/_HqHX3LBN18 |
 
-`property-placeholder.svg` (shown when a property has no photo) was drawn for this project in the brand colours.
+`property-placeholder.svg` (shown when a property has no photo) was drawn for this project in the brand colours. `logo.svg` (favicon and brand mark) was drawn for this project.
+
+## Fonts
+| File | Font | License | Source |
+|---|---|---|---|
+| `frontend/assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2` | Plus Jakarta Sans (variable, Latin) | SIL Open Font License 1.1 (`frontend/assets/fonts/OFL.txt`) | Fontsource package `@fontsource-variable/plus-jakarta-sans` 5.3.1 (https://github.com/tokotype/PlusJakartaSans) |
