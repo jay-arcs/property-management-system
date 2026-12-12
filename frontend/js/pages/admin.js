@@ -1,6 +1,6 @@
 import { get, getAll, post, put, del, qs } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, toast, fmtDate, fmtDateTime, alertBox, buildForm, section,
-  opts, stripSpaces, closeDialog, tempPasswordDialog, actionButton, runAction, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
+  opts, stripSpaces, closeDialog, passwordSentDialog, actionButton, runAction, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 import { addPropertyDialog } from './properties.js';
@@ -11,11 +11,6 @@ const ROLE_NAMES = ['Administrator', 'Property Owner', 'Property Manager', 'Tena
 const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant'];
 const isLocked = (u) => u.locked_until && new Date(u.locked_until) > new Date();
 const isMfaLocked = (u) => u.mfa_locked_until && new Date(u.mfa_locked_until) > new Date();   // locked by too many wrong authenticator codes
-// Same text as before P4; the dialog itself is the shared tempPasswordDialog (also used by Registrations).
-function showTempPassword(title, email, password) {
-  tempPasswordDialog({ title, password, message: `Give this temporary password to ${email}. They must choose a new one when they first sign in.`,
-    lostText: 'If it is lost, reset the password.' });
-}
 
 // ======================= users =======================
 async function renderUsers(ctx) {
@@ -58,8 +53,8 @@ function userActions(ctx, u) {
     btn('Edit', () => editUser(ctx, u, self)),
     isLocked(u) || isMfaLocked(u) ? busyBtn('Unlock', () => act(() => post(`/api/admin/users/${u.user_id}/unlock`), 'Account unlocked.')) : null,
     busyBtn('Reset password', async () => {
-      if (!(await confirmDialog({ title: `Reset password for ${u.full_name}?`, message: 'They are signed out everywhere and must use the new temporary password.', confirmLabel: 'Reset password', danger: true }))) return;
-      try { const r = await post(`/api/admin/users/${u.user_id}/reset-password`); showTempPassword('Temporary password', u.email, r.temporaryPassword); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
+      if (!(await confirmDialog({ title: `Reset password for ${u.full_name}?`, message: `They are signed out everywhere. A new temporary password is emailed to ${u.email}.`, confirmLabel: 'Reset password', danger: true }))) return;
+      try { await post(`/api/admin/users/${u.user_id}/reset-password`); passwordSentDialog({ title: 'Password reset', email: u.email }); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
     }),
     u.mfa_enabled && !self ? btn('Reset MFA', () => resetMfa(ctx, u)) : null,
     self ? null : u.is_active
@@ -84,7 +79,7 @@ function resetMfa(ctx, u) {
 function createUser(ctx) {
   formDialog({
     title: 'Create user', submitLabel: 'Create account',
-    intro: 'A temporary password is generated and shown once. The person must change it at first sign-in.',
+    intro: 'A temporary password is emailed to the address you enter. The person must change it at first sign-in.',
     fields: [
       { name: 'full_name', label: 'Full name', required: true, maxlength: 150, autocomplete: 'off' },
       { name: 'email', label: 'Email address', type: 'email', required: true, maxlength: 255 },
@@ -92,7 +87,7 @@ function createUser(ctx) {
       { name: 'role', label: 'Role', type: 'select', required: true, options: opts(ROLE_NAMES), hint: 'Choose the least access the person needs.' },
     ],
     initial: { role: 'Tenant' },
-    onSubmit: async (v) => { const r = await post('/api/admin/users', v); showTempPassword('Account created', r.data.email, r.temporaryPassword); ctx.reload(); },
+    onSubmit: async (v) => { const r = await post('/api/admin/users', v); passwordSentDialog({ title: 'Account created', email: r.data.email }); ctx.reload(); },
   });
 }
 function editUser(ctx, u, self) {

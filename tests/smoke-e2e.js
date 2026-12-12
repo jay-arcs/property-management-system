@@ -1,4 +1,4 @@
-const { client, check, summary, iso, has, readAll } = require('./helpers');
+const { client, check, summary, iso, has, readAll, takeTempPassword } = require('./helpers');
 
 (async () => {
   const admin = client(), manager = client(), leasing = client(), acct = client(), maint = client(), pub = client(), tenant = client();
@@ -46,8 +46,9 @@ const { client, check, summary, iso, has, readAll } = require('./helpers');
     const regId = r.data.data && r.data.data[0] && r.data.data[0].registration_id;
     check('Administrator finds the registration', r.status === 200 && !!regId, r.status);
     r = await admin.call('POST', `/api/admin/registrations/${regId}/approve`, { notes: 'E2E approval' });
-    check('Administrator approves (200) and receives a temporary password', r.status === 200 && typeof r.data.temporaryPassword === 'string', r.status);
-    const temp = r.data.temporaryPassword;
+    check('Administrator approves (200); the temporary password is emailed, not returned', r.status === 200 && r.data.emailSent === true && !('temporaryPassword' in r.data), r.status);
+    const temp = takeTempPassword(email);
+    check('the tenant received the temporary password by email', typeof temp === 'string' && temp.length >= 16);
     tenantUserId = r.data.data && r.data.data.user_id;
     r = await pub.call('POST', '/api/registrations/status', { reference_no: ref, email });
     check('status lookup now says Approved', r.status === 200 && r.data.data.status === 'Approved');

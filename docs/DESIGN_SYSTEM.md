@@ -91,7 +91,7 @@ Build screens from these helpers in `frontend/js/ui.js`. Their signatures are st
 | `rememberList`, `listHref`, `backButton` | Back behaviour for list and detail pages (add new lists to `LIST_PATHS`) |
 | `textBlock(title, text)`, `historyList(items, options)` | Long text on detail pages; activity history (section 11) |
 | `filterBar`, `resultsCount`, `listEmpty`, `isFiltered`, `tabNav` | List pages (section 12) |
-| `actionButton`, `runAction`, `tempPasswordDialog` | Request buttons and feedback (section 13) |
+| `actionButton`, `runAction`, `passwordSentDialog` | Request buttons and feedback (section 13) |
 
 CSS classes used with them: `.btn` with `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`, `.btn-sm`; `.icon-btn`; `.card`; `.stat-grid` and `.stat-card` (with `.tone-warn` or `.tone-danger`); `.kv` (key and value list); `.filters` (search and filter bar); `.tabs`; `.btn-row`; `.cell-actions`; `.badge-*`; `.alert-*`.
 
@@ -202,5 +202,5 @@ Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
 - **Destructive actions** (archive, void, deactivate, cancel, withdraw) always ask first: `confirmDialog`, or a `formDialog` with `danger: true` when a reason must be entered, with a danger button that names the action (for example "Deactivate account").
 - **Dismiss button:** "Cancel", except when the action itself starts with "Cancel" (for example "Cancel inspection"); then it says "Go back", so two buttons never say "Cancel".
 - **Loading and errors:** `loading()` while a page loads; `errorState(err, retry)` when it fails.
-- **Temporary passwords** are shown only with `tempPasswordDialog` (Users and Registrations).
+- **Temporary passwords** are never shown. After Create user, Reset password and Approve registration, `passwordSentDialog` says "A temporary password was sent to <email>."
 - **Dialogs on phones:** smaller padding, the title wraps, and every button is full width.

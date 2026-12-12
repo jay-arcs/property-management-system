@@ -134,4 +134,20 @@ async function readAll(c, path) {
   return { status: 200, data: { data: rows, total: rows.length } };
 }
 
-module.exports = { client, check, summary, iso, has, readAll, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp };
+// Test instance only (EMAIL_MODE=outbox): the newest email to this address; the file is deleted after reading.
+const OUTBOX = path.join(__dirname, '..', 'mail-outbox-test');
+function takeTempPassword(email) {
+  let files = [];
+  try { files = fs.readdirSync(OUTBOX).filter((f) => f.endsWith('.json')).sort().reverse(); } catch {}
+  for (const f of files) {
+    const file = path.join(OUTBOX, f);
+    const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (m.to !== String(email).toLowerCase()) continue;
+    fs.unlinkSync(file);
+    const x = /Temporary password: (\S+)/.exec(m.text);
+    return x ? x[1] : null;
+  }
+  return null;
+}
+
+module.exports = { client, check, summary, iso, has, readAll, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp, takeTempPassword };

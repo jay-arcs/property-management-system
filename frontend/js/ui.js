@@ -318,15 +318,11 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger
   });
 }
 
-export function tempPasswordDialog({ title, message, password, lostText, onClose }) {
-  const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
-    try { await navigator.clipboard.writeText(password); toast('Password copied.'); } catch { toast('Could not copy automatically. Select the password and copy it.', 'error'); }
-  } }, 'Copy password');
+export function passwordSentDialog({ title, email, note, onClose }) {
   const done = h('button', { type: 'button', class: 'btn btn-primary', onClick: closeDialog }, 'Done');
-  return openDialog({ title, actions: [copy, done], onClose, content: h('div', null,
-    h('p', null, message),
-    h('code', { class: 'secret', 'aria-label': 'Temporary password' }, password),
-    alertBox('warn', h('strong', null, 'This is the only time it is shown. '), `It is not stored anywhere you can read it again. ${lostText}`)) });
+  return openDialog({ title, actions: [done], onClose, content: h('div', null,
+    alertBox('success', `A temporary password was sent to ${email}.`),
+    h('p', { class: 'mt-4' }, note || 'They must choose a new password and set up the authenticator app when they first sign in.')) });
 }
 
 function fieldProblem(f, input) {

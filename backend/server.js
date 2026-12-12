@@ -24,6 +24,9 @@ const pool = require('./db/pool');
   if (!dbCheck.ok) refuse(dbCheck.errors);
 
   require('./services/mfaCrypto').assertConfigured();
+  const mail = require('./services/mailer').checkConfig();
+  if (mail.errors.length) refuse(mail.errors);
+  for (const w of mail.warnings) console.warn('WARNING: ' + w);
 
   const express = require('express');
   const helmet = require('helmet');

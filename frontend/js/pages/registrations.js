@@ -1,7 +1,7 @@
 // Administrator: review tenant registrations (approve, reject, request corrections).
 import { get, post, qs } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, formDialog, toast, fmtDate, fmtDateTime, alertBox, listHref, rememberList,
-  tempPasswordDialog, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
+  passwordSentDialog, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
@@ -35,11 +35,9 @@ async function renderList(ctx) {
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/registrations' + qs({ ...q, page: n })) }));
 }
 
-// Same text as before P4; the dialog itself is the shared tempPasswordDialog (also used by Users).
-function showTempPassword(email, password, onClose) {
-  tempPasswordDialog({ title: 'Registration approved', password, onClose,
-    message: `The tenant account was created. Give this temporary password to ${email}. They sign in with that email and must choose a new password at first sign-in.`,
-    lostText: 'If it is lost, reset the password in Users.' });
+function showPasswordSent(email, onClose) {
+  passwordSentDialog({ title: 'Registration approved', email, onClose,
+    note: 'The tenant account was created. They sign in with that email, then choose a new password and set up the authenticator app.' });
 }
 
 async function renderDetail(ctx) {
@@ -73,11 +71,11 @@ function approve(ctx, r) {
   let result = null;
   const dlg = formDialog({
     title: 'Approve this registration?', submitLabel: 'Approve and create account',
-    intro: `This creates a tenant account for ${r.email} and their tenant profile. A temporary password is shown once. Approval does not assign a unit; they apply for one after signing in.`,
+    intro: `This creates a tenant account for ${r.email} and their tenant profile. A temporary password is emailed to them. Approval does not assign a unit; they apply for one after signing in.`,
     fields: [{ name: 'notes', label: 'Notes (optional)', type: 'textarea', maxlength: 1000 }],
-    onSubmit: async (v) => { const x = await post(`/api/admin/registrations/${r.registration_id}/approve`, { notes: v.notes }); result = { email: x.data.email, password: x.temporaryPassword }; },
+    onSubmit: async (v) => { const x = await post(`/api/admin/registrations/${r.registration_id}/approve`, { notes: v.notes }); result = { email: x.data.email }; },
   });
-  dlg.addEventListener('close', () => { if (result) showTempPassword(result.email, result.password, () => ctx.reload()); });
+  dlg.addEventListener('close', () => { if (result) showPasswordSent(result.email, () => ctx.reload()); });
 }
 function correction(ctx, r) {
   formDialog({ title: 'Request corrections', submitLabel: 'Send request',

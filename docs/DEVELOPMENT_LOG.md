@@ -438,9 +438,18 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Also:** `uploads/contracts` emptied by the owner (old files are in the backup zip). Backup before the reset: `property_mgmt_before_T2_<time>.dump`.
 **Checks by Claude after the reset:** 27 data tables 0 rows, `roles` 7, `system_settings` 1, 17 triggers enabled, 6 views, marker `PMS_INSTANCE=main`, user ids restart at 1, `uploads` has 0 files.
 **Test result (owner-reported):** guard refused `property_mgmt_test`; reset passed; server starts.
+**Commit:** `caceafc` (by the owner) | **Pushed:** by the owner
+
+---
+
+## Final T3: 7 accounts and emailed temporary passwords (2026-12-12)
+**Built:** `services/tempPassword.js` (one generator, checked with `checkPassword()`, bcrypt 12) and `services/mailer.js` (Nodemailer with a Gmail App Password; test-only `EMAIL_MODE=outbox`, refused at start on main). Create user, Reset password and Approve registration send the email inside the transaction and commit only after it was sent; on failure: rollback, 502 with a clear message, `EMAIL_SEND_FAILED` audit row without secrets. The API no longer returns `temporaryPassword`; the screens show "A temporary password was sent to <email>." (`passwordSentDialog` replaces `tempPasswordDialog`). `backend/db/create-initial-accounts.js` creates the 7 accounts (plus an empty tenants row for the Tenant), one transaction each, skips existing ones, never prints passwords. Tests read passwords from the outbox (`takeTempPassword`).
+**Unchanged:** MFA, `ENFORCE_PASSWORD_CHANGE`, `passwordChange.js`.
+**Checks by Claude:** syntax of every changed file; 2,000 generated passwords pass the policy, all unique; bcrypt cost 12; outbox refused on main, works on test; the test helper reads and deletes the email.
+**Test result (owner-reported):** (fill in)
 **Commit:** (by the owner)
 
 ---
 
 ## Next
-Final tasks 3 to 6: the 7 accounts with emailed temporary passwords, file clean-up, design with photos.
+Final tasks 5 and 6: file clean-up, design with photos.

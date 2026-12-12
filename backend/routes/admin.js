@@ -1,5 +1,4 @@
 const express = require('express');
-const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -8,6 +7,8 @@ const { validate, paging, toId } = require('../validators/common');
 const mfa = require('../services/mfa');
 const mfaRepo = require('../services/mfaRepo');
 const { notifySafe } = require('../services/notify');
+const { newTempPassword } = require('../services/tempPassword');
+const { sendTempPassword } = require('../services/mailer');
 
 const router = express.Router();
 const ADMIN = 'Administrator';
@@ -25,15 +26,12 @@ router.param('id', (req, res, next, val) => {
   next();
 });
 
-// Random temporary password that satisfies the password policy
-function generatePassword() {
-  const sets = ['abcdefghjkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_=+'];
-  const all = sets.join('');
-  const chars = sets.map((s) => s[crypto.randomInt(s.length)]);
-  while (chars.length < 16) chars.push(all[crypto.randomInt(all.length)]);
-  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
-  return chars.join('');
-}
+// Audit row for a failed email; never contains the password.
+const mailFailed = (req, purpose, err, entityId = null, details = {}) => {
+  console.error('EMAIL SEND FAILED:', purpose, err.code || '', err.message);
+  return audit({ actorId: me(req).id, action: 'EMAIL_SEND_FAILED', outcome: 'FAILURE', entityType: 'user', entityId, ip: req.ip,
+    details: { purpose, error_code: err.code || null, ...details } });
+};
 // Role/status changes take effect immediately: kill the user's open sessions
 const killSessions = (userId) => pool.query(`DELETE FROM session WHERE (sess->'user'->>'id') = $1 OR (sess->'pending'->>'userId') = $1`, [String(userId)]);
 // Has this administrator already done that action to this account in the last 24 hours?
@@ -77,8 +75,9 @@ router.get('/admin/users', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Controlled provisioning: there is no public registration. The temporary password is shown once.
+// Controlled provisioning: the temporary password is emailed; the account is kept only if the email was sent.
 router.post('/admin/users', async (req, res, next) => {
+  const c = await pool.connect();
   try {
     const { values: v, errors } = validate(req.body, {
       email: { type: 'text', max: 255, required: true, label: 'Email' },
@@ -88,16 +87,24 @@ router.post('/admin/users', async (req, res, next) => {
     });
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) errors.push('Email is not valid.');
     if (errors.length) return bad(res, errors);
-    const temp = generatePassword();
-    const hash = await bcrypt.hash(temp, 12);
-    const r = await pool.query(
+    const email = v.email.toLowerCase();
+    const { password, hash } = await newTempPassword();
+    await c.query('BEGIN');
+    const r = await c.query(
       `INSERT INTO users (email, password_hash, full_name, phone, role_id, must_change_password, created_by)
        SELECT $1, $2, $3, $4, role_id, TRUE, $6 FROM roles WHERE name = $5 RETURNING user_id`,
-      [v.email.toLowerCase(), hash, v.full_name, v.phone, v.role, me(req).id]);
-    await audit({ actorId: me(req).id, action: 'USER_CREATED', entityType: 'user', entityId: r.rows[0].user_id, ip: req.ip, details: { role: v.role } });
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(201).json({ data: { user_id: r.rows[0].user_id, email: v.email.toLowerCase(), role: v.role }, temporaryPassword: temp });
-  } catch (e) { next(e); }
+      [email, hash, v.full_name, v.phone, v.role, me(req).id]);
+    try { await sendTempPassword({ to: email, fullName: v.full_name, password, reason: 'created' }); }
+    catch (err) {
+      await c.query('ROLLBACK');
+      await mailFailed(req, 'USER_CREATED', err, null, { role: v.role });
+      return res.status(502).json({ error: 'The account was not created because the email with the temporary password could not be sent. Check the email settings and try again.' });
+    }
+    await c.query('COMMIT');
+    await audit({ actorId: me(req).id, action: 'USER_CREATED', entityType: 'user', entityId: r.rows[0].user_id, ip: req.ip, details: { role: v.role, emailed: true } });
+    res.status(201).json({ data: { user_id: r.rows[0].user_id, email, role: v.role }, emailSent: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 router.put('/admin/users/:id', async (req, res, next) => {
@@ -154,22 +161,32 @@ router.post('/admin/users/:id/unlock', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// The new password is kept only if the email was sent; otherwise the old password stays.
 router.post('/admin/users/:id/reset-password', async (req, res, next) => {
+  const c = await pool.connect();
   try {
-    if (!(await loadUser(req.recordId))) return notFound(res);
+    const u = await loadUser(req.recordId);
+    if (!u) return notFound(res);
     if (await didRecently('MFA_RESET_BY_ADMIN', req.recordId, me(req).id)) {
       return res.status(409).json({ error: 'For safety, the same administrator cannot reset both the MFA and the password of an account within 24 hours.' });
     }
-    const temp = generatePassword();
-    const hash = await bcrypt.hash(temp, 12);
-    await pool.query(
+    const { password, hash } = await newTempPassword();
+    await c.query('BEGIN');
+    await c.query(
       `UPDATE users SET password_hash = $1, must_change_password = TRUE, failed_login_count = 0, locked_until = NULL, updated_at = now() WHERE user_id = $2`,
       [hash, req.recordId]);
+    try { await sendTempPassword({ to: u.email, fullName: u.full_name, password, reason: 'reset' }); }
+    catch (err) {
+      await c.query('ROLLBACK');
+      await mailFailed(req, 'PASSWORD_RESET_BY_ADMIN', err, req.recordId);
+      return res.status(502).json({ error: 'The password was not reset because the email with the temporary password could not be sent. The old password still works. Check the email settings and try again.' });
+    }
+    await c.query('COMMIT');
     await killSessions(req.recordId);
-    await audit({ actorId: me(req).id, action: 'PASSWORD_RESET_BY_ADMIN', entityType: 'user', entityId: req.recordId, ip: req.ip });
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, temporaryPassword: temp });
-  } catch (e) { next(e); }
+    await audit({ actorId: me(req).id, action: 'PASSWORD_RESET_BY_ADMIN', entityType: 'user', entityId: req.recordId, ip: req.ip, details: { emailed: true } });
+    res.json({ ok: true, email: u.email, emailSent: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 // ---------- MFA reset (lost authenticator AND lost recovery codes) ----------

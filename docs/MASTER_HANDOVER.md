@@ -8,7 +8,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - **From 2026-12-10 the owner commits and pushes.** Claude never stages, commits, pushes, merges, rebases, resets, amends or rewrites history; it gives the owner the commands instead. Always check the current `git log` first: recorded hashes can be out of date.
 - Deadline for the additional improvements (not the whole project): **2026-12-10**. Must items: Maintenance, Complaints, Applications, shared navigation (Back buttons, breadcrumbs). Should and Could items may follow after that date.
 - Backup/restore and the Gmail migration: PAUSED and outside this phase. MFA: complete, preserve it.
-- Workflow: one task at a time; plan approved before coding; complete files in one ZIP with original folder structure; exact placement steps; migrations explained before they are run; test steps with expected results; wait for the owner's real results. Remind to commit before replacing files. Never claim a test passed without real output. Simple English.
+- Workflow: one task at a time; plan approved before coding; from 2026-12-12 Claude writes changed files directly into the project (no ZIP) and lists every changed file; migrations explained before they are run; test steps with expected results; wait for the owner's real results. Remind to commit before replacing files. Never claim a test passed without real output. Simple English.
 - Source priority: current source > requirements/rules > handover documents.
 - The Claude Project's GitHub connection may lag behind. Obtain current files from the owner's working copy when needed.
 - Documents live in `docs/` only (the copies in Git were stale before 2026-12-07).
@@ -85,7 +85,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | DB D1 | Separate databases: frozen original, test copy, clean demo with the demo accounts; instance guard; session isolation | Done 2026-12-11 (`afe2da1`) |
 | DB D2 | Demo data seed in `property_mgmt_demo` | Cancelled 2026-12-12 (no sample data; demo database dropped) |
 | Final T1 | Keep `property_mgmt` (main) and `property_mgmt_test` (tests); drop `property_mgmt_demo` and `pms` | Done 2026-12-12 (`478c3c7`) |
-| Final T2 | Empty `property_mgmt` with `reset_data.sql` (TRUNCATE as postgres; structure kept) | Done 2026-12-12 |
+| Final T2 | Empty `property_mgmt` with `reset_data.sql` (TRUNCATE as postgres; structure kept) | Done 2026-12-12 (`caceafc`) |
+| Final T3 | 7 Gmail accounts (`backend/db/create-initial-accounts.js`); temporary passwords emailed, never shown or returned | Built 2026-12-12 |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
@@ -123,9 +124,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Inspection activity history is stored in the insert-only `record_history` (P2); completed findings are still protected by application code only.
 - `listen_addresses = '*'` in PostgreSQL (localhost-only rules in `pg_hba.conf` protect it); consider `localhost`, needs a service restart.
 - No HTTPS yet.
-- Temporary password hand-over is manual until the email phase (`docs/FUTURE_REQUIREMENTS.md`).
+- Temporary passwords are emailed (Final T3): Gmail with an App Password (`EMAIL_USER`, `EMAIL_APP_PASSWORD`, `EMAIL_FROM_NAME` in `.env`). The account change is committed only after Gmail accepts the email; a failure rolls it back and writes `EMAIL_SEND_FAILED` (no secret). The test instance uses `EMAIL_MODE=outbox` (`mail-outbox-test/`, refused on main); tests read it with `takeTempPassword` from `tests/helpers.js`.
 - Lease 146 (Draft, Tina, unit 101, Example Property) was created during the Phase 5 browser check B1 (allowed, because Tina has the Pending application 35 for that unit). It holds unit 101 and blocks archiving Example Property until drafts can be cancelled (P5).
-- Active tenant accounts still on a temporary password (2026-12-10): joshuatenant@demo.test and test.reg2@demo.test; they must change it at their next sign-in.
 - Demo data: Tomas (tenant2) has an Active lease on unit 102 (lease 13). Tests must not assume he has no lease.
 - Test label "a 10-year-old applicant" in `smoke-registration.js` is inaccurate (cosmetic).
 - Maintenance: old requests have no history and no title (they show their category). Same for old complaints.

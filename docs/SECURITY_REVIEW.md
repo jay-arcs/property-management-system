@@ -2,6 +2,7 @@
 
 Date: 2026-12-10. Reviewer: Claude (code reading only; no application code was changed).
 Status update (Delivery 2, 2026-12-10): M-1, M-2 and C-1 are fixed and tested (owner-reported: all smoke tests including the new `smoke-permissions`, and browser checks B1 to B3, passed). Low findings are recorded in `FUTURE_REQUIREMENTS.md` FR-6.
+Status update (Final T3, 2026-12-12): temporary passwords are emailed to the user and are no longer shown to the Administrator or returned by the API; the account change is kept only if the email was sent.
 Status update (Delivery 4, 2026-12-11): `MFA_REQUIRED=true`; all seven roles sign in with password and code; `run-all --mfa` all 17 tests passed (owner-reported). Tests use real codes; there is no MFA bypass.
 Scope: the code at commit `8389a3f`: every file in `backend/` (server, middleware, 12 route files, services, validators), `database/roles.sql`, `.gitignore`, the configuration names in `.env` (values not read, except lengths and non-secret flags), and the HTML/JS rendering rules of the front end.
 
@@ -96,7 +97,7 @@ After removal, the regular smoke tests (`smoke-complaints`, `smoke-ops`, `smoke-
   - logout destroys the session;
   - administrator actions end the target's sessions.
 - **CSRF:** every non-GET `/api/` request needs the session's token (constant-time comparison).
-- **Passwords:** bcrypt cost 12; policy of 12+ characters with upper, lower, number and symbol; a dummy hash for unknown emails (equal timing); lockout after 5 failures; temporary passwords from `crypto.randomInt`, sent with `Cache-Control: no-store`.
+- **Passwords:** bcrypt cost 12; policy of 12+ characters with upper, lower, number and symbol; a dummy hash for unknown emails (equal timing); lockout after 5 failures; temporary passwords from `crypto.randomInt` (`services/tempPassword.js`), sent only by email (`services/mailer.js`), never returned by the API.
 - **MFA:**
   - secrets are encrypted with a per-user AAD;
   - each code can be used only once (`lastStep`, plus a database check for parallel use);

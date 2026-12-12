@@ -1,4 +1,4 @@
-const { client, check, summary, iso, has } = require('./helpers');
+const { client, check, summary, iso, has, takeTempPassword } = require('./helpers');
 
 (async () => {
   const admin = client(), manager = client(), leasing = client(), acct = client(), owner = client(), maint = client(), tenant = client();
@@ -102,6 +102,7 @@ const { client, check, summary, iso, has } = require('./helpers');
     console.log('Owners never see each other\'s properties');
     r = await admin.call('POST', '/api/admin/users', { email: `qa.owner.${uniq}@demo.test`, full_name: 'QA Owner B', role: 'Property Owner' });
     check('admin creates owner B (201)', r.status === 201, r.status);
+    check('owner B\'s temporary password was emailed', !!takeTempPassword(`qa.owner.${uniq}@demo.test`));
     ownerBId = r.data.data && r.data.data.user_id;
     r = await admin.call('PUT', `/api/admin/properties/${pid}/owner`, { owner_user_id: ownerBId });
     check('admin moves the property to owner B (200)', r.status === 200 && r.data.changed === true, r.status);

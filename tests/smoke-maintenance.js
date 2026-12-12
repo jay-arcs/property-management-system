@@ -1,4 +1,4 @@
-const { client, check, summary, iso, has, readAll } = require('./helpers');
+const { client, check, summary, iso, has, readAll, takeTempPassword } = require('./helpers');
 
 (async () => {
   const tenant1 = client(), tenant2 = client(), manager = client(), maint = client(), leasing = client(), acct = client(), admin = client();
@@ -23,6 +23,7 @@ const { client, check, summary, iso, has, readAll } = require('./helpers');
   r = await admin.call('POST', '/api/admin/users', { email: `maint2.${uniq}@demo.test`, full_name: 'Second Maint ' + uniq, role: 'Maintenance Staff' });
   const maint2Id = r.data.data && r.data.data.user_id;
   check('setup: second maintenance staff account created', r.status === 201 && !!maint2Id, r.status + JSON.stringify(r.data));
+  check('setup: its temporary password was emailed', !!takeTempPassword(`maint2.${uniq}@demo.test`));
 
   console.log('Creating requests');
   r = await tenant1.call('POST', '/api/maintenance', { unit_id: U, category: 'Plumbing', description: 'Leak' });
