@@ -448,6 +448,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Checks by Claude:** syntax of every changed file; 2,000 generated passwords pass the policy, all unique; bcrypt cost 12; outbox refused on main, works on test; the test helper reads and deletes the email.
 **Also:** `smoke-maintenance` and `smoke-property-access` collect the email of the account they create (found when 2 emails stayed in the outbox). The main `.env` got a new `MFA_ENCRYPTION_KEY` before any enrollment, because part of the old key was shown in a tool output; the test instance keeps its key.
 **Checks by Claude after the run:** 7 users with the right roles, 1 tenants row (Cindy); every other business table empty; `USER_CREATED` 7, `PASSWORD_RESET_BY_ADMIN` 1, one `EMAIL_SEND_FAILED` (`EAUTH`, no secret); 6 of 7 enrolled in MFA (Nikky Owner still on her temporary password).
+**Later (2026-12-13, owner-reported):** Nikky Owner finished her first sign-in (new password and MFA); all 7 accounts are set up.
 **Test result (owner-reported):** `run-all --mfa` all 18 passed (981 checks); `smoke-maintenance` 53 and `smoke-property-access` 57 after the fix, outbox empty; accounts created and emailed; forced password change and MFA enrollment; Reset password email; failure test shows the error and keeps the old password.
 **Commit:** `09b3920` (by the owner) | **Pushed:** by the owner
 
@@ -457,7 +458,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Removed (owner-approved):** `database/seed.sql`, `backend/db/seed-users.js` (sample data); `database/tools/split-env.js`, `envfile.js`, `fingerprint.js`, `database/test-env/` (one-off D1 and T1 tools); `docs/HANDOVER_BACKUP_PAUSE_2026-12-06.md`, `docs/COMPLETE_PROJECT_HANDOVER_REPORT.md` (a PDF with an .md name), `docs/DATABASE_CLEANUP_ASSESSMENT.md` (outdated); `server.log` and the local `backups/` folder (old code copies and old test MFA secrets; not in Git).
 **Kept:** `tests/show-mfa-key.js`, `reset_data.sql`, `create-initial-accounts.js`, the guard check, `FUTURE_REQUIREMENTS.md`, `docs/testing/`. No unused front-end JavaScript file was found.
 **Before:** backup `G:\My Drive\PMS-Backups\after-T3\` (main database and `.env` with the new MFA key).
-**Commit:** (by the owner)
+**Commit:** `c15cb04` (by the owner) | **Pushed:** by the owner
 
 ---
 
@@ -465,7 +466,7 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Built:** 7 Unsplash photos (WebP, 18 to 176 KB) in `frontend/assets/images/`, credits in `docs/IMAGE_CREDITS.md` (photographer and page checked on Unsplash; all free, none Unsplash+). Landing hero photo and a new "In practice" section with three photo cards; sign-in and register brand panels show a photo under a navy layer (tokens `--photo-scrim` 85% and `--photo-scrim-strong` 95%; worst-case contrast over white: `--on-dark-subtle` 4.52:1); `emptyState` shows a small decorative photo (`image: false` for the dashboard chart); a drawn `property-placeholder.svg` on the property list (thumbnail) and detail page ("No photo yet"). Public texts now say the temporary password is emailed. Removed (owner-approved): the unused `frontend/assets/hero.svg` and the footer line calling the system a demonstration with fictional data. Front end only: no route, permission, validation or MFA change.
 **Checks by Claude:** syntax of every changed file; no raw colour outside `:root`; every CSS class is used (some are built in code); image sizes under 200 KB.
 **Test result (owner-reported):** browser checks 1 to 7 passed (landing photos, phone width, sign-in and register panels, empty states, property placeholder, no console or security-policy errors).
-**Commit:** (by the owner)
+**Commit:** `c15cb04` (by the owner) | **Pushed:** by the owner
 
 ---
 

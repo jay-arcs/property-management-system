@@ -15,9 +15,9 @@ Keep this file current after every major task. It is the single place a new Clau
 - **Databases (from 2026-12-12, see section 2a):** `property_mgmt` is the real database (`npm start`). `property_mgmt_test` is only for the automated tests (`npm run start:test`). Never run tests against `property_mgmt`.
 - Front-end look: follow `docs/DESIGN_SYSTEM.md` (tokens, components, layout helpers, menu groups, dashboards, accessibility checklist).
 
-## 2. Latest confirmed state (checked 2026-12-11)
+## 2. Latest confirmed state (checked 2026-12-13)
 - `main` = `origin/main` = `32d593a` (merge of pull request #5). Not modified since.
-- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `afe2da1` (database separation D1, pushed by the owner 2026-12-11) plus the docs commit that records this hash.
+- `feature/pms-enhancements` = `origin/feature/pms-enhancements` = `c15cb04` (Final T5 and T6, pushed by the owner 2026-12-12) plus the docs commit that records this hash. All 7 accounts from Final T3 have finished their first sign-in (new password and MFA; owner-reported 2026-12-13).
 - Commits: Phase 0 `7888cb6`, Phase 1 `f9b94ac`, Phase 2 `859a3a8`, Phase 2B `5b261fb`, Phase 3 Maintenance `1cee59d`, Complaints `4093afc` (merged through pull request #5).
 - Phase 3 Applications and Shared navigation: `e9fef24` (the owner combined the earlier `32aba4e` and `a5558d3` into this commit). `c0b275f` only removes comments.
 - P1 Property access (with P1b), 2026-12-10: no migration; all 9 smoke tests and the browser checklist passed (owner-reported). Commit `5538ce0`, pushed by the owner.
@@ -87,8 +87,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | Final T1 | Keep `property_mgmt` (main) and `property_mgmt_test` (tests); drop `property_mgmt_demo` and `pms` | Done 2026-12-12 (`478c3c7`) |
 | Final T2 | Empty `property_mgmt` with `reset_data.sql` (TRUNCATE as postgres; structure kept) | Done 2026-12-12 (`caceafc`) |
 | Final T3 | 7 Gmail accounts (`backend/db/create-initial-accounts.js`); temporary passwords emailed, never shown or returned | Done 2026-12-12 (`09b3920`) |
-| Final T5 | Remove files no longer needed (seed data, one-off D1/T1 tools, outdated reports, old local backups) | Done 2026-12-12 |
-| Final T6 | Design with photos: landing, sign-in and register panels, empty states, property placeholder; `docs/IMAGE_CREDITS.md` | Done 2026-12-12 |
+| Final T5 | Remove files no longer needed (seed data, one-off D1/T1 tools, outdated reports, old local backups) | Done 2026-12-12 (`c15cb04`) |
+| Final T6 | Design with photos: landing, sign-in and register panels, empty states, property placeholder; `docs/IMAGE_CREDITS.md` | Done 2026-12-12 (`c15cb04`) |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.
