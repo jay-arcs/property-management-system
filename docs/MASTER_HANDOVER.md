@@ -35,7 +35,7 @@ Keep this file current after every major task. It is the single place a new Clau
 | | Main | Test |
 |---|---|---|
 | Database | `property_mgmt` (marker `PMS_INSTANCE=main`) | `property_mgmt_test` (marker `PMS_INSTANCE=test`) |
-| Contents | The real data, entered by hand through the website | Copy of the old data with the `@demo.test` accounts; tests add records on every run |
+| Contents | Emptied on 2026-12-12 (`database/tools/reset_data.sql`); only `roles`, `system_settings` and the accounts from Task 3. All other records are entered by hand through the website | Copy of the old data with the `@demo.test` accounts; tests add records on every run |
 | Uploads folder | `uploads` | `uploads-test` |
 | Settings file | `.env` | `.env.test` |
 | Start | `npm start`, port 3000 | `npm run start:test`, port 3100 |
@@ -84,7 +84,8 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Done: Deliveries 1 (security review), 2 (fixes, permission test), 3 (end-to-end test, runner) and 4 (MFA on, final regression) |
 | DB D1 | Separate databases: frozen original, test copy, clean demo with the demo accounts; instance guard; session isolation | Done 2026-12-11 (`afe2da1`) |
 | DB D2 | Demo data seed in `property_mgmt_demo` | Cancelled 2026-12-12 (no sample data; demo database dropped) |
-| Final T1 | Keep `property_mgmt` (main) and `property_mgmt_test` (tests); drop `property_mgmt_demo` and `pms` | Done 2026-12-12 |
+| Final T1 | Keep `property_mgmt` (main) and `property_mgmt_test` (tests); drop `property_mgmt_demo` and `pms` | Done 2026-12-12 (`478c3c7`) |
+| Final T2 | Empty `property_mgmt` with `reset_data.sql` (TRUNCATE as postgres; structure kept) | Done 2026-12-12 |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.

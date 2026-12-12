@@ -426,10 +426,21 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Built:** instances `main` (`.env`, port 3000, `uploads`, cookie `haven.sid`, `npm start`) and `test` (`.env.test`, port 3100, `uploads-test`, `npm run start:test`); `FROZEN` removed; one-off `database/tools/split-env.js` creates `.env.test` and the main `.env` (new session secret, normal rate limits); tests default to port 3100; `.gitignore` ignores every `.env.*` except the examples.
 **Removed (owner-approved):** `database/demo/`, `database/test-env/update-env-test.js`, `database/test-env/check-session-isolation.js`, `.env.demo.example`, `.env.demo`, `.env.original`, `uploads-demo/`.
 **Checks by Claude:** `unit-instance` 31/0 against the new files.
-**Test result (owner-reported):** (fill in)
+**Checks by Claude after placement:** only `postgres`, `property_mgmt` (marker main) and `property_mgmt_test` (marker test) remain; `unit-instance` 31/0; `check-instance-guard` as expected; settings files correct (secrets differ, same MFA key); removed files gone.
+**Test result (owner-reported):** T1 to T5 passed (server starts on both instances, `run-all --only admin,contracts` against port 3100).
+**Commit:** `478c3c7` (by the owner) | **Pushed:** by the owner
+
+---
+
+## Final T2: empty the main database (2026-12-12)
+**Built:** `database/tools/reset_data.sql`, run as `postgres` in one transaction. It stops unless connected to `property_mgmt` with the marker `PMS_INSTANCE=main` and no unknown tables exist, then runs one `TRUNCATE ... RESTART IDENTITY CASCADE` of the 27 data tables. It checks that `roles` keeps 7 rows, `system_settings` is unchanged, all triggers are still enabled and every data table has 0 rows; otherwise everything is rolled back. It inserts nothing.
+**Why TRUNCATE:** the protecting triggers are row-level DELETE/UPDATE triggers; TRUNCATE removes no single rows, so they do not fire, and nothing is disabled or dropped. There are no TRUNCATE triggers.
+**Also:** `uploads/contracts` emptied by the owner (old files are in the backup zip). Backup before the reset: `property_mgmt_before_T2_<time>.dump`.
+**Checks by Claude after the reset:** 27 data tables 0 rows, `roles` 7, `system_settings` 1, 17 triggers enabled, 6 views, marker `PMS_INSTANCE=main`, user ids restart at 1, `uploads` has 0 files.
+**Test result (owner-reported):** guard refused `property_mgmt_test`; reset passed; server starts.
 **Commit:** (by the owner)
 
 ---
 
 ## Next
-Final tasks 2 to 6: empty `property_mgmt` (reset script), the 7 accounts with emailed temporary passwords, file clean-up, design with photos.
+Final tasks 3 to 6: the 7 accounts with emailed temporary passwords, file clean-up, design with photos.
