@@ -1,4 +1,3 @@
-// Maintenance requests/assignments and inspections. Complaints are in complaints.js.
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');

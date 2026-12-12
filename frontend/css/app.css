@@ -1,7 +1,4 @@
 :root {
-  /* ===== Haven design tokens (P3). See docs/DESIGN_SYSTEM.md. Use tokens, not raw values. ===== */
-
-  /* Palette: navy and teal identity (values unchanged from before P3) */
   --navy-900: #0b2545;
   --navy-800: #12335d;
   --navy-700: #1b4478;

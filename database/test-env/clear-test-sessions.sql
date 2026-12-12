@@ -1,8 +1,3 @@
--- Phase 5, D1 (T3): remove the sessions that came with the restored backup, so no sign-in from the original
--- database carries over into the test environment. property_mgmt itself is NOT touched: its sessions stay as they are.
--- Run by the owner right after the restore (pms_app has DELETE on session, as in the original):
---   psql -U pms_app -h localhost -d property_mgmt_test -1 -v ON_ERROR_STOP=1 -f database\test-env\clear-test-sessions.sql
--- Its own guard: it deletes nothing unless the database is property_mgmt_test AND is marked 'PMS_INSTANCE=test'.
 DO $$
 DECLARE
   marker TEXT := shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database');

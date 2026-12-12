@@ -123,8 +123,6 @@ async function renderDetail(ctx) {
     archivedUnits.length ? archivedSection(ctx, archivedUnits, canEdit) : null);
 }
 
-// Archived units. Restoring does not change the unit's status: a unit still held by a lease or an application
-// stays unavailable, because availability is always worked out from the leases and applications.
 function archivedSection(ctx, units, canEdit) {
   return h('div', { class: 'section mt-8' },
     h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Archived units')),

@@ -1,19 +1,3 @@
-// Phase 5: permission test. Direct API calls (no screens): role checks, requests without a session or CSRF token,
-// cross-user ID tampering between tenants, cross-property ID tampering between staff, and the M-1 rule
-// (a lease without an application only for a tenant who has an application or lease at the SAME property).
-// Start the server first, for example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
-// Then: node tests/smoke-permissions.js <demo password>
-//
-// Test data: two new properties per run, "Permission test X" and "Permission test Y". The Administrator creates them
-// with the demo manager on both (a manager with several properties); the demo leasing officer and accountant are
-// assigned to X only. Inside them: tenant1 applies at X, tenant2 applies at Y; one lease for tenant1 at X
-// (terminated at the end), one rent bill (voided), one maintenance request (cancelled), one complaint (withdrawn)
-// and one inspection (cancelled). At the end both properties are archived and the staff assignments removed.
-// Records that cannot be deleted stay behind, tied to the test properties: history, audit rows, notices.
-// Demo properties, leases, bills and accounts are only read. Nothing is deleted.
-// The clean-up block runs even when a check fails or the test stops with an error; anything it could not undo is
-// printed as "CLEAN-UP FAILED".
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

@@ -1,13 +1,3 @@
-// Phase 5, D1 (V4): read-only comparison of the 10 copied accounts between the original and the demo database.
-//   node database/demo/compare-accounts.js
-// Both databases are only READ (read-only connections, READ ONLY transactions, ROLLBACK). For each account it compares
-// digests, never the values themselves, and prints only MATCH or DIFF:
-//   login     = email, name, phone, role, password hash, temporary-password flag, password_changed_at, failed count, lock
-//   mfa       = mfa_enabled, encrypted secret, enrolled_at, mfa_last_step, MFA failed count and lock
-//   codes     = every recovery-code row (code_id, hash, created_at, used_at)
-//   tenant    = the tenant row (tenant1 and tenant2)
-//   active    = same as the original, except accountant2 (9) and qa.admin (15), which must be inactive in the demo
-// Exit code 0 only when everything matches.
 const crypto = require('crypto');
 const { readOnly, ORIGINAL, DEMO } = require('../tools/db');
 

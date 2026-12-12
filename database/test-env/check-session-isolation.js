@@ -1,14 +1,3 @@
-// Phase 5, D1 (V9): proves that no old sign-in carries over and that the test and demo sessions are independent.
-// Run by the owner with the TEST server running (npm start), and the demo server too if it is already set up:
-//   node database/test-env/check-session-isolation.js $pw
-// It builds session cookies the way the server does (cookie-signature: HMAC-SHA256) and sends them to /api/auth/me:
-//   1. control: signs in to the TEST instance as owner@demo.test, checks the cookie is pms_test.sid and that this
-//      script's signing gives exactly the server's cookie (so the refusals below are meaningful), then /me = 200;
-//   2. that LIVE test session presented with the OLD secret, with the demo secret, or under the old name pms.sid = 401;
-//   3. session ids taken read-only from the original property_mgmt, signed with the OLD secret (.env.original),
-//      sent as pms.sid and pms_test.sid to the test server = 401;
-//   4. if the demo server answers on 3100: the same old cookies, and the live test session as pms_demo.sid = 401.
-// Writes only to the test database (one sign-in and sign-out, audited as usual). Prints no secret, session id or cookie.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

@@ -45,10 +45,6 @@ export const post = (p, b) => api('POST', p, b === undefined ? {} : b);
 export const put = (p, b) => api('PUT', p, b);
 export const del = (p, b) => api('DELETE', p, b);
 
-// Loads EVERY row of a paged list (for picklists in dialogs). The server sends at most 50 rows per page,
-// so this asks for page 1, 2, 3 ... until it has the full total the server reported.
-// It never returns a partial list without saying so: if the list is too long, or changes while loading
-// (twice in a row), it throws an error with a clear message instead.
 const ALL_PAGE_SIZE = 50;
 const ALL_MAX_ITEMS = 1000;
 export async function getAll(path) {

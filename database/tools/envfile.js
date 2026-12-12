@@ -1,5 +1,3 @@
-// Rewrites chosen KEY=value lines of a settings file and keeps every other line (comments, order, line endings).
-// Used by update-env-test.js and make-env-demo.js. Never prints values.
 const crypto = require('crypto');
 
 function setKeys(text, values) {

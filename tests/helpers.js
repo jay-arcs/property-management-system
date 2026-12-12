@@ -21,9 +21,6 @@ async function nextCodeFor(email, secret) {
   return { code: totp.codeAt(secret, step * 30000), step };
 }
 
-// Test guard (Phase 5, D1): before the first request, the server must say it is the TEST instance (database
-// property_mgmt_test, enforced by the server's own start-up guard). Anything else (the demo server, an old server
-// without the guard, nothing running) stops the test before it sends a single request that could change data.
 let instanceCheck = null;
 function ensureTestInstance() {
   instanceCheck ||= (async () => {
@@ -126,9 +123,6 @@ function check(name, cond, extra = '') {
 function summary() { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
 const iso = (offsetDays) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offsetDays); return d.toISOString().slice(0, 10); };
 const has = (list, key, id) => Array.isArray(list) && list.some((x) => Number(x[key]) === Number(id));
-// Phase 5: reads EVERY page of a list (the server sends at most 50 rows per page) and answers in the same shape as
-// call(), so a check can stay as it is: r.status and r.data.data (all rows). Test data grows with every run, so a
-// record is not always on page 1 of a list that is not sorted newest first.
 async function readAll(c, path) {
   const rows = [];
   for (let page = 1; page < 200; page++) {

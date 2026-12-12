@@ -1,6 +1,3 @@
-// Unit test for the start-up guard (backend/config/instance.js). No server, database or password needed:
-// verifyDatabase() gets a fake pool that answers like PostgreSQL would for each database.
-//   node tests/unit-instance.js
 const assert = require('assert');
 const path = require('path');
 const { checkSettings, verifyDatabase, INSTANCES } = require('../backend/config/instance');

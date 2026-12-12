@@ -1,6 +1,3 @@
-// NEW in P3 (Delivery 3): the shared two-column layout of the sign-in page (app.html) and the registration page
-// (register.html). Left: the navy brand panel. Right: the page's own card inside <main>.
-// Layout only: the forms, their checks and the sign-in, MFA and registration flows stay in login.js and register.js.
 import { h } from './ui.js';
 import { icon } from './icons.js';
 

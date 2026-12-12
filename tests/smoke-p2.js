@@ -1,16 +1,3 @@
-// Phase P2: held units, safer archiving, restore, inspection reschedule, one-tenant notices, tenantId filters,
-// billing search. Start the server first. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
-// Then: node tests/smoke-p2.js <demo password>
-//
-// Test data: one new property per run with one building and three units. The Administrator creates it and assigns the
-// demo manager, leasing officer and accountant to it; the assignments are removed and the property is archived at the
-// end. Inside it: one lease for tenant1 (terminated at the end), one application by tenant1 (withdrawn at the end),
-// one inspection (cancelled), and one rent bill (voided).
-// Records that cannot be deleted stay behind, all tied to the test property: the history and audit entries, and one
-// notice sent to tenant1 (marked as read by the test). Demo properties, units, leases and bills are only read.
-// The clean-up block runs even when a check fails or the test stops with an error; anything it could not undo is
-// printed as "CLEAN-UP FAILED".
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

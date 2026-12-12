@@ -1,14 +1,3 @@
-// Phase 5: runs the test suite ONE TEST AT A TIME and prints one summary table at the end.
-// Start the server first (limits raised for the test run):
-//   $env:LOGIN_RATE_MAX='500'; $env:REG_SUBMIT_MAX='500'; $env:REG_STATUS_MAX='500'; npm start
-// Then, in a second window:
-//   $pw = Read-Host 'Demo password'
-//   node tests/run-all.js $pw                      the two unit tests and all regular smoke tests
-//   node tests/run-all.js $pw --mfa                the same, plus smoke-mfa (only with MFA_REQUIRED=true on the server)
-//   node tests/run-all.js $pw --only e2e,finance   only the named smoke tests (in this order)
-// Do not sign in to the app by hand while the tests run: the tests use the demo accounts.
-// Each test's own output is shown as it runs. The password is passed to each test exactly as when it is run by hand,
-// and is never printed. Exit code 0 only when every test passed and no clean-up step failed.
 const { spawn } = require('child_process');
 const path = require('path');
 
@@ -49,8 +38,6 @@ function run(test) {
 }
 
 (async () => {
-  // Test guard (Phase 5, D1): smoke tests run only against the test instance (database property_mgmt_test).
-  // Each test checks this again through tests/helpers.js; this early check stops the whole run before it starts.
   if (plan.some((t) => t.pw)) {
     const BASE = process.env.BASE || 'http://localhost:3000';
     let d = null;

@@ -1,9 +1,3 @@
-// Startup guard (Phase 5, D1). The test and demo environments share one PostgreSQL login (pms_app), so the database
-// permissions do NOT keep them apart. This guard does: the server refuses to start unless the settings, the real
-// database name, the database's marker comment (set by postgres; pms_app cannot change it) and the upload folder
-// all belong to the same instance. The original database property_mgmt has no marker and is always refused.
-// checkSettings() needs no database; verifyDatabase() runs one read-only query. Both run before the session store,
-// the routes or the background jobs can touch the database.
 const path = require('path');
 const fs = require('fs');
 const dotenv = require('dotenv');

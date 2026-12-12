@@ -1,10 +1,8 @@
-// Single-use recovery codes. Codes look like "K7QX2-M9PRA" (about 50 bits of randomness).
-// Only a salted, memory-hard scrypt hash is stored; the readable codes are shown to the user exactly once.
 const crypto = require('crypto');
 const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';        // no I, L, O, 0 or 1, which are easy to misread
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';        
 const CODE_LENGTH = 10;
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 

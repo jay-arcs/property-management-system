@@ -1,5 +1,3 @@
-// CHANGED in Phase 5: uses the shared client, check and summary from helpers.js (the same calls; the shared client
-// also completes the MFA step, which the old local copy could not do once MFA_REQUIRED=true).
 const { client, check, summary, readAll } = require('./helpers');
 
 (async () => {

@@ -1,11 +1,3 @@
-// Shows ONE account's MFA setup key on this screen, so the owner can add a test-enrolled account to an authenticator app.
-// It reads tests/.mfa-secrets.json (never committed) and writes nothing. No password and no server are needed.
-//
-//   node tests/show-mfa-key.js --list                       which accounts have a saved key (emails only, no secrets)
-//   node tests/show-mfa-key.js manager@demo.test            setup key + QR code for one account
-//   node tests/show-mfa-key.js manager@demo.test --recovery also its 10 recovery codes (for the password-manager backup)
-//
-// Do not paste the output anywhere (chat, tickets, screenshots). Clear the screen (cls) when done.
 const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');

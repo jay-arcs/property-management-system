@@ -1,5 +1,3 @@
-// Administrator: accounts, roles, property-staff assignments, settings, audit log. Mounted at /api
-// The Administrator deliberately has NO routes to tenant, lease or financial records.
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');

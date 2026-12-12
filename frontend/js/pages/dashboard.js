@@ -4,8 +4,6 @@ import { stackedBar, barChart } from '../charts.js';
 import { canAccess } from '../router.js';
 import { icon } from '../icons.js';
 
-// CHANGED in P3: the access check looks at the path only. Before, a link with a filter ("/leases?expiring=true")
-// never matched a route, so those cards were never links.
 const pathOf = (href) => String(href).split('?')[0];
 const mayOpen = (href, user) => !!href && !!user && canAccess(pathOf(href), user);
 

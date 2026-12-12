@@ -1,4 +1,3 @@
-// Properties, buildings and units.
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -32,9 +31,6 @@ async function withTx(fn) {
 }
 const httpErr = (status, msg) => Object.assign(new Error(msg), { status });
 
-
-// Write gate: assigned Property Manager only (buildings and units). With allowAdmin, the Administrator may also pass
-// (editing a property's own details). Users who cannot even see the property get 404 (no existence leak).
 async function gateWrite(req, res, propertyId, { allowAdmin = false } = {}) {
   if (allowAdmin && me(req).role === ADMIN && (await access.loadVisibleProperty(me(req), propertyId))) return true;
   if (await access.canWriteProperty(me(req), propertyId)) return true;
@@ -45,11 +41,6 @@ async function gateWrite(req, res, propertyId, { allowAdmin = false } = {}) {
   return false;
 }
 
-// What still holds a property or unit, so it cannot be archived (P2). Looks at EVERY unit of the property, including
-// units that are already archived and records the screens do not show, so nothing in progress is left behind.
-//   leases:       Draft, Pending Approval or Active
-//   applications: Pending, Under Review, or Approved without a started lease (Active, Expired or Terminated)
-// Returns a list of plain-English reasons; empty = archiving is allowed. Pass a client to run inside a transaction.
 async function archiveBlockers(db, where, id) {
   const unitIds = where === 'property'
     ? 'SELECT u.unit_id FROM units u JOIN buildings b ON b.building_id = u.building_id WHERE b.property_id = $1'
@@ -79,9 +70,6 @@ const propertyRules = {
   description: { type: 'text', max: 2000, label: 'Description' },
 };
 
-// Ownership is decided by the Administrator only: when creating a property, or later on the Property access page
-// (PUT /api/admin/properties/:id/owner). An edit that tries to SET or CHANGE the owner is refused and audited, never
-// silently ignored. Repeating the current owner unchanged (older versions of the edit form did this) is allowed.
 async function refuseOwnerChange(req, res) {
   if (!req.body || !Object.prototype.hasOwnProperty.call(req.body, 'owner_user_id')) return false;
   const norm = (x) => (x === null || x === undefined || x === '' ? null : String(x));
@@ -94,7 +82,7 @@ async function refuseOwnerChange(req, res) {
     : 'Only the Administrator can set or change the owner of a property.' });
   return true;
 }
-// Active account with the given role, or null.
+
 async function activeUserWithRole(id, role) {
   const r = await pool.query(
     `SELECT u.user_id, u.full_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = $1 AND u.is_active AND r.name = $2`, [id, role]);
@@ -140,9 +128,6 @@ router.get('/properties/:id', requireRole(...READERS), async (req, res, next) =>
   } catch (e) { next(e); }
 });
 
-// Only the Administrator adds properties to the company's portfolio (decision P1b, 2026-12-10). The owner and a
-// first manager can be chosen at the same time; both are optional and can also be set later on the Property access page.
-// Without an active manager the property is not open for applications (see access.openForApplicationsSql).
 router.post('/properties', requireRole(ADMIN), async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -175,14 +160,12 @@ router.post('/properties', requireRole(ADMIN), async (req, res, next) => {
   finally { client.release(); }
 });
 
-// The property's own details: the Administrator, or a Property Manager assigned to it.
 router.put('/properties/:id', requireRole(ADMIN, MANAGER), async (req, res, next) => {
   try {
     if (!(await gateWrite(req, res, req.recordId, { allowAdmin: true }))) return;
     if (await refuseOwnerChange(req, res)) return;
     const { values: v, errors } = validate(req.body, propertyRules);
     if (errors.length) return bad(res, errors);
-    // The owner is never touched here (it used to be overwritten, and cleared when the field was left out).
     const r = await pool.query(
       `UPDATE properties SET name=$1, address_line=$2, city=$3, property_type=$4, description=$5, updated_at=now()
        WHERE property_id=$6 AND archived_at IS NULL RETURNING *`,
@@ -193,12 +176,10 @@ router.put('/properties/:id', requireRole(ADMIN, MANAGER), async (req, res, next
   } catch (e) { next(e); }
 });
 
-// Taking a property out of the portfolio is the Administrator's decision (P1b). Managers still archive units.
 router.post('/properties/:id/archive', requireRole(ADMIN), async (req, res, next) => {
   try {
     if (!(await access.loadVisibleProperty(me(req), req.recordId))) return res.status(404).json({ error: 'Not found.' });
     await withTx(async (c) => {
-      // Same property row lock as application submission (leasing.js): no new application can slip in meanwhile.
       const p = (await c.query('SELECT archived_at FROM properties WHERE property_id = $1 FOR UPDATE', [req.recordId])).rows[0];
       if (p.archived_at) throw httpErr(409, 'This property is already archived.');
       const reasons = await archiveBlockers(c, 'property', req.recordId);
@@ -210,9 +191,6 @@ router.post('/properties/:id/archive', requireRole(ADMIN), async (req, res, next
   } catch (e) { next(e); }
 });
 
-// Bring an archived property back (Administrator, like archiving). Owner and staff assignments were kept, so it is open
-// for applications again only if it still has an active manager. Units keep their own archived state and status flags,
-// and the held-unit rules still apply, so nothing becomes available that a lease or application still holds.
 router.post('/properties/:id/restore', requireRole(ADMIN), async (req, res, next) => {
   try {
     const r = await pool.query('UPDATE properties SET archived_at = NULL, updated_at = now() WHERE property_id = $1 AND archived_at IS NOT NULL RETURNING property_id', [req.recordId]);
@@ -341,8 +319,6 @@ router.post('/units/:id/archive', requireRole(MANAGER), async (req, res, next) =
   } catch (e) { next(e); }
 });
 
-// Bring an archived unit back (assigned manager). Not while its building or property is archived. The unit keeps its
-// availability flag, and the held-unit rules (leasing.js) still decide whether tenants see it.
 router.post('/units/:id/restore', requireRole(MANAGER), async (req, res, next) => {
   try {
     const u = await access.loadVisibleUnit(me(req), req.recordId);
@@ -358,7 +334,6 @@ router.post('/units/:id/restore', requireRole(MANAGER), async (req, res, next) =
   } catch (e) { next(e); }
 });
 
-// Archived units of a property (shown in a separate section of the property page, where the manager can restore them).
 router.get('/properties/:id/archived-units', requireRole(...READERS), async (req, res, next) => {
   try {
     if (!(await access.loadVisibleProperty(me(req), req.recordId))) return res.status(404).json({ error: 'Not found.' });

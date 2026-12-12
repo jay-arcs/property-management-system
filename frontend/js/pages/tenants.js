@@ -1,6 +1,3 @@
-// NEW in P2: Tenants page for the Property Manager and the Leasing Officer.
-// The list and the detail only show tenants who have a lease or an application at a property the user can see.
-// The server applies that rule; the tenantId filters on leases and applications only narrow it, never widen it.
 import { get, getAll, qs } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, money, fmtDate, section, listHref, rememberList, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { go } from '../router.js';

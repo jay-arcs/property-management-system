@@ -1,11 +1,3 @@
-// Property access (Phase P1): Administrator-only ownership, staff assignments, readiness for applications.
-// Start the server first. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
-// Then: node tests/smoke-property-access.js <demo password>
-//
-// Test data: one new property per run (archived at the end), two units in it, one application (withdrawn at the end)
-// and one extra Property Owner account (deactivated at the end). The clean-up block runs even when a check fails or
-// the test stops with an error; anything it could not undo is printed as "CLEAN-UP FAILED".
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {

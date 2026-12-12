@@ -1,5 +1,3 @@
-// Tenant registration: public submit / status / resubmit, and administrator review. Mounted at /api
-// Approval creates the user account AND the tenant profile in ONE transaction.
 const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -57,10 +55,6 @@ const personRules = {
   emergency_contact_phone: { type: 'text', max: 30, label: 'Emergency contact phone' },
 };
 
-// Age rule, calculated by the database so the server clock and calendar decide (never the browser).
-// "latest" is the newest birth date that is already at least MIN_AGE years old today.
-// Leap day: the database subtracts whole years; when that day does not exist (29 February) it uses 28 February,
-// so someone born on 29 February counts as 18 from 1 March in years that have no 29 February.
 async function ageRule() {
   const r = await pool.query('SELECT CURRENT_DATE::text AS today, (CURRENT_DATE - make_interval(years => $1::int))::date::text AS latest', [MIN_AGE]);
   return r.rows[0];
@@ -91,7 +85,6 @@ async function notifyAdmins(reg, again) {
 }
 
 // ======================= PUBLIC =======================
-// Lets the registration page show the rule using the SERVER's date. The server still checks every submission.
 router.get('/registrations/requirements', async (req, res, next) => {
   try {
     const { today, latest } = await ageRule();

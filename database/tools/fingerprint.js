@@ -1,16 +1,3 @@
-// Read-only fingerprint of one database (and optionally an upload folder), and comparison of two fingerprints.
-// It only reads: read-only connection + READ ONLY transaction + ROLLBACK (see db.js). Output holds digests and counts
-// only, never row contents, password hashes, MFA secrets or session data.
-//
-//   node database/tools/fingerprint.js --db property_mgmt --uploads uploads --out "G:\My Drive\PMS-Backups\fingerprints\F0.json"
-//   node database/tools/fingerprint.js --compare F0.json F1.json
-//   node database/tools/fingerprint.js --compare F0.json TEST.json --sections tables,sequences,structure,uploads --expect-cleared session
-//
-// Sections: database (name, marker, permissions), tables (row count + digest of every row in primary-key order),
-// sequences, structure (columns, constraints, indexes, triggers, functions, views, grants, extensions), uploads
-// (SHA-256 of every file, and a check of each contract file against the sha256 column of contracts).
-// --expect-cleared session: the second fingerprint must have 0 rows in session (cleared on purpose); that table's
-// digest is then not compared and the report says so. Exit code 0 only when every compared section matches.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

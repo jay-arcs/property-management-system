@@ -137,8 +137,6 @@ export function renderLogin({ message, onSuccess }) {
     });
   }
 
-  // ---------------- step 3a: first-time setup (new account) ----------------
-  // The server only allows this while the password step is done and the account has no authenticator yet.
   async function showEnroll() {
     setCard(h('h2', null, 'Set up two-factor authentication'), loading('Preparing your setup…'));
     let info;
@@ -225,7 +223,6 @@ export function renderLogin({ message, onSuccess }) {
 
   showPassword(message);
 
-  // CHANGED in P3: the brand panel and page frame come from the shared authLayout (same as register.html).
   return authLayout({
     headline: 'Property management, all in one place.',
     lead: 'Track units, leases, rent and maintenance for every property you look after.',

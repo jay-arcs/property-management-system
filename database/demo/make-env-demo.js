@@ -1,9 +1,3 @@
-// Phase 5, D1 (step 10): create .env.demo for the DEMO environment. Run once by the owner:
-//   node database/demo/make-env-demo.js
-// Copies .env and changes ONLY: PMS_INSTANCE=demo, PORT=3100, DB_NAME=property_mgmt_demo, UPLOAD_DIR=./uploads-demo,
-// SESSION_COOKIE=pms_demo.sid, and a NEW SESSION_SECRET (different from the test one). The database login and the
-// MFA_ENCRYPTION_KEY stay the same: the demo accounts are copies with the same IDs, so their authenticator secrets
-// decrypt with the same key. Refuses if .env.demo already exists. Prints key names only, never a value.
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');

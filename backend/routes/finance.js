@@ -42,8 +42,6 @@ const joinsFor = (alias) => `
   JOIN buildings b ON b.building_id = un.building_id
   JOIN properties p ON p.property_id = b.property_id`;
 
-// Text search on bills and payments (P2): tenant name, unit number or property name. It only narrows a list that the
-// role and property rules (leaseVisibility) have already limited, so it can never show more than before.
 function addSearch(req, params, where) {
   if (!req.query.search) return;
   params.push('%' + String(req.query.search).slice(0, 100) + '%');

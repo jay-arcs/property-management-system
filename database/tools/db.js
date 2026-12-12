@@ -1,5 +1,3 @@
-// Shared helpers for the Phase 5 D1 scripts. Every script names its database EXPLICITLY; only the login (host, port,
-// user, password) is taken from .env, and nothing from it is ever printed.
 const path = require('path');
 const fs = require('fs');
 const ROOT = path.resolve(__dirname, '..', '..');

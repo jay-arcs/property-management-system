@@ -1,6 +1,3 @@
-// Complaints. Tenants file, edit (only while Open and unanswered), follow up and withdraw.
-// Managers and leasing officers assign, respond and resolve. Mounted at /api. (The older, unreachable copy of these
-// routes in operations.js was removed in Phase 5.)
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -34,7 +31,6 @@ async function withTx(fn) {
   finally { c.release(); }
 }
 
-// title: old complaints have none, so the category is shown instead.
 const COMPLAINT_SELECT = `
   SELECT c.complaint_id, c.tenant_id, c.unit_id, c.category,
          COALESCE(NULLIF(btrim(c.title), ''), c.category) AS title,
@@ -63,7 +59,6 @@ async function managerIds(propertyId) {
      WHERE ps.property_id = $1 AND r.name = 'Property Manager' AND u.is_active`, [propertyId]);
   return r.rows.map((x) => x.user_id);
 }
-// Who wrote the newest response? Used for the follow-up rules.
 async function lastResponseRole(db, id) {
   const r = await db.query(
     `SELECT ro.name AS role FROM complaint_responses cr JOIN users u ON u.user_id = cr.author_id JOIN roles ro ON ro.role_id = u.role_id
@@ -71,14 +66,12 @@ async function lastResponseRole(db, id) {
   return r.rows[0] ? r.rows[0].role : null;
 }
 
-// ---------- shared history (table record_history, created by migration 008) ----------
 async function addHistory(db, { complaintId, actorId, type, summary, changes = null, reason = null, tenantVisible = false }) {
   await db.query(
     `INSERT INTO record_history (complaint_id, actor_user_id, event_type, summary, changes, reason, tenant_visible)
      VALUES ($1,$2,$3,$4,$5,$6,$7)`,
     [complaintId, actorId, type, summary, changes ? JSON.stringify(changes) : null, reason, tenantVisible]);
 }
-// Tenants get only entries marked tenant_visible, and only the safe fields (never reason or old/new values).
 async function loadHistory(user, id) {
   const tenant = user.role === TENANT;
   const r = await pool.query(
@@ -168,7 +161,6 @@ router.get('/complaints/:id', requireRole(...COMPLAINT_ROLES), async (req, res, 
 });
 
 // ======================= TENANT: EDIT, FOLLOW UP, WITHDRAW =======================
-// Edit: own complaint, only while Open and nobody has responded. The row is locked and re-checked inside the transaction.
 router.put('/complaints/:id', requireRole(TENANT), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, {
@@ -208,7 +200,6 @@ router.put('/complaints/:id', requireRole(TENANT), async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Follow-up: a new message. The original complaint is never changed. Needs a staff response first, and not twice in a row.
 router.post('/complaints/:id/follow-up', requireRole(TENANT), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, { body: { type: 'text', max: 2000, required: true, label: 'Message' } });

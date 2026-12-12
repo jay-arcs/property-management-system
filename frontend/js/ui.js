@@ -62,10 +62,6 @@ export function statusBadge(status) {
   return h('span', { class: `badge badge-${tone}` }, icon(TONE_ICON[tone], { size: 14 }), status);
 }
 
-// ---------------- shared navigation ----------------
-// A list page remembers its own URL (filters, search, page) for this browser tab. The Back button and the first
-// breadcrumb of the matching detail page return there. Saved values are only used when they point to that same
-// list, and they are cleared when the user signs in, signs out or the session expires (see app.js).
 const LIST_KEY = 'haven.list:';
 const tabStore = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -143,20 +139,11 @@ export function timeline(items, emptyText) {
     h('p', { class: 'timeline-meta' }, h('strong', null, i.author), ' · ', h('time', { datetime: i.time }, fmtDateTime(i.time))), h('p', null, i.body))));
 }
 
-// ---------- detail pages (P4) ----------
-// A titled block of text typed by a person (description, findings, reasons). Line breaks are kept.
-// Returns nothing when there is no text, so callers can list optional blocks without their own checks.
 export function textBlock(title, text) {
   if (text === null || text === undefined || text === '') return null;
   return h('div', { class: 'text-block mt-5' }, h('h2', { class: 'section-title' }, title), h('p', null, text));
 }
 
-// Activity history from record_history, one version for every module.
-// The server already removes entries and fields a tenant may not see. With tenantView the screen also shows only
-// the tenant-safe actor label and the summary: never the staff name, the reason, or old and new values.
-//   emptyText    shown when there are no entries
-//   labels       field name -> label for the old/new lines (staff view only)
-//   formatValue  (field, value) -> text; defaults to shortValue
 export function historyList(items, { emptyText, tenantView = false, labels = {}, formatValue = (k, v) => shortValue(v) } = {}) {
   if (!items.length) return h('p', { class: 'muted' }, emptyText);
   return h('ul', { class: 'timeline' }, items.map((i) => h('li', null,
@@ -167,14 +154,6 @@ export function historyList(items, { emptyText, tenantView = false, labels = {},
       `${labels[k] || k}: ${formatValue(k, ch.from)} → ${formatValue(k, ch.to)}`))) : null)));
 }
 
-// ---------- list pages (P4) ----------
-// The standard filter bar. Apply puts the values in the page address, so Back, reload and the remembered list keep
-// them; Reset opens the plain list. The submit button says "Search" when the bar has only a search box.
-//   fields: { name, label, kind: 'search' | 'select' | 'check' | 'date', placeholder, options (strings or {value,label}), allLabel }
-//   keep:   address values that are not filters but must stay on Apply and Reset (for example the billing tab)
-//   stayOnApply: for a filter far down a page (Property access). After Apply or Reset the page normally opens at the
-//          top; with this option it scrolls back to the filter and puts the keyboard focus on its first control.
-//          Only after Apply / Reset in this tab: opening the page normally still starts at the top.
 const STAY_KEY = 'haven.stayOnFilter';
 export function filterBar({ label, path, query, fields, keep = {}, stayOnApply = false }) {
   const onlySearch = fields.every((f) => f.kind === 'search');
@@ -221,8 +200,7 @@ export function filterBar({ label, path, query, fields, keep = {}, stayOnApply =
   });
   return form;
 }
-// Links that switch between views of one page (billing sections, all / unread notices). The current one is marked
-// with aria-current, so screen readers say which view is open. items: { href, label, current }
+
 export function tabNav({ label, items }) {
   return h('nav', { class: 'tabs', 'aria-label': label },
     items.map((t) => h('a', { href: t.href, 'aria-current': t.current ? 'page' : null }, t.label)));
@@ -231,8 +209,6 @@ export function tabNav({ label, items }) {
 // True when any of the named filters is set in the page address.
 export const isFiltered = (query, names) => names.some((n) => query[n] !== undefined && query[n] !== '');
 
-// The line above a list: how many records there are, which ones this page shows, and whether filters are on.
-//   noun: [singular, plural], for example ['complaint', 'complaints']
 export function resultsCount({ total, page, limit, filtered, noun }) {
   if (!total) return null;
   const [one, many] = noun;
@@ -242,13 +218,6 @@ export function resultsCount({ total, page, limit, filtered, noun }) {
   return h('p', { class: 'results-count' }, text);
 }
 
-// The empty state of a list, in one of three forms:
-//   filters are on   -> "No ... match these filters" with a Reset filters link
-//   page past the end -> a link back to the first page (the address names page 2 or later and it has no rows)
-//   nothing yet      -> the page's own title, text and action
-// The list APIs count the total from the rows they return, so a page past the end comes back with total 0.
-// That is why the page number in the address decides, not the total.
-//   stayLabel: the label of a filterBar with stayOnApply, so "Reset filters" also returns to that filter
 export function listEmpty({ filtered, total = 0, path, query = {}, keep = {}, noun, title, text, action, stayLabel }) {
   if ((parseInt(query.page, 10) || 1) > 1) {
     return emptyState({ title: 'Nothing on this page',
@@ -290,8 +259,7 @@ export function toast(message, kind = 'success') {
   box.append(t);
   setTimeout(() => t.remove(), kind === 'error' ? 9000 : 5000);
 }
-// Runs a request started from a page button. On success: the message, then "after" (usually ctx.reload).
-// On failure: the error as a toast. Returns true when the request worked.
+
 export async function runAction(fn, success, after) {
   try { await fn(); } catch (e) { toast(e && e.message ? e.message : 'Something went wrong. Please try again.', 'error'); return false; }
   if (success) toast(success);
@@ -299,9 +267,6 @@ export async function runAction(fn, success, after) {
   return true;
 }
 
-// A page button whose click runs async work (loading a picklist, a confirmation, a request).
-// While the work runs the button is marked busy and further clicks are ignored, so nothing is sent twice.
-// aria-disabled is used instead of disabled so keyboard focus stays on the button and can return to it.
 export function actionButton({ label, icon: iconName, kind = 'secondary', size, ariaLabel, onClick }) {
   const cls = ['btn', `btn-${kind}`, size === 'sm' ? 'btn-sm' : ''].filter(Boolean).join(' ');
   const btn = h('button', { type: 'button', class: cls, 'aria-label': ariaLabel }, iconName ? icon(iconName, { size: 18 }) : null, label);
@@ -328,8 +293,7 @@ export function openDialog({ title, content, actions, onClose, wide = false }) {
         h('button', { type: 'button', class: 'icon-btn dialog-close', 'aria-label': 'Close dialog', onClick: () => dlg.close() }, icon('x'))),
       content,
       actions && actions.length ? h('div', { class: 'dialog-actions' }, actions) : null));
-  // CHANGED in Phase 2 improvements: clicking the dark area outside a dialog no longer closes it.
-  // A dialog now closes only through its Cancel / Close / action buttons (the Esc key still closes it).
+
   dlg.addEventListener('close', () => {
     dlg.remove();
     if (previous && previous.isConnected && previous.focus) previous.focus();
@@ -342,10 +306,7 @@ export function openDialog({ title, content, actions, onClose, wide = false }) {
   return dlg;
 }
 
-// Click handler for a dialog button that just closes its dialog ("Close", "Done").
 export const closeDialog = (e) => e.currentTarget.closest('dialog').close();
-// The button that closes a dialog without doing anything says "Cancel". When the action itself is a cancellation
-// ("Cancel request"), it says "Go back" instead, so the two buttons are never "Cancel" and "Cancel request".
 const dismissLabel = (actionLabel) => (/^Cancel\b/.test(String(actionLabel)) ? 'Go back' : 'Cancel');
 
 export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger = false }) {
@@ -357,8 +318,6 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger
   });
 }
 
-// Shows a new temporary password once (new account, password reset, approved registration).
-//   message: who to give it to;  lostText: what to do if it is lost
 export function tempPasswordDialog({ title, message, password, lostText, onClose }) {
   const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
     try { await navigator.clipboard.writeText(password); toast('Password copied.'); } catch { toast('Could not copy automatically. Select the password and copy it.', 'error'); }
@@ -370,9 +329,6 @@ export function tempPasswordDialog({ title, message, password, lostText, onClose
     alertBox('warn', h('strong', null, 'This is the only time it is shown. '), `It is not stored anywhere you can read it again. ${lostText}`)) });
 }
 
-// ---------- forms ----------
-// The first problem with one field, or null. Checks only what the server also checks: required fields,
-// a minimum length (field option minlength) and number ranges (min / max). The server always checks again.
 function fieldProblem(f, input) {
   if (f.type === 'file') return f.required && !input.files.length ? `${f.label} is required.` : null;
   if (f.type === 'number' && input.validity && input.validity.badInput) return `${f.label} must be a number.`;

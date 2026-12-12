@@ -1,9 +1,3 @@
-// Loads exactly ONE settings file, chosen by the command line, so values from two environments are never mixed:
-//   node backend/server.js                   -> .env       (instance named inside it: PMS_INSTANCE=test)
-//   node backend/server.js --instance=demo   -> .env.demo  (PMS_INSTANCE=demo)
-// The file is found from the project folder, not from the current folder. Values already set in the shell
-// (for example the raised test limits) are kept, as before. The startup guard (config/instance.js) then checks
-// that the settings and the real database agree before anything touches the database.
 const path = require('path');
 const fs = require('fs');
 const dotenv = require('dotenv');

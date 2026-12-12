@@ -1,8 +1,3 @@
--- UNDO for migration 009. Run as postgres ONLY if you must go back to the old complaints code.
--- WARNING: this permanently removes complaint titles and withdrawal reasons.
--- It refuses to run while any complaint is Withdrawn (the old status rule cannot hold them).
--- It is kept in database/rollback so it is never run by accident together with the migrations.
-
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM complaints WHERE status = 'Withdrawn') THEN

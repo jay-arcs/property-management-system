@@ -1,22 +1,3 @@
-// Phase 5: end-to-end integration test. One complete story across the roles, through the API:
-//   registration -> Administrator approval -> first sign-in with the temporary password (must change it) -> application
-//   -> review and approval -> lease from the application -> manager approval -> contract upload and download
-//   -> rent bill -> payment -> maintenance request (assigned, worked, completed) -> complaint (assigned, answered,
-//   follow-up, resolved) -> notice to the tenant -> dashboards -> audit log.
-// Start the server first (registration limits raised), for example:
-//   $env:LOGIN_RATE_MAX='500'; $env:REG_SUBMIT_MAX='500'; $env:REG_STATUS_MAX='500'; npm start
-// Then: node tests/smoke-e2e.js <demo password>
-// Works with MFA_REQUIRED=false and true: with MFA on, the shared client sets up MFA for the new tenant account and
-// keeps its secret in tests/.mfa-secrets.json (ignored by Git), like the other tests.
-//
-// Test data: one new property per run ("E2E test") with one unit; the demo manager, leasing officer and accountant are
-// assigned to it. One new tenant account (e2e.<number>@demo.test) is created through registration.
-// At the end the lease is terminated, the property archived, the staff assignments removed and the test tenant account
-// deactivated. Records that cannot be deleted stay behind, tied to the test property or the test tenant: the
-// registration, application, contract, paid rent bill and payment (financial records are never deleted), the
-// completed maintenance request, the resolved complaint, history, notices and audit rows.
-// Demo records are only read. The clean-up block runs even when a check fails or the test stops with an error;
-// anything it could not undo is printed as "CLEAN-UP FAILED".
 const { client, check, summary, iso, has, readAll } = require('./helpers');
 
 (async () => {

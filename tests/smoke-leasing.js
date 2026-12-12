@@ -15,8 +15,6 @@ const { client, check, summary, iso, has } = require('./helpers');
   const U2 = r.data.data.unit_id;
 
   console.log('Browsing and applying');
-  // CHANGED in P4: every page is read. Each run adds vacant test units, so after many runs the new unit is past
-  // the first 50 rows (the server sends at most 50 per page).
   const offered = [];
   let status = 200;
   for (let page = 1; page < 100; page++) {
@@ -145,9 +143,6 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('preparer cannot approve own lease (409)', r.status === 409 && /prepared/i.test(r.data.error), r.status + JSON.stringify(r.data));
 
   await manager.call('POST', `/api/units/${U}/archive`);
-  // CHANGED in P2: U2 still has lease L2 in Pending Approval, so it can no longer be archived (archive is refused while a
-  // lease or application holds the unit). There is no way to close L2 until lease cancellation exists (planned in P5), so U2 is set to
-  // Under Maintenance instead. It is not offered to applicants either way, because L2 holds it.
   r = await manager.call('POST', `/api/units/${U2}/archive`);
   check('unit with a pending lease cannot be archived (409)', r.status === 409, r.status + JSON.stringify(r.data));
   await manager.call('PUT', `/api/units/${U2}`, { unit_number: 'S' + uniq, unit_type: '1BR', rental_rate: '9000', manual_status: 'Under Maintenance' });

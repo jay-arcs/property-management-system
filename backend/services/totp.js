@@ -1,5 +1,3 @@
-// TOTP (RFC 6238) built on RFC 4226 HOTP using only Node's crypto module.
-// SHA-1, 6 digits, 30-second steps: the settings every authenticator app (Google, Microsoft, Authy...) supports.
 const crypto = require('crypto');
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -40,8 +38,6 @@ function hotp(keyBuf, counter) {
 const stepFor = (nowMs = Date.now()) => Math.floor(nowMs / 1000 / STEP_SECONDS);
 const codeAt = (secretB32, nowMs = Date.now()) => hotp(base32Decode(secretB32), stepFor(nowMs));
 
-// Returns the matching time step, or null. Accepts the previous and next step to tolerate clock drift.
-// If lastStep is given, a step that is not newer is rejected, so a code that was already accepted cannot be replayed.
 function verify(secretB32, code, { nowMs = Date.now(), window = 1, lastStep = null } = {}) {
   const submitted = String(code || '').replace(/\s+/g, '');
   if (!/^\d{6}$/.test(submitted)) return null;

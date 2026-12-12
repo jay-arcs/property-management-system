@@ -1,6 +1,3 @@
-// Settings first (exactly one file), then the startup guard, and only then anything that uses the database.
-// Order matters: the session store deletes expired sessions as soon as it is created, and the lease job writes,
-// so neither may exist until the guard has confirmed the right database (Phase 5, D1).
 const env = require('./config/env');
 const path = require('path');
 const guard = require('./config/instance');

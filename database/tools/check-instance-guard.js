@@ -1,8 +1,3 @@
-// Phase 5, D1 (V5): read-only check of the server's database guard against the REAL databases, without starting a server.
-//   node database/tools/check-instance-guard.js
-// For each database it runs the same check the server runs at start-up (backend/config/instance.js verifyDatabase),
-// once as the test instance and once as the demo instance. Expected: only property_mgmt_test is accepted for test,
-// only property_mgmt_demo for demo, and property_mgmt is refused for both. Read-only connections only.
 const { readOnly, ORIGINAL, TEST, DEMO } = require('./db');
 const { verifyDatabase } = require('../../backend/config/instance');
 

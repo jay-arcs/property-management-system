@@ -41,10 +41,6 @@ function pendingApproved(alias, excludeParam) {
     AND NOT EXISTS (SELECT 1 FROM leases l2 WHERE l2.application_id = a2.application_id AND l2.status IN ('Active','Expired','Terminated')))`;
 }
 
-// A unit is HELD (not offered to tenants, and no new applications) when an Approved application still waits for its
-// lease (pendingApproved above), or when a lease for the unit is in progress: Draft, Pending Approval, or Active and
-// not yet ended (this includes approved leases that start in the future, which v_unit_occupancy still shows as Vacant).
-// Used by BOTH the available-units list and application submission, so the two always agree (P2, 2026-12-10).
 function unitHeldSql(alias) {
   return `(${pendingApproved(alias)} OR EXISTS (SELECT 1 FROM leases lh WHERE lh.unit_id = ${alias}.unit_id
     AND (lh.status IN ('Draft','Pending Approval') OR (lh.status = 'Active' AND lh.end_date >= CURRENT_DATE))))`;
@@ -145,10 +141,6 @@ router.get('/tenants/:id', requireRole(...STAFF), async (req, res, next) => {
 });
 
 // ===================== RENTAL APPLICATIONS =====================
-// Pending -> Under Review -> Approved or Rejected. The tenant may withdraw while Pending or Under Review.
-// Cancelled = an Approved application ended BEFORE any lease exists: by the tenant (cancellation_source 'Tenant')
-// or by a manager or leasing officer releasing the unit ('Staff'). Rejected, Withdrawn and Cancelled are final.
-// Only Approved applications hold a unit (see pendingApproved), so cancelling releases the unit at once.
 const APP_SELECT = `
   SELECT a.application_id, a.unit_id, a.status, a.desired_start_date, a.occupants, a.remarks, a.decision_notes,
          a.submitted_at, a.decided_at, a.applicant_user_id, au.full_name AS applicant_name, au.email AS applicant_email,
@@ -239,13 +231,9 @@ router.post('/applications', requireRole('Tenant'), async (req, res, next) => {
       `SELECT 1 FROM rental_applications WHERE applicant_user_id = $1 AND unit_id = $2 AND status IN ('Pending','Under Review')`, [me(req).id, v.unit_id]);
     if (dup.rowCount) return res.status(409).json({ error: 'You already have an open application for this unit.' });
     const created = await withTx(async (c) => {
-      // Lock the property row (shared), then check it is still open for applications. Removing a property's
-      // last manager takes the same row lock (admin.js), so the two can never overlap: the removal waits for this
-      // application to finish, or this check sees that the manager is gone.
       const open = await c.query(
         `SELECT ${openForApplicationsSql('p')} AS open FROM properties p WHERE p.property_id = $1 FOR SHARE`, [propertyId]);
       if (!open.rows[0] || !open.rows[0].open) throw httpErr(409, 'This unit is not open for applications yet. Please choose another unit.');
-      // Same held-unit rule as the list, checked again here (a lease may have been drafted since the first check).
       const still = await c.query(
         `SELECT o.effective_status, ${unitHeldSql('un')} AS held FROM units un JOIN v_unit_occupancy o ON o.unit_id = un.unit_id WHERE un.unit_id = $1`, [v.unit_id]);
       if (!still.rows[0] || still.rows[0].effective_status !== 'Vacant' || still.rows[0].held) throw httpErr(409, 'That unit is not available.');
@@ -276,7 +264,6 @@ router.get('/applications', requireRole(...APP_ROLES), async (req, res, next) =>
       const n = params.length;
       where.push(`(au.full_name ILIKE $${n} OR un.unit_number ILIKE $${n} OR b.name ILIKE $${n} OR p.name ILIKE $${n})`);
     }
-    // One tenant's applications (Tenants page). Only narrows the list: the visibility rule above still applies.
     if (req.query.tenantId) {
       const tid = toId(req.query.tenantId); if (!tid) return bad(res, ['Invalid tenantId.']);
       params.push(tid); where.push(`a.applicant_user_id = (SELECT tq.user_id FROM tenants tq WHERE tq.tenant_id = $${params.length})`);
@@ -297,9 +284,6 @@ router.get('/applications/:id', requireRole(...APP_ROLES), async (req, res, next
   } catch (e) { next(e); }
 });
 
-// Edit. Tenant: own application, only while Pending: move-in date, occupants, remarks.
-// Manager / leasing officer (assigned property): while Pending or Under Review: move-in date and occupants, reason required.
-// Staff never change the applicant's own remarks. The unit and the applicant can never be changed (also blocked by migration 010).
 router.put('/applications/:id', requireRole(...APP_ROLES), async (req, res, next) => {
   try {
     const tenant = me(req).role === 'Tenant';
@@ -439,11 +423,6 @@ router.post('/applications/:id/decide', requireRole(...STAFF), async (req, res, 
   } catch (e) { next(e); }
 });
 
-// Cancel an APPROVED application before any lease exists. The status becomes Cancelled and the unit is released at once.
-// Tenant: their own application ("Cancel application"). Manager / leasing officer: only on assigned properties ("Release unit").
-// Who started it is kept in cancellation_source, in the history and in the audit action. The reason is shown to the tenant.
-// The row lock here and the lock in lease creation (and the migration 010 triggers) mean a cancellation and a lease
-// from the same application can never both succeed.
 router.post('/applications/:id/cancel', requireRole(...APP_ROLES), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, { reason: { type: 'text', max: 1000, required: true, label: 'Reason' } });

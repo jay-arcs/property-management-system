@@ -1,8 +1,3 @@
--- Phase 5, D1 (P4): LAST file of the one-transaction demo build. If any check fails, the whole build is undone
--- (the database stays empty) and the owner reports the message. Expected after schema.sql + grants + 001 to 010:
---   29 tables, 6 views, 17 triggers, 60 foreign keys; roles 1 to 7 as in the original; one setting;
---   no rows anywhere else: no users (migration 002 copies accountant2 only when accountant exists, so it adds none),
---   no staff assignments, no sessions.
 DO $$
 DECLARE
   t RECORD;

@@ -15,9 +15,6 @@ function propertyFilter(user, startIdx) {
   }
 }
 
-// A property is OPEN FOR APPLICATIONS when it is not archived and at least one ACTIVE user who still has the
-// Property Manager role is assigned to it. Someone must be able to approve the lease, so tenants never see or apply
-// for units in a property nobody manages. `p` is the SQL alias of the properties table in the calling query.
 function openForApplicationsSql(p = 'p') {
   return `(${p}.archived_at IS NULL AND EXISTS (
     SELECT 1 FROM property_staff ps_open

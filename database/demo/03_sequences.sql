@@ -1,7 +1,3 @@
--- Phase 5, D1 (P6): after copy-accounts.js, move the ID counters past the copied IDs so new rows never collide.
--- Run by the owner as postgres (pms_app has no UPDATE on sequences, as in the original):
---   psql -U postgres -h localhost -d property_mgmt_demo -1 -v ON_ERROR_STOP=1 -f database\demo\03_sequences.sql
--- Safe to run again (it always sets each counter to the highest ID in its table).
 DO $$
 DECLARE
   marker TEXT := shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database');

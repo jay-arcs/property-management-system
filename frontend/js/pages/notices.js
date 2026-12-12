@@ -43,8 +43,6 @@ async function render(ctx) {
   return h('div', null, parts);
 }
 
-// CHANGED in P2: "Send to" is either every active tenant at a property, or one tenant with an active lease.
-// Former tenants are not offered; the server also refuses them.
 async function sendNotice(ctx) {
   let props, leases;
   try { [props, leases] = await Promise.all([getAll('/api/properties'), getAll('/api/leases?status=Active')]); }

@@ -1,4 +1,3 @@
-/* Haven public landing page. Builds on the design tokens and base styles in app.css. */
 html { scroll-padding-top: 76px; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 

@@ -1,12 +1,3 @@
-// Phase 5, D1 (step 10): point .env at the TEST environment. Run once by the owner:
-//   node database/test-env/update-env-test.js
-// What it does:
-//   * refuses unless .env still points at the original database (DB_NAME=property_mgmt) and .env.original does not exist;
-//   * saves the current .env, byte for byte, as .env.original (ignored by Git; it holds the OLD session secret, which
-//     check-session-isolation.js needs to prove old cookies no longer work; keep it private);
-//   * changes ONLY: PMS_INSTANCE=test, PORT=3000, DB_NAME=property_mgmt_test, UPLOAD_DIR=./uploads-test,
-//     SESSION_COOKIE=pms_test.sid, and a NEW SESSION_SECRET. Every other line (database login, MFA key, limits) stays.
-// It prints key names only, never a value.
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');

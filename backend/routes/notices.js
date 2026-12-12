@@ -32,7 +32,6 @@ router.get('/notices/unread-count', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Notices I sent, with delivery/read counts
 router.get('/notices/sent', requireRole('Property Manager'), async (req, res, next) => {
   try {
     const r = await pool.query(
@@ -54,9 +53,6 @@ router.post('/notices/:id/read', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Managers notify one tenant, or every tenant with an active lease on one of their properties.
-// One tenant: only a tenant with a CURRENT Active lease on one of the manager's properties (P2: former tenants with only
-// expired or terminated leases no longer receive ordinary notices). Anyone else gets 404, so nothing is revealed.
 router.post('/notices', requireRole('Property Manager'), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, {
