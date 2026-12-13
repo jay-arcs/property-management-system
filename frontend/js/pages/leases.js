@@ -43,12 +43,16 @@ async function renderList(ctx) {
   rememberList('/leases');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const showTenant = ctx.user.role !== 'Tenant', staff = STAFF.includes(ctx.user.role);
-  const res = await get('/api/leases' + qs({ status: q.status, expiring: q.expiring === 'true' ? 'true' : '', page, limit: 10 }));
+  const [res, props] = await Promise.all([
+    get('/api/leases' + qs({ status: q.status, expiring: q.expiring === 'true' ? 'true' : '', propertyId: showTenant ? q.propertyId : undefined, page, limit: 10 })),
+    showTenant ? getAll('/api/properties').then((r) => r.data, () => []) : Promise.resolve([]),     // a failed picklist only hides the filter
+  ]);
   const filters = filterBar({ label: 'Filter leases', path: '/leases', query: q, fields: [
+    ...(props.length ? [{ name: 'propertyId', label: 'Property', kind: 'select', allLabel: 'All properties', options: props.map((p) => ({ value: String(p.property_id), label: p.name })) }] : []),
     { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
     { name: 'expiring', label: 'Expiring soon only', kind: 'check' },
   ] });
-  const filtered = isFiltered(q, ['status', 'expiring']), noun = ['lease', 'leases'];
+  const filtered = isFiltered(q, ['status', 'expiring', ...(showTenant ? ['propertyId'] : [])]), noun = ['lease', 'leases'];
   const open = (l, text) => h('a', { href: `#/leases/${l.lease_id}` }, text);
   const table = res.data.length ? dataTable({
     caption: 'Leases',

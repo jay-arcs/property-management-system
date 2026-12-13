@@ -277,6 +277,17 @@ router.post('/complaints/:id/assign', requireRole(MANAGER), async (req, res, nex
         changes: { assigned_to: { from: c.assigned_to_name || null, to: ok.rows[0].full_name } }, tenantVisible: true });
     });
     await audit({ actorId: me(req).id, action: 'COMPLAINT_ASSIGNED', entityType: 'complaint', entityId: req.recordId, ip: req.ip, details: { assignee: v.user_id } });
+    // Sent after the change is saved; nobody is told about their own action
+    const self = (id) => String(id) === String(me(req).id);
+    const where = `unit ${c.unit_number}, ${c.property}`;
+    if (!self(v.user_id) && String(c.assigned_to) !== String(v.user_id)) {
+      await notifySafe({ type: 'General', title: 'Complaint assigned to you',
+        body: `"${c.title}" (${c.category}) from ${where} is now assigned to you.`, recipientIds: [v.user_id], createdBy: me(req).id });
+    }
+    if (c.assigned_to && String(c.assigned_to) !== String(v.user_id) && !self(c.assigned_to)) {
+      await notifySafe({ type: 'General', title: 'Complaint reassigned',
+        body: `"${c.title}" (${c.category}) from ${where} is now assigned to another staff member.`, recipientIds: [c.assigned_to], createdBy: me(req).id });
+    }
     res.json({ ok: true });
   } catch (e) { next(e); }
 });

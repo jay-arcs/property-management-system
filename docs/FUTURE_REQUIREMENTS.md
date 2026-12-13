@@ -49,14 +49,12 @@ Requirements for any option:
 Phase 4 was front-end polish only, so these were recorded, not built. Each needs a plan approved first.
 
 ### Gaps found in testing
-- **Complaint assignment notification:** assigning a complaint sends no notification to the assignee (`backend/routes/complaints.js`, assign route). Maintenance and inspection assignment do notify. Existing since Phase 3 Complaints (`4093afc`).
+- **Complaint assignment notification:** done 2026-12-13. The assignee gets "Complaint assigned to you"; on a reassignment the previous assignee gets "Complaint reassigned"; nobody is told about their own action; the tenant gets no notice.
 - **Complaints on dashboards:** the Leasing Officer dashboard has no complaint counts, so "complaints assigned to you" never appears under "Needs your attention" (`backend/routes/dashboard.js`). The Property Manager dashboard counts all open complaints, not only those assigned to the manager.
 - **Advance payments (tenant credit):** a payment must be fully applied to existing unpaid bills (server rule and database trigger), so money beyond the open bills cannot be recorded. Needs backend and database changes.
 
 ### Missing filters (the API already supports them; the list page has no control)
-- Leases: property (`propertyId`).
-- Maintenance: unit (`unitId`).
-- Billing: lease (`leaseId`, used today only inside Record payment).
+Done 2026-12-13: Leases by property (not for tenants), Maintenance by unit (Property Manager only; Maintenance Staff cannot read the unit list), Billing by lease on all three tabs (tenants only when they have two or more leases).
 
 ### Filters that need backend work first
 - Available units: no search or filters (property or city, unit type, rent range).

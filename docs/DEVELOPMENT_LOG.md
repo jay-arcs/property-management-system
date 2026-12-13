@@ -585,6 +585,23 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 - `tests/smoke-p6.js` added to `run-all.js`.
 **Changed from the plan:** the billing check was left out of the test, because generating bills for a month also bills the other leases the accountant can see. Billing needed no change: it already bills each lease only inside its own dates.
 **Checked by Claude:** syntax of all changed files; the renewal date logic on four sample terms (whole months, month end, half year, 100 days).
+**Backups (owner):** both databases dumped with pg_dump to `G:\My Drive\PMS-Backups` (`*_before_migration013_*.dump`).
+**Migration 013:** applied by the owner to `property_mgmt` and `property_mgmt_test`.
+**Commit:** `c54007b` (by the owner; also contains the P5 result notes) | **Pushed:** by the owner
+**Test result (owner-reported):** all tests passed, including `smoke-p6`.
+
+---
+
+## FR-5 quick filters and complaint assignment notification (2026-12-13)
+**Request:** the owner asked for the three quick filters and the complaint notification from FR-5. Plan approved with Claude's default (Maintenance Unit filter for the Property Manager only). No migration, no permission change.
+**Built:**
+- `frontend/js/pages/leases.js`: Property filter (Owner, Manager, Leasing Officer, Accountant).
+- `frontend/js/pages/maintenance.js`: Unit filter (Property Manager).
+- `frontend/js/pages/billing.js`: Lease filter on Rent bills, Utility bills and Payments; kept when switching tabs; tenants see it only with two or more leases.
+- `backend/routes/complaints.js`: notices "Complaint assigned to you" and "Complaint reassigned" after the change is saved; none for your own action; none to the tenant.
+- Tests: notice checks in `smoke-complaints.js`; new `tests/smoke-filters.js` (filters only narrow, never widen; invalid id refused), added to `run-all.js`.
+- Docs: FUTURE_REQUIREMENTS FR-5 items marked done; MASTER_HANDOVER outdated items corrected (P4 row, return workflow, test list, records that P5 now lets staff close).
+**Checked by Claude:** syntax of all changed files.
 **Commit:** pending (owner)
 
 ---

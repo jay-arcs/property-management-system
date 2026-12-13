@@ -16,16 +16,21 @@ async function renderList(ctx) {
   rememberList('/maintenance');
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1), role = ctx.user.role;
   const isMgr = role === 'Property Manager', isTenant = role === 'Tenant', isStaff = role === 'Maintenance Staff';
-  const res = await get('/api/maintenance' + qs({ search: q.search, status: q.status, priority: q.priority, open: q.open === 'true' ? 'true' : '', page, limit: 10 }));
+  const [res, units] = await Promise.all([
+    get('/api/maintenance' + qs({ search: q.search, status: q.status, priority: q.priority, open: q.open === 'true' ? 'true' : '', unitId: isMgr ? q.unitId : undefined, page, limit: 10 })),
+    isMgr ? getAll('/api/units').then((r) => r.data, () => []) : Promise.resolve([]),     // a failed picklist only hides the filter
+  ]);
   const filters = filterBar({ label: 'Filter maintenance requests', path: '/maintenance', query: q, fields: [
     { name: 'search', label: 'Search', kind: 'search', placeholder: isTenant ? 'Title or unit' : 'Title, tenant, unit or property' },
+    ...(units.length ? [{ name: 'unitId', label: 'Unit', kind: 'select', allLabel: 'All units',
+      options: units.map((u) => ({ value: String(u.unit_id), label: `${u.property}, ${u.building}, unit ${u.unit_number}` })) }] : []),
     { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: STATUSES },
     { name: 'priority', label: 'Priority', kind: 'select', allLabel: 'All priorities', options: PRIORITIES },
     { name: 'open', label: 'Open requests only', kind: 'check' },
   ] });
 
   const canCreate = isTenant || isMgr;
-  const filtered = isFiltered(q, ['search', 'status', 'priority', 'open']), noun = isStaff ? ['job', 'jobs'] : ['request', 'requests'];
+  const filtered = isFiltered(q, ['search', 'status', 'priority', 'open', ...(isMgr ? ['unitId'] : [])]), noun = isStaff ? ['job', 'jobs'] : ['request', 'requests'];
   const table = res.data.length ? dataTable({
     caption: 'Maintenance requests',
     columns: [

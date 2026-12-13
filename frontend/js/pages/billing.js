@@ -23,8 +23,14 @@ async function renderBilling(ctx) {
   const page = Math.max(1, parseInt(q.page, 10) || 1);
   const labels = { rent: 'Rent bills', utility: 'Utility bills', payments: 'Payments' };
 
-  const nav = tabNav({ label: 'Billing sections', items: tabs.map((t) => ({ href: `#/billing?tab=${t}`, label: labels[t], current: t === tab })) });
-  const body = tab === 'payments' ? await paymentsTab(ctx, q, page) : await billsTab(ctx, tab, q, page);
+  // Lease filter: staff always; a tenant only with two or more leases (for example after a renewal)
+  const leases = await getAll('/api/leases').then((r) => r.data, () => []);
+  const leaseField = leases.length > (tenant ? 1 : 0) ? [{ name: 'leaseId', label: 'Lease', kind: 'select', allLabel: 'All leases',
+    options: leases.map((l) => ({ value: String(l.lease_id),
+      label: `${tenant ? '' : l.tenant_name + ', '}unit ${l.unit_number}, ${l.property} (${fmtDate(l.start_date)} – ${fmtDate(l.end_date)})` })) }] : [];
+  const leaseId = leaseField.length ? q.leaseId : undefined;
+  const nav = tabNav({ label: 'Billing sections', items: tabs.map((t) => ({ href: '#/billing' + qs({ tab: t, leaseId }), label: labels[t], current: t === tab })) });
+  const body = tab === 'payments' ? await paymentsTab(ctx, q, page, leaseField, leaseId) : await billsTab(ctx, tab, q, page, leaseField, leaseId);
 
   // These load leases first, so they ignore a second click while loading (no second dialog).
   const actions = acct ? [
@@ -38,16 +44,17 @@ async function renderBilling(ctx) {
     nav, body);
 }
 
-async function billsTab(ctx, tab, q, page) {
+async function billsTab(ctx, tab, q, page, leaseField, leaseId) {
   const acct = isAcct(ctx.user), tenant = ctx.user.role === 'Tenant';
   const path = tab === 'rent' ? '/api/rent-bills' : '/api/utility-bills';
-  const res = await get(path + qs({ status: q.status, search: tenant ? undefined : q.search, page, limit: 10 }));
+  const res = await get(path + qs({ status: q.status, search: tenant ? undefined : q.search, leaseId, page, limit: 10 }));
   // CHANGED in P2: staff can search by tenant name, unit number or property name. The server keeps its role and property rules.
   const filters = filterBar({ label: 'Filter bills', path: '/billing', query: q, keep: { tab }, fields: [
     ...(tenant ? [] : [{ name: 'search', label: 'Search', kind: 'search', placeholder: 'Tenant, unit or property' }]),
+    ...leaseField,
     { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: BILL_STATUSES },
   ] });
-  const filtered = isFiltered(q, tenant ? ['status'] : ['status', 'search']);
+  const filtered = isFiltered(q, [...(tenant ? ['status'] : ['status', 'search']), ...(leaseField.length ? ['leaseId'] : [])]);
   const noun = tab === 'rent' ? ['rent bill', 'rent bills'] : ['utility bill', 'utility bills'];
 
   const table = res.data.length ? dataTable({
@@ -70,13 +77,12 @@ async function billsTab(ctx, tab, q, page) {
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ ...q, tab, page: n })) }));
 }
 
-async function paymentsTab(ctx, q, page) {
+async function paymentsTab(ctx, q, page, leaseField, leaseId) {
   const acct = isAcct(ctx.user), tenant = ctx.user.role === 'Tenant';
-  const res = await get('/api/payments' + qs({ search: tenant ? undefined : q.search, page, limit: 10 }));
-  const filters = tenant ? null : filterBar({ label: 'Search payments', path: '/billing', query: q, keep: { tab: 'payments' }, fields: [
-    { name: 'search', label: 'Search', kind: 'search', placeholder: 'Tenant, unit or property' },
-  ] });
-  const filtered = !tenant && isFiltered(q, ['search']), noun = ['payment', 'payments'];
+  const res = await get('/api/payments' + qs({ search: tenant ? undefined : q.search, leaseId, page, limit: 10 }));
+  const fields = [...(tenant ? [] : [{ name: 'search', label: 'Search', kind: 'search', placeholder: 'Tenant, unit or property' }]), ...leaseField];
+  const filters = fields.length ? filterBar({ label: 'Filter payments', path: '/billing', query: q, keep: { tab: 'payments' }, fields }) : null;
+  const filtered = isFiltered(q, [...(tenant ? [] : ['search']), ...(leaseField.length ? ['leaseId'] : [])]), noun = ['payment', 'payments'];
   const table = res.data.length ? dataTable({
     caption: 'Payments',
     columns: [
@@ -95,7 +101,7 @@ async function paymentsTab(ctx, q, page) {
   return h('div', null,
     acct ? alertBox('info', 'Payments here are recorded by accounting staff. They are not verified online. A mistake is fixed by reversing the payment and entering a new one.') : null,
     filters, listTools(resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), res.data.length),
-    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ tab: 'payments', search: q.search, page: n })) }));
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ tab: 'payments', search: q.search, leaseId, page: n })) }));
 }
 
 // Results line with a Print button beside it
