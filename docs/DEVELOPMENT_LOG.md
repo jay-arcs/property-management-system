@@ -710,5 +710,15 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Document A, Web Systems (2026-12-14)
+**Request:** screenshot checklist sent; the owner took all 17 screenshots on the main instance. No app code change.
+**Built:** `docs/1-web/WEB.md` and `WEB.pdf` (40 pages): system overview (roles, modules, "Needs your attention" per role, technology), user interface (design system, public pages, menus by role, dashboards, tables and filters, forms and client-side validation, detail pages, billing, responsive design), website architecture (three tiers, request flow, folders, two instances), frontend, backend (start-up checks, authentication, authorization, sessions, CRUD, server-side validation, database connectivity, error handling, logging), API documentation (conventions, status codes, 5 worked examples, full reference of 138 endpoints generated from the route files), application security (the 7 required threats with code and evidence, read-only live checks of headers, CSRF, 401 and cookie flags), testing, notes.
+**Tools:** `docs/tools/api-catalog.js` (reads every route: method, path, roles from `requireRole`, file and line), `api-meanings.js` (one-line purpose per endpoint; the build stops if one is missing), `build-web-doc.js` (fills the generated tables), `diagrams-web.js` (architecture and request flow), `prep-screens.js` (crops, scales and blurs the screenshots into `docs/1-web/img/`). `build-pdf.js`: compact API tables, a bold label kept with its screenshot, two screenshots side by side, thin frame on screenshots. Public pages captured with headless Edge (no sign-in).
+**Privacy:** the raw screenshots in `docs/1-web/screens/` show real emails (Users list), so that folder is in `.gitignore`; only the blurred copies in `docs/1-web/img/` are committed.
+**Noted, not changed:** `routes/auth.js` (logout) and `routes/mfa.js` clear the cookie `pms.sid`, but the cookie is `haven.sid`. Harmless (the session is destroyed on the server); listed in WEB.md section 9.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.

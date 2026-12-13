@@ -11,3 +11,6 @@ tests/.mfa-secrets.json
 mail-outbox-test/
 certs/
 logs/
+
+# Document A raw screenshots (contain real emails); only docs/1-web/img/ is committed
+docs/1-web/screens/

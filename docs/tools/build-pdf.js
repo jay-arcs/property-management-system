@@ -62,7 +62,10 @@ const marked = new Marked({
 const body = marked.parse(src)
   .replace(/(<h3 [^>]*>[^<]*<\/h3>\s*)<p>(<figure class="wide">[\s\S]*?<\/figure>)<\/p>(\s*<p>[\s\S]*?<\/p>)?/g, (m, h, f, p) => `<section class="wide">${h}${f}${p || ''}</section>`)
   .replace(/(<h3 [^>]*>[^<]*<\/h3>\s*)<p>(<figure>[\s\S]*?<\/figure>)<\/p>/g, '<div class="keep">$1$2</div>')
+  .replace(/<p>((?:<figure>(?:(?!<\/figure>)[\s\S])*<\/figure>\s*){2,})<\/p>/g, '<div class="pair">$1</div>')
+  .replace(/(<p><strong>[^<]*<\/strong><\/p>\s*)<p>(<figure>(?:(?!<\/figure>)[\s\S])*<\/figure>)<\/p>/g, '<div class="keep">$1$2</div>')
   .replace(/<table>(\s*<thead>\s*<tr>\s*<th>Column<\/th>\s*<th>Type<\/th>)/g, '<table class="dict">$1')
+  .replace(/<table>(\s*<thead>\s*<tr>\s*<th>Method<\/th>)/g, '<table class="api">$1')
   .replace(/<td>((?:BR|R|A|ACT)-\d+)<\/td>/g, '<td class="nw">$1</td>');
 
 const blanks = ['Prepared by', 'Student number', 'Course and section', 'Instructor', 'Date submitted']
@@ -125,6 +128,14 @@ p:has(> strong:only-child) { break-after: avoid; }
 td:first-child code { white-space: nowrap; }
 table.dict td:nth-child(2), table.dict td:nth-child(3) { white-space: nowrap; }
 figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 4px; }
+/* Screenshots (Document A): thin frame, room for a heading on the same page; two images in one paragraph sit side by side (.pair) */
+figure img[src^="img/"] { border: 1px solid var(--line); border-radius: 4px; max-height: 190mm; }
+.pair { display: flex; gap: 10mm; justify-content: center; align-items: flex-start; break-inside: avoid; }
+.pair figure { margin: 0; }
+.pair figure img { max-height: 150mm; }
+table.api { font-size: 7.8pt; }
+table.api td:nth-child(1), table.api td:nth-child(2), table.api td:nth-child(5) { white-space: nowrap; }
+table.api td:nth-child(2) code { font-size: 7.4pt; }
 ul { padding-left: 20px; }
 h4 + p { margin-top: 0; }
 </style></head>
