@@ -815,5 +815,5 @@ Each change was also checked by hand in the browser with a written checklist (se
 
 - **No global search box.** As agreed with the instructor, each list has its own search and filters instead of one search box in the top bar.
 - **Local server.** Haven runs on one Windows PC at `localhost`, with a certificate from a local certificate authority. Putting it on the internet would need a real certificate, a reverse proxy and the hosting steps in Document D (action ACT-5).
-- **Sign-out cookie name.** On sign-out the server destroys the session (the real protection), but it asks the browser to clear a cookie named `pms.sid`, an old name, instead of `haven.sid`. The browser keeps a cookie that no longer matches any session. This is harmless and is listed for a later clean-up.
+- **Old cookie name in the two-step sign-in code.** Sign-out clears the real session cookie (`haven.sid`, or `pms_test.sid` on the test instance; fixed on 14 December 2026). When a half-finished sign-in is cancelled or has expired, `routes/mfa.js` destroys the session on the server (the real protection) but asks the browser to clear `pms.sid`, an old name. This is harmless; that file is frozen until the two-step code is reviewed again.
 - **Screenshots.** Taken with the demo data on 14 December 2026. Email addresses of real people are blurred, and blank margins are cropped.

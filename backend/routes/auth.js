@@ -87,7 +87,9 @@ router.post('/logout', (req, res, next) => {
   const uid = req.session && req.session.user && req.session.user.id;
   req.session.destroy(async (err) => {
     if (err) return next(err);
-    res.clearCookie('pms.sid');
+    // The session cookie's real name (haven.sid or pms_test.sid; the start-up guard checks SESSION_COOKIE),
+    // with the same path and flags it was set with, so the browser really removes it.
+    res.clearCookie(process.env.SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: req.secure });
     if (uid) await audit({ actorId: uid, action: 'LOGOUT', ip: req.ip });
     res.json({ ok: true });
   });

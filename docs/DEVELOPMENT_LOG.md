@@ -720,5 +720,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Logout cookie fix (2026-12-14)
+**Request:** fix the logout cookie in `auth.js`.
+**Changed:** `backend/routes/auth.js` (logout) now clears `process.env.SESSION_COOKIE` (`haven.sid` or `pms_test.sid`; the instance guard makes sure it is the right one) with the same path and flags, instead of the old name `pms.sid`. `routes/mfa.js` still clears `pms.sid` in 3 places (MFA freeze; harmless, the session is destroyed on the server). WEB.md section 9 updated and the PDF rebuilt.
+**Check by Claude:** test instance started by Claude (no sign-in): `POST /api/auth/logout` answered `Set-Cookie: pms_test.sid=; Path=/; Expires=Thu, 01 Jan 1970 …; HttpOnly; SameSite=Lax`; server stopped afterwards.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.
