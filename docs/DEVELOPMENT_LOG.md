@@ -668,10 +668,10 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 - Docs: README, MASTER_HANDOVER, erd.md, SECURITY_REVIEW.
 **Kept as decided:** history rows are never deleted by the app (kept while the account exists).
 **Checked by Claude:** syntax of all changed files; the rule simulated offline (T, A, back to T refused, B to E, A and C refused, F, then A accepted).
-**Backups (owner):** (waiting)
-**Migration 014:** (waiting)
-**Commit:** (by the owner) | **Pushed:** by the owner
-**Test result (owner-reported):** (waiting)
+**Backups (owner):** both databases dumped with pg_dump to `G:\My Drive\PMS-Backups` (`*_before_migration014_20261213-212557.dump`).
+**Migration 014:** applied by the owner to `property_mgmt` and `property_mgmt_test`.
+**Commit:** `9080a2b` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** all tests passed, including `smoke-password-history`; browser checks passed.
 
 ---
 
