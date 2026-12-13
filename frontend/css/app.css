@@ -1596,6 +1596,14 @@ table.data td {
   vertical-align: middle;
 }
 
+/* Compact table spacing (S6, Account > Display); phones keep their card layout */
+@media (min-width: 721px) {
+  [data-density="compact"] table.data th,
+  [data-density="compact"] table.data td {
+    padding: var(--space-1) var(--space-3);
+  }
+}
+
 table.data tr:last-child td {
   border-bottom: 0;
 }
@@ -1949,6 +1957,50 @@ dialog.dialog[open]::backdrop {
 
 .bar-1 {
   fill: var(--chart-1);
+}
+
+/* Donut (S3) */
+.donut-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.chart svg.donut {
+  width: 168px;
+  flex: none;
+}
+
+.donut-track,
+.donut-seg {
+  fill: none;
+  stroke-width: 18;
+}
+
+.donut-track {
+  stroke: var(--neutral-bg);
+}
+
+.donut-seg.seg-1 { stroke: var(--lagoon-1); }
+.donut-seg.seg-2 { stroke: var(--chart-1); }
+.donut-seg.seg-3 { stroke: var(--chart-3); }
+.donut-seg.seg-4 { stroke: var(--chart-4); }
+
+.chart .donut-value {
+  fill: var(--text);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.chart .donut-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.legend-stack {
+  flex-direction: column;
+  margin-top: 0;
 }
 
 .dot-1 {
@@ -2813,7 +2865,8 @@ a.stat-card.card-highlight:hover {
   }
 
   .dot,
-  .stackbar span {
+  .stackbar span,
+  .donut {
     forced-color-adjust: none;
   }
 
@@ -2985,6 +3038,22 @@ a.stat-card.card-highlight:hover {
 
 .check-row label {
   font-weight: 600;
+}
+
+.check-row label .field-hint {
+  display: block;
+  font-weight: 400;
+}
+
+.plain-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.plain-fieldset legend {
+  padding: 0;
+  font-weight: 700;
 }
 
 /* ---------- Layout helpers (P3) ----------

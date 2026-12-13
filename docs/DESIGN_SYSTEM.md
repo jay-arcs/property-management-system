@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Redesign extras S3 and S6 (2026-12-13): occupancy donut (section 8) and table spacing (section 12).
 Redesign Phase 5 (2026-12-13): dialogs, toasts, form errors, page error cards and empty states (section 13).
 Redesign Phase 4 (2026-12-13): module pages and print styles (sections 11, 12 and 12a).
 Redesign Phase 3 (2026-12-13): app shell and the seven dashboards (sections 5 and 8).
@@ -193,7 +194,7 @@ The helpers are at the end of `app.css`, so they win over component margins.
 Every role's dashboard (`frontend/js/pages/dashboard.js`) has the same order:
 1. **Welcome banner** (Midnight, `.welcome`): avatar, date, greeting (the page h1), the role's description, and the first three quick links as buttons.
 2. **Needs your attention**: one tinted alert row per item (red, amber or blue background, icon, link), most urgent first (`danger`, then `warn`, then `info`). An item appears only when its count is above zero. When nothing needs attention, a green "Nothing needs your attention right now" message is shown. Each row has a coloured edge and icon, and the tone is also said in words for screen readers ("Urgent", "To do", "For your information").
-3. **The role's sections**: number cards with a coloured icon tile (`icon`, `tile`; a warning or danger tone turns the tile amber or red; `highlight` puts one key total on the Midnight gradient), Lagoon charts (occupancy bar and the collected bars), and tables. Numbers count up once (visual only; screen readers get the final value; off for reduced motion). The Administrator sees one card per role with its avatar colour.
+3. **The role's sections**: number cards with a coloured icon tile (`icon`, `tile`; a warning or danger tone turns the tile amber or red; `highlight` puts one key total on the Midnight gradient), Lagoon charts (the collected bars; occupancy as a donut for the Property Manager and Property Owner, `donutChart({ label, segments, center, centerLabel })`, with the occupancy rate in the middle and a legend with counts and percentages; the Leasing Officer keeps the stacked bar), and tables. Numbers count up once (visual only; screen readers get the final value; off for reduced motion). The Administrator sees one card per role with its avatar colour.
 4. **Quick links**: the rest of the role's most used pages as tiles.
 
 Rules:
@@ -253,6 +254,8 @@ Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
 - On phones each filter field is full width and Apply and Reset share one row.
 - Look (Redesign Phase 4): the filter bar is a white card with Apply and Reset on the right; the pager is a white bar; tabs get a Lagoon underline that grows in (S4, off for reduced motion); notices lift on hover.
 - **Properties** show as cards instead of a table (`.prop-grid`, `.prop-card`): placeholder photo, type and status badges, name (the whole card opens the property), address, buildings, units and occupancy with a Lagoon bar (`.meter`, decorative; the text gives the value). Only fields the list API already returns.
+
+- **Table spacing (S6):** Account > Display offers Comfortable (default) or Compact. `setDensity()` saves it in this browser (`localStorage` key `haven.density`) and sets `data-density` on `<html>`; Compact reduces cell padding on screens wider than 720px only (phones keep the card layout).
 
 ## 12a. Print (Redesign Phase 4, S1)
 - `printButton(label, size)` opens the browser's print dialog. Used for: the lease summary (lease detail page), the bill and payment lists (Billing, "Print list") and the payment receipt (Payment details dialog, "Print receipt").

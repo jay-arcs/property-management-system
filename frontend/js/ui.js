@@ -125,6 +125,16 @@ export function loading(text) {
       h('div', { class: 'sk-rows' }, [1, 2, 3, 4, 5].map(() => sk('sk-row')))));
 }
 
+// Table spacing (S6): 'comfortable' or 'compact', saved in this browser
+const DENSITY_KEY = 'haven.density';
+export function getDensity() { try { return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable'; } catch { return 'comfortable'; } }
+export function setDensity(v) {
+  const d = v === 'compact' ? 'compact' : 'comfortable';
+  try { localStorage.setItem(DENSITY_KEY, d); } catch { /* storage unavailable: applies to this visit only */ }
+  document.documentElement.dataset.density = d;
+}
+document.documentElement.dataset.density = getDensity();
+
 // Opens the browser's print dialog (print styles hide the menus and buttons)
 export function printButton(label = 'Print', size) {
   return h('button', { type: 'button', class: `btn btn-secondary${size === 'sm' ? ' btn-sm' : ''}`, onClick: () => window.print() }, icon('printer', { size: 18 }), label);

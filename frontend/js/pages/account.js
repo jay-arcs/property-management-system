@@ -1,5 +1,5 @@
 import { get, post } from '../api.js';
-import { h, pageHeader, buildForm, toast, alertBox, formDialog, openDialog, fmtDate, nextId, stripSpaces, closeDialog } from '../ui.js';
+import { h, pageHeader, buildForm, toast, alertBox, formDialog, openDialog, fmtDate, nextId, stripSpaces, closeDialog, getDensity, setDensity, announce } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 import { qrBlock, recoveryCodesBlock } from '../mfaUi.js';
@@ -151,7 +151,24 @@ async function render(ctx) {
           h('div', null, h('dt', null, 'Email'), h('dd', null, ctx.user.email)),
           h('div', null, h('dt', null, 'Role'), h('dd', null, ctx.user.role)))),
       h('div', { class: 'card' }, h('h2', { class: 'section-title' }, 'Change password'), form.el)),
-    mfaSection);
+    mfaSection, displayCard());
+}
+
+// Display settings (S6): table spacing, saved in this browser only
+function displayCard() {
+  const current = getDensity();
+  const choice = (value, label, hint) => {
+    const id = nextId('density');
+    return h('div', { class: 'check-row' },
+      h('input', { id, type: 'radio', name: 'density', value, checked: current === value,
+        onChange: () => { setDensity(value); announce(`Table spacing set to ${label.toLowerCase()}.`); } }),
+      h('label', { for: id }, label, h('span', { class: 'field-hint' }, hint)));
+  };
+  return h('div', { class: 'card mt-4' }, h('h2', { class: 'section-title' }, 'Display'),
+    h('fieldset', { class: 'plain-fieldset' }, h('legend', null, 'Table spacing'),
+      choice('comfortable', 'Comfortable', 'More space between rows. Easier to read.'),
+      choice('compact', 'Compact', 'Less space between rows. More rows on screen.')),
+    h('p', { class: 'field-hint' }, 'Saved in this browser only.'));
 }
 
 export const routes = [{ path: '/account', title: 'Account', roles: null, render }];

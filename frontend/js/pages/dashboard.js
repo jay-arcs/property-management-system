@@ -1,6 +1,6 @@
 import { get, qs } from '../api.js';
 import { h, money, fmtDate, fmtDateTime, section, emptyState, dataTable, statusBadge, alertBox, monthLabel, avatar } from '../ui.js';
-import { stackedBar, barChart } from '../charts.js';
+import { stackedBar, barChart, donutChart } from '../charts.js';
 import { canAccess } from '../router.js';
 import { icon } from '../icons.js';
 
@@ -41,17 +41,19 @@ const stats = (user, items) => h('ul', { class: 'stat-grid' }, items.map((i) => 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'; };
 
-function unitsBlock(u) {
+function unitsBlock(u, donut = false) {
+  const segments = [
+    { label: 'Occupied', value: u.occupied, cls: 'seg-1' }, { label: 'Vacant', value: u.vacant, cls: 'seg-2' },
+    { label: 'Reserved', value: u.reserved, cls: 'seg-3' }, { label: 'Under maintenance', value: u.under_maintenance, cls: 'seg-4' }];
   return [stats(null, [
     { label: 'Total units', value: u.total, icon: 'door', tile: 'navy' },
     { label: 'Occupancy rate', value: `${u.occupancy_rate}%`, hint: `${u.occupied} of ${u.total} units occupied`, icon: 'chart', highlight: true },
     { label: 'Vacant units', value: u.vacant, icon: 'home', tile: 'blue' },
     { label: 'Reserved', value: u.reserved, icon: 'calendar', tile: 'violet' },
     { label: 'Under maintenance', value: u.under_maintenance, icon: 'wrench', tile: 'amber' }]),
-  h('div', { class: 'card mt-4' },
-    stackedBar({ label: 'Units by status', segments: [
-      { label: 'Occupied', value: u.occupied, cls: 'seg-1' }, { label: 'Vacant', value: u.vacant, cls: 'seg-2' },
-      { label: 'Reserved', value: u.reserved, cls: 'seg-3' }, { label: 'Under maintenance', value: u.under_maintenance, cls: 'seg-4' }] }))];
+  h('div', { class: 'card mt-4' }, donut && u.total
+    ? donutChart({ label: 'Units by status', segments, center: `${u.occupancy_rate}%`, centerLabel: 'occupied' })
+    : stackedBar({ label: 'Units by status', segments }))];
 }
 
 function collectionsBlock(rows) {
@@ -67,7 +69,7 @@ const VIEWS = {
   'Property Manager'(u, d) {
     if (!d.portfolio.properties) return [noProperties()];
     return [
-      section('Occupancy', ...unitsBlock(d.units)),
+      section('Occupancy', ...unitsBlock(d.units, true)),
       section('Leases and applications', stats(u, [
         { label: 'Active leases', value: d.leases.Active, href: '/leases', icon: 'file', tile: 'teal' },
         { label: 'Expiring soon', value: d.leases.expiring_soon, hint: 'Within the warning period', href: '/leases?expiring=true', tone: d.leases.expiring_soon ? 'warn' : null, icon: 'clock', tile: 'gray' },
@@ -106,7 +108,7 @@ const VIEWS = {
       section('Portfolio', stats(u, [
         { label: 'Properties', value: d.portfolio.properties, href: '/properties', icon: 'building', tile: 'violet' }, { label: 'Buildings', value: d.portfolio.buildings, icon: 'home', tile: 'navy' },
         { label: 'Active leases', value: d.leases.active, icon: 'file', tile: 'teal' }, { label: 'Leases expiring soon', value: d.leases.expiring_soon, tone: d.leases.expiring_soon ? 'warn' : null, icon: 'calendar', tile: 'gray' }])),
-      section('Occupancy', ...unitsBlock(d.units)),
+      section('Occupancy', ...unitsBlock(d.units, true)),
       section('Rent collection', stats(u, [{ label: 'Overdue rent', value: money(d.overdue_rent.outstanding), hint: plural(d.overdue_rent.count, 'bill'), tone: d.overdue_rent.count ? 'danger' : null, icon: 'receipt', tile: 'gray' }]),
         h('div', { class: 'mt-4' }, collectionsBlock(d.collections))),
     ];

@@ -516,5 +516,12 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Redesign extras S3 and S6 (2026-12-13)
+**Decision (owner):** build S3 and S6; do not build S7 (dark mode). S8 and S9 not requested (they need new API work).
+**Built:** S3: `donutChart()` in `charts.js`; the Property Manager and Property Owner dashboards show occupancy as a donut (rate in the middle, legend with counts and percentages), same data as before. S6: Account > Display, table spacing Comfortable or Compact, saved in this browser only; compact padding applies above 720px. Also fixed the redesign row in `MASTER_HANDOVER.md`. No API change.
+**Commit:** (by the owner)
+
+---
+
 ## Next
 Final checks and the demonstration.

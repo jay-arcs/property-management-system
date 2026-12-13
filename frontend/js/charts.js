@@ -10,6 +10,27 @@ export function stackedBar({ label, segments }) {
     h('ul', { class: 'legend' }, segments.map((s) => h('li', null, h('span', { class: `dot ${s.cls}`, 'aria-hidden': 'true' }), `${s.label}: `, h('strong', null, String(s.value))))));
 }
 
+// Donut (S3): segments of one total, with a value in the middle
+export function donutChart({ label, segments, center, centerLabel }) {
+  const total = segments.reduce((s, x) => s + x.value, 0);
+  const NS = 'http://www.w3.org/2000/svg', R = 52, C = 2 * Math.PI * R;
+  const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
+  const summary = `${label}: ` + segments.map((s) => `${s.value} ${s.label}`).join(', ');
+  const svg = el('svg', { viewBox: '0 0 140 140', class: 'donut', role: 'img', 'aria-label': summary });
+  svg.append(el('circle', { cx: 70, cy: 70, r: R, class: 'donut-track' }));
+  const shown = segments.filter((s) => s.value > 0), gap = shown.length > 1 ? 2 : 0;
+  let offset = 0;
+  for (const s of shown) {
+    const len = (s.value / total) * C;
+    svg.append(el('circle', { cx: 70, cy: 70, r: R, class: `donut-seg ${s.cls}`, 'stroke-dasharray': `${Math.max(len - gap, 0.5)} ${C}`, 'stroke-dashoffset': String(-offset), transform: 'rotate(-90 70 70)' }));
+    offset += len;
+  }
+  svg.append(el('text', { x: 70, y: 70, class: 'donut-value', 'text-anchor': 'middle' }, center), el('text', { x: 70, y: 88, class: 'donut-label', 'text-anchor': 'middle' }, centerLabel));
+  const pct = (v) => (total ? ` (${Math.round((v / total) * 100)}%)` : '');
+  return h('div', { class: 'chart donut-wrap' }, svg,
+    h('ul', { class: 'legend legend-stack' }, segments.map((s) => h('li', null, h('span', { class: `dot ${s.cls}`, 'aria-hidden': 'true' }), `${s.label}: `, h('strong', null, String(s.value)), pct(s.value)))));
+}
+
 // Grouped bars: categories on x, up to two series. Values are plain numbers.
 export function barChart({ title, categories, series, format = money }) {
   const W = 640, H = 270, L = 64, R = 12, T = 14, B = 34;
