@@ -28,15 +28,13 @@ Built with HTML, CSS and vanilla JavaScript (front end), Node.js with Express (b
    COMMENT ON DATABASE property_mgmt IS 'PMS_INSTANCE=main';
    ```
    The server refuses to start unless this comment is present.
-3. **Build the tables.** As `postgres`, run these files against `property_mgmt` in this order:
-   1. `database/schema.sql`
-   2. `database/roles.sql` (creates the `pms_app` login; change its password first)
-   3. `database/migrations/001_*.sql` to `013_*.sql`, in number order
+3. **Build the tables.** As `postgres`, run the combined file once on the new, empty database:
+   ```
+   psql -U postgres -d property_mgmt -v ON_ERROR_STOP=1 --single-transaction -f database/haven_full.sql
+   ```
+   It creates every table, rule and the `pms_app` login, in one transaction, and refuses to run on a database that already has tables. If `pms_app` is new, give it a password in psql with `\password pms_app` and put the same password in `.env`.
 
-   Example for one file:
-   ```
-   psql -U postgres -d property_mgmt -v ON_ERROR_STOP=1 --single-transaction -f database/schema.sql
-   ```
+   `haven_full.sql` is generated from `database/schema.sql`, `database/roles.sql` and `database/migrations/001` to `013` (in that order) by `node database/tools/build-full-sql.js`. Running those files one by one in the same order gives the same result.
 4. **Settings.** Copy `.env.example` to `.env` and fill in every value: database login, `SESSION_SECRET`, `MFA_ENCRYPTION_KEY` and the Gmail settings. The file explains how to generate each secret. `.env` is never committed to Git.
 5. **First accounts.** `node backend/db/create-initial-accounts.js` creates the starting accounts and emails each one a temporary password. Each user then sets a new password and enrolls in two-factor sign-in on their first visit.
 
@@ -68,7 +66,7 @@ Use `--only name1,name2` to run some tests only. The runner stops if the server 
 |---|---|
 | `backend/` | Express server: `routes/` (API), `services/`, `middleware/`, `validators/`, `config/`, `db/` |
 | `frontend/` | Web pages, CSS, JavaScript (`js/pages/` has one file per screen), images and fonts |
-| `database/` | `schema.sql`, `roles.sql`, `migrations/` (changes in order), `rollback/` (undo files for migrations 008 to 013), `tools/` |
+| `database/` | `haven_full.sql` (the whole database in one file), `schema.sql`, `roles.sql`, `migrations/` (changes in order), `rollback/` (undo files for migrations 008 to 013), `tools/` |
 | `tests/` | Unit tests, smoke tests and the test runner |
 | `docs/` | Project documents |
 

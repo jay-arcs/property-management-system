@@ -622,5 +622,20 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Combined SQL file (2026-12-13)
+**Request:** one SQL file that builds the whole database; plan approved with Claude's defaults. The migrations stay as the change history.
+**Built:**
+- `database/tools/build-full-sql.js`: joins `schema.sql`, `roles.sql` and migrations 001 to 013 (number order) into `database/haven_full.sql`, with a heading per part. Rerun it after adding a migration.
+- `database/haven_full.sql` (generated, 1,188 lines): runs in one transaction; a guard at the top stops it on any database that already has tables. It does not set the instance comment.
+- `database/roles.sql`: creates `pms_app` only if it is missing (no password in the file; an existing role and its password are not changed); `GRANT CONNECT` uses the current database name; the grants are unchanged.
+- `README.md`: setup step 3 uses the combined file.
+**Not changed:** app code, migrations, rollback files, both databases, `pms_app`.
+**Checked by Claude:** generator syntax; the file has all 15 parts in order, no own BEGIN/COMMIT and no password.
+**Check by the owner (2026-12-13):** scratch database `haven_check` built from the file (exit 0); second run stopped by the guard (exit 3, nothing changed); structure and lookup dumps of `haven_check` and `property_mgmt` taken; `haven_check` dropped.
+**Comparison by Claude:** the lookup tables (`roles`, `system_settings`) are identical. The structure is identical except one comment line inside the function `protect_leases()`: `property_mgmt` still has it from when migration 001 was first run; the comment was later removed from the migration file (comment cleanup commit). No difference in behaviour, so nothing was changed. The `\restrict` lines differ in every dump (random key added by pg_dump 18).
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.

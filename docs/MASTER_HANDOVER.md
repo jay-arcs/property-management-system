@@ -45,6 +45,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Each instance has its own `SESSION_SECRET` (checked at start). Since 2026-12-12 each also has its own `MFA_ENCRYPTION_KEY` (main got a new key before any account enrolled); the main key must be backed up with the main database.
 - Dropped on 2026-12-12 (owner's approval, backups in `G:\My Drive\PMS-Backups\before-final-reset`): `property_mgmt_demo` (the D1 demo copy) and `pms` (an old prototype schema).
 - Read-only guard check: `node database/tools/check-instance-guard.js`.
+- Whole database in one file: `database/haven_full.sql` (empty databases only). It is generated: after adding a migration run `node database/tools/build-full-sql.js` again.
 
 ## 3. Completed
 - 14 original modules, 7 roles, MFA (backend, screens, admin reset). MFA smoke test 103 passed / 0 failed (`docs/testing/mfa-test-record.md`).
