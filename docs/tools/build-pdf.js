@@ -111,7 +111,7 @@ table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 8
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 th { background: var(--navy-900); color: var(--white); text-align: left; padding: 5px 6px; font-weight: 600; }
-td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; overflow-wrap: anywhere; }
+td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; overflow-wrap: break-word; }
 tbody tr:nth-child(even) td { background: var(--row); }
 figure { margin: 10px 0 14px; text-align: center; break-inside: avoid; }
 figure img { max-width: 100%; max-height: 225mm; }
@@ -121,6 +121,7 @@ figure img { max-width: 100%; max-height: 225mm; }
 .wide p { margin: 4px 0 0; }
 td.nw { white-space: nowrap; }
 .keep { break-inside: avoid; }
+p:has(> strong:only-child) { break-after: avoid; }
 td:first-child code { white-space: nowrap; }
 table.dict td:nth-child(2), table.dict td:nth-child(3) { white-space: nowrap; }
 figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 4px; }

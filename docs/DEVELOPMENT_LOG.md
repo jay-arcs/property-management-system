@@ -692,5 +692,15 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Documents B and C, keeper and health check (2026-12-13)
+**Request:** final project deliverables B (Database) and C (System Administration), as Markdown and PDF; plan approved with Claude's defaults (cover with blanks; B first). For C, the missing service, log and monitoring parts were built first.
+**Document B:** `docs/2-database/DATABASE.md` and `DATABASE.pdf` (42 pages): architecture, 42 business rules, ERD (overview and 6 groups), relational schema and data dictionary generated from the live catalog, normalization, SQL scripts, backup evidence. Tools in `docs/tools/` (`db-catalog.js` read-only as `pms_app`, `diagrams-db.js`, `erd.js`, `svg.js`, `build-db-doc.js`, `build-pdf.js` with headless Edge). Commit `6d7cccd` (by the owner).
+**Keeper and health check:** `scripts/run-server.js` (starts the web server, logs to `logs/app-YYYY-MM-DD.log` for 30 days, restarts after a crash, gives up after 5 quick failures, logs a closed window), `scripts/exit-with-parent.js` (server stops with the keeper), `scripts/health-check.js` (read-only: web, database, service, disks, last backup, certificate, app log; `logs/monitor-YYYY-MM.log` for 12 months; `--report`), `scripts/ops-rules.js`, `tests/unit-ops.js` (30 checks, added to `run-all.js`), `logs/` in `.gitignore`. No change to `server.js`.
+**Owner setup (2026-12-13):** tasks "Haven web server" (at log on) and "Haven health check" (hourly) registered; crash test (server killed, restarted in 2 s), stop and start, health report OK. Hardening: PostgreSQL `listen_addresses = 'localhost'` (now 127.0.0.1 and ::1 only), built-in Administrator disabled, no sleep and no lid action on AC power. Backup taken before.
+**Document C:** `docs/3-sysadmin/SYSADMIN.md` and `SYSADMIN.pdf` (20 pages): architecture, network, specifications, OS configuration, user management, deployment, services, logs, backup, recovery, monitoring, updates, maintenance calendar, evidence; diagrams by `docs/tools/diagrams-sys.js`. Findings recorded there: `npm audit` 0 vulnerabilities; 3 minor package updates pending through the change procedure.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.
