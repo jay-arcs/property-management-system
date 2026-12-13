@@ -11,6 +11,7 @@ erDiagram
     TENANTS ||--o{ LEASES : signs
     UNITS ||--o{ LEASES : "leased under"
     LEASES ||--o{ LEASE_AMENDMENTS : "amended by"
+    LEASES |o--o{ LEASES : "renewed by"
     LEASES ||--o{ RENT_BILLS : generates
     LEASES ||--o{ UTILITY_BILLS : generates
     LEASES ||--o{ PAYMENTS : receives
@@ -72,6 +73,7 @@ erDiagram
         varchar status "Draft, Pending Approval, Active, Expired, Terminated, Cancelled (012)"
         timestamptz cancelled_at
         bigint cancelled_by FK
+        bigint renewal_of FK "the lease this one renews (013)"
     }
 
     LEASE_AMENDMENTS {

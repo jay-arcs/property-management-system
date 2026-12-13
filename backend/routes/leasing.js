@@ -478,13 +478,16 @@ const LEASE_SELECT = `
   SELECT l.lease_id, l.tenant_id, l.unit_id, l.application_id, l.start_date, l.end_date, l.monthly_rent, l.deposit,
          l.rent_due_day, l.status, l.prepared_by, l.approved_by, l.approved_at, l.terminated_at, l.termination_reason,
          l.cancelled_at, l.cancellation_reason, l.created_at, tu.full_name AS tenant_name, un.unit_number, b.name AS building,
+         l.renewal_of, (SELECT o.end_date FROM leases o WHERE o.lease_id = l.renewal_of) AS renewal_of_end,
+         rn.lease_id AS renewal_lease_id, rn.status AS renewal_status, rn.start_date AS renewal_start,
          p.property_id, p.name AS property, (l.end_date - CURRENT_DATE) AS days_left
   FROM leases l
   JOIN tenants t ON t.tenant_id = l.tenant_id
   JOIN users tu ON tu.user_id = t.user_id
   JOIN units un ON un.unit_id = l.unit_id
   JOIN buildings b ON b.building_id = un.building_id
-  JOIN properties p ON p.property_id = b.property_id`;
+  JOIN properties p ON p.property_id = b.property_id
+  LEFT JOIN leases rn ON rn.renewal_of = l.lease_id AND rn.status <> 'Cancelled'`;     // the open renewal, if any (at most one)
 
 async function loadVisibleLease(user, id) {
   const v = leaseVisibility(user, 2);
@@ -559,7 +562,7 @@ router.get('/leases/:id', requireRole(...LEASE_READERS), async (req, res, next) 
     const l = await loadVisibleLease(me(req), req.recordId);
     if (!l) return notFound(res);
     const history = await loadHistory(me(req), 'lease_id', req.recordId);
-    const out = { ...l, history };
+    const out = { ...l, history, can_renew: STAFF.includes(me(req).role) && l.status === 'Active' && !l.renewal_lease_id };
     if (me(req).role === 'Tenant') delete out.cancellation_reason;     // staff reasons stay internal
     else if (l.status === 'Draft') {
       // Shown on a draft that a manager sent back
@@ -632,6 +635,7 @@ router.put('/leases/:id', requireRole(...STAFF), async (req, res, next) => {
     const { values: v, errors } = validate(req.body, leaseRules);
     if (v.start_date && v.end_date && v.end_date <= v.start_date) errors.push('End date must be after the start date.');
     if (errors.length) return bad(res, errors);
+    if (l.renewal_of && v.start_date && v.start_date <= l.renewal_of_end) return bad(res, [`A renewal must start after the current lease ends (${l.renewal_of_end}).`]);
     if (await overlaps(pool, l.unit_id, v.start_date, v.end_date, req.recordId)) return res.status(409).json({ error: 'The unit already has an active or pending lease in that period.' });
     await withTx(async (c) => {
       const r = await c.query(
@@ -752,6 +756,47 @@ router.post('/leases/:id/cancel', requireRole(...STAFF), async (req, res, next) 
   } catch (e) { next(e); }
 });
 
+// P6: renew an Active lease as a new normal draft (same tenant and unit, starts after this lease ends)
+router.post('/leases/:id/renew', requireRole(...STAFF), async (req, res, next) => {
+  try {
+    const { values: v, errors } = validate(req.body, {
+      start_date: { type: 'date', required: true, label: 'Start date' },
+      end_date: { type: 'date', required: true, label: 'End date' },
+      monthly_rent: { type: 'money', label: 'Monthly rent' },
+      deposit: { type: 'money', label: 'Deposit' },
+      rent_due_day: { type: 'int', min: 1, max: 28, label: 'Rent due day' },
+    });
+    const l = await loadVisibleLease(me(req), req.recordId);
+    if (!l) return notFound(res);
+    if (l.status !== 'Active') return res.status(409).json({ error: 'Only active leases can be renewed.' });
+    if (l.renewal_lease_id) return res.status(409).json({ error: `This lease already has a renewal (${l.renewal_status.toLowerCase()}). Cancel that draft first to make a new one.` });
+    if (v.start_date && v.start_date <= l.end_date) errors.push(`The renewal must start after the current lease ends (${l.end_date}).`);
+    if (v.start_date && v.end_date && v.end_date <= v.start_date) errors.push('End date must be after the start date.');
+    if (errors.length) return bad(res, errors);
+    const unit = await loadVisibleUnit(me(req), l.unit_id);
+    if (!unit) return notFound(res);
+    if (unit.archived_at) return res.status(409).json({ error: 'That unit is archived.' });
+    if (await overlaps(pool, l.unit_id, v.start_date, v.end_date)) return res.status(409).json({ error: 'The unit already has an active or pending lease in that period.' });
+
+    const lease = await withTx(async (c) => {
+      // Lock the current lease: two renewals at the same moment wait for each other (the database also allows only one)
+      const cur = (await c.query('SELECT status, monthly_rent, deposit, rent_due_day FROM leases WHERE lease_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+      if (cur.status !== 'Active') throw httpErr(409, 'Only active leases can be renewed.');
+      if ((await c.query(`SELECT 1 FROM leases WHERE renewal_of = $1 AND status <> 'Cancelled'`, [req.recordId])).rowCount) throw httpErr(409, 'This lease already has a renewal.');
+      const r = await c.query(
+        `INSERT INTO leases (tenant_id, unit_id, start_date, end_date, monthly_rent, deposit, rent_due_day, prepared_by, renewal_of)
+         VALUES ($1,$2,$3,$4,COALESCE($5::numeric,$6::numeric),COALESCE($7::numeric,$8::numeric),COALESCE($9::smallint,$10::smallint),$11,$12)
+         RETURNING lease_id, status`,
+        [l.tenant_id, l.unit_id, v.start_date, v.end_date, v.monthly_rent, cur.monthly_rent, v.deposit, cur.deposit, v.rent_due_day, cur.rent_due_day, me(req).id, req.recordId]);
+      await addLeaseHistory(c, { leaseId: r.rows[0].lease_id, actorId: me(req).id, type: 'Drafted as a renewal', summary: 'The draft was prepared as a renewal of the current lease.' });
+      await addLeaseHistory(c, { leaseId: req.recordId, actorId: me(req).id, type: 'Renewal drafted', summary: `A renewal starting ${v.start_date} was drafted.` });
+      return r.rows[0];
+    });
+    await audit({ actorId: me(req).id, action: 'LEASE_RENEWAL_DRAFTED', entityType: 'lease', entityId: lease.lease_id, ip: req.ip, details: { renewal_of: req.recordId } });
+    res.status(201).json({ data: lease });
+  } catch (e) { next(e); }
+});
+
 // ===================== AMENDMENTS =====================
 router.get('/leases/:id/amendments', requireRole(...LEASE_READERS), async (req, res, next) => {
   try {
@@ -782,6 +827,9 @@ router.post('/leases/:id/amendments', requireRole(...STAFF), async (req, res, ne
     if (!l) return notFound(res);
     if (l.status !== 'Active') return res.status(409).json({ error: 'Only active leases can be amended.' });
     if (v.new_end_date && v.new_end_date <= l.start_date) return bad(res, ['New end date must be after the lease start date.']);
+    if (v.new_end_date && l.renewal_lease_id && v.new_end_date >= l.renewal_start) {
+      return res.status(409).json({ error: `This lease has a renewal starting ${l.renewal_start}. The new end date must be before that day.` });
+    }
     const r = await withTx(async (c) => {
       const x = await c.query(
         `INSERT INTO lease_amendments (lease_id, new_end_date, new_monthly_rent, reason, requested_by)

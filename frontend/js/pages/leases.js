@@ -16,6 +16,26 @@ const leaseFields = [
   { name: 'deposit', label: 'Security deposit (PHP)', type: 'number', min: 0, step: '0.01' },
   { name: 'rent_due_day', label: 'Rent due day of the month', type: 'number', min: 1, max: 28, hint: 'Between 1 and 28.' },
 ];
+// Date strings (YYYY-MM-DD) for the renewal form
+const toDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const isoOf = (d) => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = toDay(s); d.setUTCDate(d.getUTCDate() + n); return isoOf(d); };
+function addMonths(s, n) {
+  const d = toDay(s), day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return isoOf(d);
+}
+// Same term length as the current lease: whole months when it was whole months, otherwise the same number of days.
+function renewalDates(l) {
+  const start = addDays(l.end_date, 1);
+  const a = toDay(l.start_date), b = toDay(start);
+  const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
+  if (months > 0 && addMonths(l.start_date, months) === start) return { start_date: start, end_date: addDays(addMonths(start, months), -1) };
+  return { start_date: start, end_date: addDays(start, Math.round((toDay(l.end_date) - a) / 86400000)) };
+}
+const statusCell = (l) => (l.renewal_of ? h('span', { class: 'badge-group' }, statusBadge(l.status), h('span', { class: 'badge badge-info' }, 'Renewal')) : statusBadge(l.status));
 const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 // ---------------- list ----------------
@@ -39,8 +59,8 @@ async function renderList(ctx) {
       { label: 'Property', render: (l) => `${l.property}, ${l.building}` },
       { label: 'Term', render: (l) => `${fmtDate(l.start_date)} – ${fmtDate(l.end_date)}` },
       { label: 'Monthly rent', align: 'end', render: (l) => money(l.monthly_rent) },
-      { label: 'Status', render: (l) => statusBadge(l.status) },
-      { label: 'Time left', render: (l) => (l.status === 'Active' ? `${l.days_left} days` : null) },
+      { label: 'Status', render: statusCell },
+      { label: 'Time left', render: (l) => (l.status !== 'Active' ? null : l.renewal_lease_id ? h('span', { class: 'badge-group' }, `${l.days_left} days`, h('span', { class: 'badge badge-neutral' }, 'Renewal drafted')) : `${l.days_left} days`) },
     ], rows: res.data })
     : listEmpty({ filtered, total: res.total, path: '/leases', query: q, noun,
         title: 'No leases yet', text: showTenant ? 'Leases will appear here once they are created.' : 'Your lease will appear here once the leasing office prepares it.' });
@@ -92,6 +112,8 @@ async function renderDetail(ctx) {
     notes.push(alertBox('warn', h('p', null, h('strong', null, 'Returned for changes'), ` by ${l.returned.by || 'a property manager'} on ${fmtDateTime(l.returned.at)}.`),
       l.returned.reason ? h('p', null, `Reason: ${l.returned.reason}`) : null, h('p', null, 'Edit the draft, then submit it again.')));
   }
+  if (l.renewal_of) notes.push(alertBox('info', 'This lease is a renewal of ', h('a', { href: `#/leases/${l.renewal_of}` }, `the lease ending ${fmtDate(l.renewal_of_end)}`), '.'));
+  if (l.renewal_lease_id) notes.push(alertBox('info', 'Renewal: ', h('a', { href: `#/leases/${l.renewal_lease_id}` }, `${l.renewal_status}, starting ${fmtDate(l.renewal_start)}`), '.'));
   if (l.status === 'Cancelled') notes.push(alertBox('info', `This draft lease was cancelled on ${fmtDateTime(l.cancelled_at)}. It is kept for your records and cannot be changed.`));
   if (l.status === 'Pending Approval' && staff) {
     if (isMgr && !iPrepared) {
@@ -103,6 +125,7 @@ async function renderDetail(ctx) {
     else notes.push(alertBox('info', 'This lease is waiting for a property manager to approve it.'));
   }
   if (staff && l.status === 'Active') {
+    if (l.can_renew) actions.push(actionButton({ label: 'Renew lease', icon: 'plus', kind: 'primary', onClick: () => renewLease(ctx, l) }));
     actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => requestAmendment(ctx, l) }, 'Request amendment'));
     if (isMgr) actions.push(h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => terminate(ctx, l) }, 'Terminate lease'));
   }
@@ -160,7 +183,7 @@ async function renderDetail(ctx) {
       ], rows: contracts.data }) : h('p', { class: 'muted' }, 'No contract documents yet. Uploaded versions are kept permanently.')) : null;
 
   return h('div', null,
-    pageHeader({ title: `Lease for unit ${l.unit_number}`, description: `${l.property}${role !== 'Tenant' ? ' · ' + l.tenant_name : ''}`, actions, status: statusBadge(l.status),
+    pageHeader({ title: `Lease for unit ${l.unit_number}`, description: `${l.property}${role !== 'Tenant' ? ' · ' + l.tenant_name : ''}`, actions, status: statusCell(l),
       back: { href: listHref('/leases'), label: 'Back to leases' },
       breadcrumbs: [{ label: 'Leases', href: listHref('/leases') }, { label: `Unit ${l.unit_number}` }] }),
     notes, info, h('div', { class: 'mt-8' }, amendSection), contractSection ? h('div', { class: 'mt-8' }, contractSection) : null,
@@ -171,6 +194,13 @@ async function renderDetail(ctx) {
 function editLease(ctx, l) {
   formDialog({ title: 'Edit draft lease', fields: leaseFields, initial: l,
     onSubmit: async (v) => { await put(`/api/leases/${l.lease_id}`, v); toast('Draft updated.'); ctx.reload(); } });
+}
+function renewLease(ctx, l) {
+  formDialog({ title: 'Renew this lease', submitLabel: 'Create renewal draft',
+    intro: `Creates a new draft lease for the same tenant and unit, starting after this lease ends on ${fmtDate(l.end_date)}. It then goes through the usual approval.`,
+    fields: leaseFields.map((f) => (f.name === 'start_date' ? { ...f, min: addDays(l.end_date, 1) } : f)),
+    initial: { ...renewalDates(l), monthly_rent: l.monthly_rent, deposit: l.deposit, rent_due_day: l.rent_due_day },
+    onSubmit: async (v) => { const r = await post(`/api/leases/${l.lease_id}/renew`, v); toast('Renewal draft created.'); go(`/leases/${r.data.lease_id}`); } });
 }
 function returnLease(ctx, l) {
   formDialog({ title: 'Return this lease for changes?', submitLabel: 'Return for changes',
@@ -193,7 +223,8 @@ function decideAmendment(ctx, a, kind) {
 }
 function terminate(ctx, l) {
   formDialog({ title: 'Terminate this lease?', submitLabel: 'Terminate lease', danger: true,
-    intro: 'The lease record is kept for your history. The unit becomes vacant. This cannot be undone.',
+    intro: 'The lease record is kept for your history. The unit becomes vacant. This cannot be undone.'
+      + (l.renewal_lease_id ? ` This lease has a renewal (${l.renewal_status.toLowerCase()}) that is not changed: cancel or review it separately.` : ''),
     fields: [{ name: 'reason', label: 'Reason', type: 'textarea', required: true, maxlength: 1000 }],
     onSubmit: async (v) => { await post(`/api/leases/${l.lease_id}/terminate`, v); toast('Lease terminated.'); ctx.reload(); } });
 }

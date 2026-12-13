@@ -568,7 +568,23 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 - `backend/routes/leasing.js`: `POST /leases/:id/return`, `POST /leases/:id/cancel`, `POST /amendments/:id/reject`, `POST /amendments/:id/cancel`; amendment list returns a status and the decision; lease detail returns its history and the latest return note; lease events written to `record_history`; an application whose only lease was cancelled can be used again. `dashboard.js`: approved applications with only a cancelled lease count as waiting for a lease. `contracts.js`: no upload to a cancelled lease.
 - `frontend/js/pages/leases.js`: Return for changes, Cancel draft, Reject and Cancel request buttons, return note on the draft, Decision column, Activity history section, Cancelled filter.
 - `tests/smoke-p5.js` added to `run-all.js`.
-**Checked by Claude:** syntax of all changed files. The migration and the tests need the owner (postgres and the demo password).
+**Checked by Claude:** syntax of all changed files.
+**Backups (owner):** `property_mgmt` and `property_mgmt_test` dumped with pg_dump to `G:\My Drive\PMS-Backups` (`*_before_migration012_*.dump`).
+**Migration 012:** applied by the owner to `property_mgmt` and `property_mgmt_test`.
+**Commit:** `c7c987c` (by the owner)
+**Test result (owner-reported):** all tests passed, including `smoke-p5`.
+
+---
+
+## P6: lease renewal as a normal draft (2026-12-13)
+**Request:** P6 lease renewal. Plan approved by the owner with Claude's defaults: migration 013 with a `renewal_of` link; only Active leases can be renewed; no Notices message when a renewal is approved. Floors on units and owner-created properties stay after the deadline.
+**Built:**
+- `database/migrations/013_lease_renewal.sql` (and `database/rollback/013_rollback_lease_renewal.sql`): `leases.renewal_of`, unique index for one open renewal per lease, trigger `check_lease_renewal` (same tenant and unit, starts after the current lease ends, link never changes).
+- `backend/routes/leasing.js`: `POST /leases/:id/renew` (defaults: current rent, deposit and due day); lease list and details return the link both ways and `can_renew`; a renewal draft cannot be edited to start before the current lease ends; amendments cannot reach the renewal start. `backend/services/noticeJobs.js`: no expiry notice once an Active renewal exists.
+- `frontend/js/pages/leases.js`: Renew lease button and form (start the day after the current end, same term length), "Renewal" tag in the list, "Renewal drafted" tag in Time left, links between the two leases, warning in the Terminate dialog.
+- `tests/smoke-p6.js` added to `run-all.js`.
+**Changed from the plan:** the billing check was left out of the test, because generating bills for a month also bills the other leases the accountant can see. Billing needed no change: it already bills each lease only inside its own dates.
+**Checked by Claude:** syntax of all changed files; the renewal date logic on four sample terms (whole months, month end, half year, 100 days).
 **Commit:** pending (owner)
 
 ---
