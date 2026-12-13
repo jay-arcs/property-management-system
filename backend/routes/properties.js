@@ -111,6 +111,7 @@ router.get('/properties', requireRole(...READERS), async (req, res, next) => {
             WHERE b.property_id = p.property_id)::int AS units,
          (SELECT COUNT(*) FROM v_unit_occupancy o JOIN buildings b ON b.building_id = o.building_id
             WHERE b.property_id = p.property_id AND o.effective_status = 'Occupied')::int AS occupied_units,
+         (SELECT ph.photo_id FROM property_photos ph WHERE ph.property_id = p.property_id AND ph.is_cover AND ph.removed_at IS NULL) AS cover_photo_id,
          COUNT(*) OVER()::int AS total
        FROM properties p WHERE ${where.join(' AND ')}
        ORDER BY p.name LIMIT $${params.length - 1} OFFSET $${params.length}`, params);

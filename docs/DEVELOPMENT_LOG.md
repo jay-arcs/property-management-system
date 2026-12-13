@@ -529,5 +529,18 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## S8: property photo gallery (2026-12-13)
+**Decisions (owner, the recommended options):** only the property's assigned Property Manager adds, changes and removes photos; everyone who can already see the property (Administrator, Owner, assigned Manager, Leasing Officer and Accountant) can see them; tenants and applicants do not; at most 10 photos per property, 5 MB each, JPEG, PNG or WebP; location data is removed from JPEGs.
+**Built:**
+- Migration `011_property_photos.sql` (rollback `011_rollback_property_photos.sql`): table `property_photos`, one cover per property (unique index), photos are hidden (`removed_at`, `removed_by`), never deleted (trigger), file details never change; `pms_app` gets SELECT, INSERT, UPDATE.
+- `backend/routes/photos.js`: upload (type checked by the file's bytes, 5 MB, limit 10, not on archived properties), list, image (inline, `nosniff`, SHA-256 check, only for users who can see the property), PUT caption, cover or order, POST remove. Audit: PHOTO_UPLOADED, PHOTO_UPDATED, PHOTO_REMOVED, PHOTO_INTEGRITY_FAILURE, ACCESS_DENIED.
+- `backend/services/imageMeta.js`: removes EXIF (GPS), XMP, IPTC and comments from JPEGs, keeps only the rotation.
+- `GET /api/properties` adds `cover_photo_id` (the only change to an existing route).
+- Front end: Photos section, viewer, upload and caption dialogs, cover on cards (`properties.js`, `app.css`).
+- Tests: `unit-image-meta` and `smoke-photos`, added to `run-all.js`; `property_photos` added to `database/tools/reset_data.sql`. Removed photos' files stay in `uploads/properties/`.
+**Commit:** (by the owner)
+
+---
+
 ## Next
 Final checks and the demonstration.

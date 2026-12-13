@@ -1,9 +1,9 @@
 const { spawn } = require('child_process');
 const path = require('path');
 
-const UNIT = ['unit-mfa', 'unit-mfa-flow', 'unit-instance'];                      // no server and no password needed
+const UNIT = ['unit-mfa', 'unit-mfa-flow', 'unit-instance', 'unit-image-meta'];                      // no server and no password needed
 const SMOKE = ['admin', 'applications', 'complaints', 'contracts', 'finance', 'leasing', 'maintenance', 'ops', 'p2',
-               'permissions', 'properties', 'property-access', 'registration', 'e2e'];
+               'permissions', 'photos', 'properties', 'property-access', 'registration', 'e2e'];
 
 const args = process.argv.slice(2);
 const password = args[0] && !args[0].startsWith('--') ? args[0] : null;

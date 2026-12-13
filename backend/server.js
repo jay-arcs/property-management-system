@@ -76,6 +76,7 @@ const pool = require('./db/pool');
   app.use('/api', require('./routes/admin'));
   app.use('/api', require('./routes/dashboard'));
   app.use('/api', require('./routes/contracts'));
+  app.use('/api', require('./routes/photos'));
 
   app.use(express.static(path.join(__dirname, '..', 'frontend')));
   app.use(notFound);

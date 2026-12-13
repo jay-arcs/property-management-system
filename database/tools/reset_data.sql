@@ -3,7 +3,7 @@ DO $$
 DECLARE
   data_tables text[] := ARRAY['audit_logs', 'buildings', 'complaint_responses', 'complaints', 'contracts', 'inspections',
     'lease_amendments', 'leases', 'maintenance_assignments', 'maintenance_notes', 'maintenance_requests', 'mfa_recovery_codes',
-    'notice_recipients', 'notices', 'payment_allocations', 'payments', 'properties', 'property_staff', 'record_history',
+    'notice_recipients', 'notices', 'payment_allocations', 'payments', 'properties', 'property_photos', 'property_staff', 'record_history',
     'rent_bills', 'rental_applications', 'session', 'tenant_registrations', 'tenants', 'units', 'users', 'utility_bills'];
   kept text[] := ARRAY['roles', 'system_settings'];
   marker text := shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database');

@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Property photos S8 (2026-12-13): gallery on the property page and cover photos on property cards (section 11).
 Redesign extras S3 and S6 (2026-12-13): occupancy donut (section 8) and table spacing (section 12).
 Redesign Phase 5 (2026-12-13): dialogs, toasts, form errors, page error cards and empty states (section 13).
 Redesign Phase 4 (2026-12-13): module pages and print styles (sections 11, 12 and 12a).
@@ -228,6 +229,12 @@ Rules:
 ## 10. Not part of the design system
 - Dark mode (decided: not in P3).
 - Automatic browser testing (decided: left out in Phase 4).
+
+## 11a. Property photos (S8)
+- **Property page:** "Photos" section after the summary card. Thumbnails (`.photo-grid`) open a large view in a dialog (`.photo-view`) with Previous, Next, the arrow keys and "Photo 3 of 7". The cover shows a "Cover" badge; the summary card shows the cover instead of the placeholder.
+- **Managing:** only the assigned Property Manager (not on archived properties) sees "Add photo" and each photo's "⋯" menu: Set as cover, Move earlier, Move later, Edit caption, Remove (confirm, danger). Up to 10 photos; JPEG, PNG or WebP up to 5 MB.
+- **Property cards** show the cover photo (`cover_photo_id` from the list API) or the placeholder.
+- **Alt text:** the caption, or "Photo N of <property>". Card images are decorative (`alt=""`) because the card names the property.
 
 ## 11. Detail pages (Phase 4)
 Every detail page uses the same order. Each module still shows only the fields that matter for it.

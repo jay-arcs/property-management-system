@@ -2819,6 +2819,7 @@ a.stat-card.card-highlight:hover {
   .quick-link:hover,
   .prop-card:hover,
   .notice:hover,
+  .photo-thumb:hover,
   .btn:active {
     transform: none !important;
   }
@@ -3262,6 +3263,95 @@ a.stat-card.card-highlight:hover {
   height: 100%;
   border-radius: inherit;
   background: var(--grad-lagoon-bar);
+}
+
+/* S8: property photo gallery */
+.photo-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-4);
+}
+
+.photo-item {
+  position: relative;
+}
+
+.photo-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--placeholder-bg);
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.photo-thumb:hover {
+  transform: var(--lift);
+  box-shadow: var(--shadow-raised);
+}
+
+.photo-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.photo-cover {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  pointer-events: none;
+}
+
+.photo-menu {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+.photo-menu .icon-btn-bordered {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.photo-caption {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Large view in a dialog */
+.photo-view {
+  margin: 0;
+}
+
+.photo-view-img {
+  display: block;
+  width: 100%;
+  max-height: 65vh;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--navy-900);
+}
+
+.photo-view figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.photo-view-caption {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* Redesign Phase 5: page error card (not found, access denied, failed load) */

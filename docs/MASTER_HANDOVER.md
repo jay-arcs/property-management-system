@@ -29,7 +29,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Phase 5 Delivery 4, 2026-12-11: MFA on for all seven roles (option A); `.env` has `MFA_REQUIRED=true` and `ENFORCE_PASSWORD_CHANGE=true`; `run-all --mfa` all 17 tests passed and all seven roles signed in with the authenticator app in the browser (owner-reported). Commit `0341058`, pushed by the owner.
 - Demo accounts are enrolled in MFA. Their keys are in `tests/.mfa-secrets.json` (ignored by Git) and in the owner's authenticator app; recovery codes are kept by the owner in a password manager.
 - Database separation D1, 2026-12-11: test database `property_mgmt_test` and demo database `property_mgmt_demo` created; `property_mgmt` frozen and unchanged (fingerprints before and after match). `run-all --mfa` against the test instance: all 18 tests passed (978 checks); session isolation 11 passed / 0 failed; demo browser checks for all eight demo accounts passed (owner-reported). Commit `afe2da1`, pushed by the owner.
-- Migrations applied to `property_mgmt` (and therefore to its copy `property_mgmt_test`): 001 to 010. `property_mgmt_demo` was built from the repository files (`schema.sql` and migrations 001 to 010). Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
+- Migrations applied to `property_mgmt` (and therefore to its copy `property_mgmt_test`): 001 to 010. Migration 011 (property photos, S8) written 2026-12-13, to be applied by the owner to both databases. `property_mgmt_demo` was built from the repository files (`schema.sql` and migrations 001 to 010). Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
 ## 2a. Databases and instances (from 2026-12-12)
 | | Main | Test |
@@ -90,7 +90,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | Final T5 | Remove files no longer needed (seed data, one-off D1/T1 tools, outdated reports, old local backups) | Done 2026-12-12 (`c15cb04`) |
 | Final T6 | Design with photos: landing, sign-in and register panels, empty states, property placeholder; `docs/IMAGE_CREDITS.md` | Done 2026-12-12 (`c15cb04`) |
 | Maint per property | Administrator assigns maintenance staff to properties; managers assign jobs and inspections only to that property's maintenance staff | Done 2026-12-13 (`8dc75aa`) |
-| Redesign 1 to 5 | Visual redesign (navy and teal gradients), design only, five phases | Done: Phase 1 `6397545`, Phase 2 `b7ca45c`, Phase 3 `55e2021`, Phase 4 `c29a959`, Phase 5 `646ad2d`. Extras S3 and S6 done (`a31ff6f`); S7 (dark mode) not planned. S9 (top bar search) not wanted by the professor; S8 photo gallery waits for the owner's decisions |
+| Redesign 1 to 5 | Visual redesign (navy and teal gradients), design only, five phases | Done: Phase 1 `6397545`, Phase 2 `b7ca45c`, Phase 3 `55e2021`, Phase 4 `c29a959`, Phase 5 `646ad2d`. Extras S3 and S6 done (`a31ff6f`); S7 (dark mode) not planned. S9 (top bar search) not wanted by the professor. S8 photo gallery built 2026-12-13 (migration 011) |
 
 ## 6a. Notes for the next steps
 - Rule for new statuses: allowed transitions and permissions must be written down before coding.

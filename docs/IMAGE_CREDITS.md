@@ -19,3 +19,6 @@ Downloaded on 2026-12-12 through Unsplash's image service, already cropped, resi
 | File | Font | License | Source |
 |---|---|---|---|
 | `frontend/assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2` | Plus Jakarta Sans (variable, Latin) | SIL Open Font License 1.1 (`frontend/assets/fonts/OFL.txt`) | Fontsource package `@fontsource-variable/plus-jakarta-sans` 5.3.1 (https://github.com/tokotype/PlusJakartaSans) |
+
+## Property photos (S8)
+Photos uploaded by property managers are user content. They are stored in `uploads/properties/` (outside the web folder, not in Git) and are not shipped with the project, so they need no credit here.

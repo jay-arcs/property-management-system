@@ -18,6 +18,8 @@ erDiagram
     RENT_BILLS ||--o{ PAYMENT_ALLOCATIONS : "settled by"
     UTILITY_BILLS ||--o{ PAYMENT_ALLOCATIONS : "settled by"
     LEASES ||--o{ CONTRACTS : "documented by"
+    PROPERTIES ||--o{ PROPERTY_PHOTOS : "shown in"
+    USERS ||--o{ PROPERTY_PHOTOS : uploads
     UNITS ||--o{ MAINTENANCE_REQUESTS : has
     MAINTENANCE_REQUESTS ||--o{ MAINTENANCE_ASSIGNMENTS : "assigned via"
     USERS ||--o{ MAINTENANCE_ASSIGNMENTS : "performs"
@@ -101,5 +103,16 @@ erDiagram
         bigint assignment_id PK
         bigint request_id FK
         bigint staff_user_id FK
+    }
+
+    PROPERTY_PHOTOS {
+        bigint photo_id PK
+        bigint property_id FK
+        varchar stored_filename UK
+        varchar mime_type
+        boolean is_cover
+        int sort_order
+        bigint uploaded_by FK
+        timestamptz removed_at
     }
 ```

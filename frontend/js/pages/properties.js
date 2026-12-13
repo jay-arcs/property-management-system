@@ -1,13 +1,15 @@
-import { get, getAll, post, put, qs } from '../api.js';
+import { get, getAll, post, put, qs, ApiError } from '../api.js';
 import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, toast, money, fmtDate, section, listHref, rememberList,
-  opts, actionButton, runAction, textBlock, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
+  opts, actionButton, runAction, textBlock, filterBar, isFiltered, resultsCount, listEmpty, openDialog, moreMenu, closeDialog, nextId } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
 
 const READERS = ['Administrator', 'Property Owner', 'Property Manager', 'Leasing Officer', 'Accountant'];
 const PROPERTY_TYPES = ['Apartment', 'Condominium', 'Commercial', 'Mixed-Use'];
 const UNIT_TYPES = ['Studio', '1BR', '2BR', '3BR', 'Commercial', 'Other'];
-const PLACEHOLDER = 'assets/images/property-placeholder.svg';      // property photos are not stored yet
+const PLACEHOLDER = 'assets/images/property-placeholder.svg';      // shown when a property has no photo
+const photoSrc = (id) => `/api/property-photos/${id}`;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const isManager = (u) => u.role === 'Property Manager';
 const isAdmin = (u) => u.role === 'Administrator';   // adds and archives properties, sets owners (decision P1b)
 
@@ -61,7 +63,7 @@ function propertyCards(rows) {
   return h('ul', { class: 'prop-grid', 'aria-label': 'Properties' }, rows.map((p) => {
     const pct = p.units ? Math.round((p.occupied_units / p.units) * 100) : 0;
     return h('li', { class: 'prop-card' },
-      h('img', { class: 'prop-card-img', src: PLACEHOLDER, width: '400', height: '250', alt: '', loading: 'lazy' }),
+      h('img', { class: 'prop-card-img', src: p.cover_photo_id ? photoSrc(p.cover_photo_id) : PLACEHOLDER, width: '400', height: '250', alt: '', loading: 'lazy' }),
       h('div', { class: 'prop-card-body' },
         h('div', { class: 'prop-card-tags' }, h('span', { class: 'badge badge-neutral' }, p.property_type), p.archived_at ? statusBadge('Archived') : statusBadge('Active')),
         h('h2', { class: 'prop-card-title' }, h('a', { href: `#/properties/${p.property_id}` }, p.name)),
@@ -96,7 +98,8 @@ export async function addPropertyDialog(onCreated) {
 // ---------------- detail ----------------
 async function renderDetail(ctx) {
   const id = ctx.params.id;
-  const [{ data: p }, { data: buildings }] = await Promise.all([get(`/api/properties/${id}`), get(`/api/properties/${id}/buildings`)]);
+  const [{ data: p }, { data: buildings }, photoRes] = await Promise.all([get(`/api/properties/${id}`), get(`/api/properties/${id}/buildings`), get(`/api/properties/${id}/photos`)]);
+  const photos = photoRes.data, cover = photos.find((ph) => ph.is_cover);
   const unitLists = await Promise.all(buildings.map((b) => get(`/api/buildings/${b.building_id}/units`)));
   // CHANGED in P2: the manager and the Administrator also see archived units (the manager can restore them).
   const showArchived = isManager(ctx.user) || isAdmin(ctx.user);
@@ -112,8 +115,8 @@ async function renderDetail(ctx) {
 
   const info = h('div', { class: 'card card-summary prop-overview' },
     h('figure', { class: 'prop-figure' },
-      h('img', { src: PLACEHOLDER, width: '800', height: '500', alt: '' }),
-      h('figcaption', null, 'No photo yet')),
+      h('img', { src: cover ? photoSrc(cover.photo_id) : PLACEHOLDER, width: '800', height: '500', alt: cover ? photoAlt(p, photos, cover) : '' }),
+      h('figcaption', null, cover ? (cover.caption || 'Cover photo') : 'No photo yet')),
     h('div', null, h('dl', { class: 'kv' },
     h('div', null, h('dt', null, 'Type'), h('dd', null, p.property_type)),
     h('div', null, h('dt', null, 'Address'), h('dd', null, `${p.address_line}, ${p.city}`)),
@@ -130,6 +133,7 @@ async function renderDetail(ctx) {
       back: { href: listHref('/properties'), label: 'Back to properties' },
       breadcrumbs: [{ label: 'Properties', href: listHref('/properties') }, { label: p.name }] }),
     info,
+    photoSection(ctx, p, photos, photoRes.max || 10, canEdit),
     h('div', { class: 'section mt-8' },
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Buildings and units'),
         canEdit && buildings.length ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onClick: () => addBuilding(ctx, p) }, icon('plus', { size: 16 }), 'Add building') : null),
@@ -173,6 +177,90 @@ function buildingCard(ctx, p, b, units, canEdit) {
 }
 
 const saved = (ctx, msg) => { toast(msg); ctx.reload(); };
+
+// ---------------- photos (S8) ----------------
+const photoAlt = (p, photos, ph) => ph.caption || `Photo ${photos.indexOf(ph) + 1} of ${p.name}`;
+
+function photoSection(ctx, p, photos, max, canEdit) {
+  const addBtn = (primary) => h('button', { type: 'button', class: `btn ${primary ? 'btn-primary' : 'btn-secondary btn-sm'}`, onClick: () => addPhoto(ctx, p) },
+    icon('plus', { size: primary ? 18 : 16 }), 'Add photo');
+  const canAdd = canEdit && photos.length < max;
+  const body = photos.length ? h('ul', { class: 'photo-grid' }, photos.map((ph, i) => h('li', { class: 'photo-item' },
+      h('button', { type: 'button', class: 'photo-thumb', 'aria-label': `Open ${photoAlt(p, photos, ph)}`, onClick: () => viewPhotos(p, photos, i) },
+        h('img', { src: photoSrc(ph.photo_id), width: '320', height: '240', alt: '', loading: 'lazy' })),
+      ph.is_cover ? h('span', { class: 'badge badge-success photo-cover' }, 'Cover') : null,
+      ph.caption ? h('p', { class: 'photo-caption' }, ph.caption) : null,
+      canEdit ? h('div', { class: 'photo-menu' }, moreMenu([
+        ph.is_cover ? null : h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => updatePhoto(ctx, ph, { cover: true }, 'Cover photo changed.') }, 'Set as cover'),
+        i > 0 ? h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => updatePhoto(ctx, ph, { move: 'earlier' }, 'Photo moved.') }, 'Move earlier') : null,
+        i < photos.length - 1 ? h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => updatePhoto(ctx, ph, { move: 'later' }, 'Photo moved.') }, 'Move later') : null,
+        h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => editCaption(ctx, ph) }, 'Edit caption'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-danger', onClick: () => removePhoto(ctx, p, photos, ph) }, 'Remove'),
+      ].filter(Boolean), `Photo actions for ${photoAlt(p, photos, ph)}`)) : null)))
+    : emptyState({ title: 'No photos yet', image: false,
+        text: canEdit ? `Add up to ${max} photos. The first one becomes the cover.` : 'Photos will appear here once the property manager adds them.',
+        action: canEdit && !p.archived_at ? addBtn(true) : null });
+  return h('div', { class: 'section mt-8' },
+    h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Photos'),
+      canEdit && photos.length ? h('span', { class: 'muted' }, `${photos.length} of ${max} photos`) : null,
+      canAdd && photos.length ? addBtn(false) : null),
+    body);
+}
+
+// Large view with Previous / Next (and the arrow keys)
+function viewPhotos(p, photos, start) {
+  let i = start;
+  const img = h('img', { class: 'photo-view-img', alt: '' });
+  const cap = h('p', { class: 'photo-view-caption' });
+  const count = h('p', { class: 'muted', 'aria-live': 'polite' });
+  const show = () => {
+    const ph = photos[i];
+    img.src = photoSrc(ph.photo_id); img.alt = photoAlt(p, photos, ph);
+    cap.textContent = ph.caption || ''; cap.hidden = !ph.caption;
+    count.textContent = `Photo ${i + 1} of ${photos.length}`;
+  };
+  const step = (d) => { i = (i + d + photos.length) % photos.length; show(); };
+  const many = photos.length > 1;
+  const dlg = openDialog({ title: `${p.name} photos`, wide: true,
+    content: h('figure', { class: 'photo-view' }, img, h('figcaption', null, cap, count)),
+    actions: [
+      many ? h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => step(-1) }, icon('chevronL', { size: 18 }), 'Previous') : null,
+      many ? h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => step(1) }, 'Next', icon('chevronR', { size: 18 })) : null,
+      h('button', { type: 'button', class: 'btn btn-primary', onClick: closeDialog }, 'Close'),
+    ].filter(Boolean) });
+  dlg.addEventListener('keydown', (e) => {
+    if (!many || e.target.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  });
+  show();
+}
+
+function addPhoto(ctx, p) {
+  formDialog({ title: 'Add photo', submitLabel: 'Upload photo',
+    fields: [
+      { name: 'file', label: 'Photo', type: 'file', required: true, accept: 'image/jpeg,image/png,image/webp',
+        hint: 'JPEG, PNG or WebP, up to 5 MB. Location data is removed from JPEG photos.' },
+      { name: 'caption', label: 'Caption', maxlength: 150, hint: 'Optional. Describes the photo for people who cannot see it.' },
+    ],
+    onSubmit: async (v) => {
+      if (v.file.size > MAX_PHOTO_BYTES) throw new ApiError(400, 'That photo is larger than 5 MB.');
+      const fd = new FormData();
+      if (v.caption) fd.append('caption', v.caption);
+      fd.append('file', v.file);
+      await post(`/api/properties/${p.property_id}/photos`, fd); saved(ctx, 'Photo added.');
+    } });
+}
+function editCaption(ctx, ph) {
+  formDialog({ title: 'Edit caption', initial: { caption: ph.caption || '' },
+    fields: [{ name: 'caption', label: 'Caption', maxlength: 150, hint: 'Leave empty to remove the caption.' }],
+    onSubmit: async (v) => { await put(`/api/property-photos/${ph.photo_id}`, { caption: v.caption }); saved(ctx, 'Caption saved.'); } });
+}
+const updatePhoto = (ctx, ph, body, msg) => runAction(() => put(`/api/property-photos/${ph.photo_id}`, body), msg, ctx.reload);
+async function removePhoto(ctx, p, photos, ph) {
+  if (!(await confirmDialog({ title: 'Remove this photo?', message: `"${photoAlt(p, photos, ph)}" will no longer be shown. The record is kept for the history.${ph.is_cover ? ' The next photo becomes the cover.' : ''}`,
+    confirmLabel: 'Remove photo', danger: true }))) return;
+  await runAction(() => post(`/api/property-photos/${ph.photo_id}/remove`), 'Photo removed.', ctx.reload);
+}
 
 function editProperty(ctx, p) {
   formDialog({ title: 'Edit property', fields: propertyFields, initial: p,
