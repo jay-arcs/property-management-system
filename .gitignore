@@ -10,3 +10,4 @@ backups/
 tests/.mfa-secrets.json
 mail-outbox-test/
 certs/
+logs/
