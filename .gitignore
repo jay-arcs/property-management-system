@@ -9,3 +9,4 @@ backups/
 *.log
 tests/.mfa-secrets.json
 mail-outbox-test/
+certs/

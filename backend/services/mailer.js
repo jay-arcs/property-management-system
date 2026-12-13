@@ -57,7 +57,7 @@ const REASONS = {
 };
 
 function sendTempPassword({ to, fullName, password, reason }) {
-  const url = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`;
+  const url = process.env.APP_URL || `${process.env.HTTPS_CERT ? 'https' : 'http'}://localhost:${process.env.PORT || 3000}`;
   const text = [
     `Hello ${fullName},`,
     '',

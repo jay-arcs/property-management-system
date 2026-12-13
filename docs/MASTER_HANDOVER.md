@@ -128,7 +128,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 - Property Owners see lease details (approved; keep scoped to own properties).
 - Inspection activity history is stored in the insert-only `record_history` (P2); completed findings are still protected by application code only.
 - `listen_addresses = '*'` in PostgreSQL (localhost-only rules in `pg_hba.conf` protect it); consider `localhost`, needs a service restart.
-- No HTTPS yet.
+- HTTPS (2026-12-13): the main instance runs only over HTTPS (`https://localhost:3000`) with a local certificate from `node scripts/make-cert.js` (`certs/`, not in Git); `.env` has `HTTPS_CERT` and `HTTPS_KEY`. The test instance stays on HTTP unless the same two settings are given (see README). A real deployment puts a reverse proxy with a public certificate in front and sets `NODE_ENV=production` (then HSTS is sent).
 - Temporary passwords are emailed (Final T3): Gmail with an App Password (`EMAIL_USER`, `EMAIL_APP_PASSWORD`, `EMAIL_FROM_NAME` in `.env`). The account change is committed only after Gmail accepts the email; a failure rolls it back and writes `EMAIL_SEND_FAILED` (no secret). The test instance uses `EMAIL_MODE=outbox` (`mail-outbox-test/`, refused on main); tests read it with `takeTempPassword` from `tests/helpers.js`.
 - Lease 146 (Draft, Tina, unit 101, Example Property) was created during the Phase 5 browser check B1 (allowed, because Tina has the Pending application 35 for that unit). It holds unit 101 and blocks archiving Example Property; since P5 it can be cancelled with Cancel draft (test database only).
 - Demo data: Tomas (tenant2) has an Active lease on unit 102 (lease 13). Tests must not assume he has no lease.

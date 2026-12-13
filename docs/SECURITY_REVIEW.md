@@ -26,7 +26,7 @@ Severity:
 | L-7 | Low | Audit writes are best-effort: a failed write is only printed to the console | Record |
 | L-8 | Low | The same accountant can record and reverse a payment (no second person) | Record |
 | C-1 | Cleanup | `/api/admin/ping`, `backend/server.old.js`, unreachable complaints block in `operations.js` | Removed (Delivery 2) |
-| D-1 | Deployment | No HTTPS; cookie `secure` only when `NODE_ENV=production` | Document |
+| D-1 | Deployment | No HTTPS; cookie `secure` only when `NODE_ENV=production` | Fixed 2026-12-13: local HTTPS, main instance refuses to start without it, cookie `Secure` whenever HTTPS is on |
 
 No High findings. No SQL injection, cross-site scripting, path traversal or CSRF gap was found.
 

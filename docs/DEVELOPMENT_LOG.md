@@ -637,5 +637,23 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Local HTTPS (2026-12-13)
+**Request:** the final project rules require HTTPS ("Browser → HTTPS → Web application"); plan approved with Claude's defaults. No database change; MFA files not touched.
+**Built:**
+- `scripts/make-cert.js`: makes `certs/localhost.pem`, `certs/localhost-key.pem` and `certs/haven-local-ca.pem` with the openssl that comes with Git; refuses to replace existing files without `--force`; checks the result before writing. `certs/` added to `.gitignore`.
+- `backend/config/https.js`: reads `HTTPS_CERT` and `HTTPS_KEY`; refuses only one of them, missing files, a key that does not match, an unreadable or expired certificate; warns 30 days before expiry. The main instance refuses to start without HTTPS, unless `NODE_ENV=production` (a reverse proxy does HTTPS there).
+- `backend/server.js`: HTTPS server on the same port when HTTPS is on; session cookie `Secure` when HTTPS is on; HSTS only in production; the start line shows the https address.
+- `backend/services/mailer.js`: the sign-in link in the temporary-password email uses https when HTTPS is on.
+- `.env.example`, `.env.test.example`: the two new settings. README: certificate, trusting the CA, HTTPS test run.
+- New `tests/unit-https.js` (12 checks, throwaway certificates, one real HTTPS round trip), added to `run-all.js`.
+**Changed from the plan:** instead of one self-signed certificate, a small local certificate authority signs the localhost certificate. Browsers handle a trusted CA plus a server certificate more reliably than a self-signed server certificate. The CA is limited to `localhost` and `127.0.0.1` (name constraints) and its private key is deleted right after signing, so even when trusted it cannot be used for any other site.
+**Checked by Claude:** syntax of all changed files; `unit-https` 12/0; `unit-instance` 31/0; certificate made, `openssl verify` OK, SAN `localhost` and `127.0.0.1`, key ignored by Git, second run refused without `--force`; a scratch server with the same helmet, session and HTTPS setup and the real certificate: 200 over https, no HSTS header, cookie flags HttpOnly, Secure, SameSite; plain http refused.
+**Check by the owner (2026-12-13):** `.env` settings added, local CA trusted, server on `https://localhost:3000`, sign-in with MFA, upload, cookie `Secure`, no HSTS header, plain http does not open, refusal with a missing certificate: all passed. No padlock is shown (see the note below).
+**Test result (owner-reported):** full run over HTTPS (`BASE=https://localhost:3100`): all 24 tests passed (1,158 checks), including `unit-https` 12/0.
+**Note:** Chrome (from version 117) and recent Edge no longer show a padlock for secure sites; they show a "site settings" icon, and the page info says "Connection is secure". A warning ("Not secure") would mean the CA is not trusted.
+**Commit:** by the owner | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.

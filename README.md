@@ -36,13 +36,24 @@ Built with HTML, CSS and vanilla JavaScript (front end), Node.js with Express (b
 
    `haven_full.sql` is generated from `database/schema.sql`, `database/roles.sql` and `database/migrations/001` to `013` (in that order) by `node database/tools/build-full-sql.js`. Running those files one by one in the same order gives the same result.
 4. **Settings.** Copy `.env.example` to `.env` and fill in every value: database login, `SESSION_SECRET`, `MFA_ENCRYPTION_KEY` and the Gmail settings. The file explains how to generate each secret. `.env` is never committed to Git.
-5. **First accounts.** `node backend/db/create-initial-accounts.js` creates the starting accounts and emails each one a temporary password. Each user then sets a new password and enrolls in two-factor sign-in on their first visit.
+5. **HTTPS certificate.** The main instance only runs over HTTPS. Make a local certificate once:
+   ```
+   node scripts/make-cert.js
+   ```
+   It writes `certs/localhost.pem`, `certs/localhost-key.pem` and `certs/haven-local-ca.pem` (never committed). A small local certificate authority, limited to `localhost` and `127.0.0.1`, signs the certificate; its private key is deleted straight away. `.env` points to the files with `HTTPS_CERT` and `HTTPS_KEY`.
+
+   To get the padlock instead of a browser warning, trust the local CA for your Windows user (Chrome and Edge use this store):
+   ```
+   Import-Certificate -FilePath certs\haven-local-ca.pem -CertStoreLocation Cert:\CurrentUser\Root
+   ```
+   The certificate is valid for 825 days. To replace it, run `node scripts/make-cert.js --force` and trust the new CA.
+6. **First accounts.** `node backend/db/create-initial-accounts.js` creates the starting accounts and emails each one a temporary password. Each user then sets a new password and enrolls in two-factor sign-in on their first visit.
 
 ## Running
 ```
 npm start
 ```
-Then open http://localhost:3000.
+Then open https://localhost:3000. Plain `http://` does not work: the server speaks HTTPS only. Session cookies are marked `Secure`, so the browser sends them only over HTTPS. HSTS is sent only with `NODE_ENV=production` (on localhost it would affect every other local site).
 
 ## Tests
 The automated tests run against a separate test copy of the system, never against the real database:
@@ -61,6 +72,12 @@ node tests/run-all.js <test password> --mfa
 ```
 Use `--only name1,name2` to run some tests only. The runner stops if the server it reaches is not the test instance.
 
+The test instance uses plain HTTP unless HTTPS is turned on for it. To run the tests over HTTPS, start the test server with the certificate and point the tests at it:
+```
+$env:HTTPS_CERT="./certs/localhost.pem"; $env:HTTPS_KEY="./certs/localhost-key.pem"; npm run start:test     (plus the raised limits above)
+$env:BASE="https://localhost:3100"; $env:NODE_EXTRA_CA_CERTS="$PWD\certs\haven-local-ca.pem"; node tests/run-all.js <test password> --mfa
+```
+
 ## Project layout
 | Folder | Contents |
 |---|---|
@@ -68,7 +85,8 @@ Use `--only name1,name2` to run some tests only. The runner stops if the server 
 | `frontend/` | Web pages, CSS, JavaScript (`js/pages/` has one file per screen), images and fonts |
 | `database/` | `haven_full.sql` (the whole database in one file), `schema.sql`, `roles.sql`, `migrations/` (changes in order), `rollback/` (undo files for migrations 008 to 013), `tools/` |
 | `tests/` | Unit tests, smoke tests and the test runner |
+| `scripts/` | `make-cert.js` (local HTTPS certificate) |
 | `docs/` | Project documents |
 
 ## Folders that are not in Git
-`node_modules/`, `.env`, `.env.test`, `uploads/`, `uploads-test/`, `mail-outbox-test/` and `tests/.mfa-secrets.json` are listed in `.gitignore`. They hold settings, secrets or files that users uploaded.
+`node_modules/`, `.env`, `.env.test`, `uploads/`, `uploads-test/`, `mail-outbox-test/`, `certs/` and `tests/.mfa-secrets.json` are listed in `.gitignore`. They hold settings, secrets or files that users uploaded.

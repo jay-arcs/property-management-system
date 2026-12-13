@@ -2,7 +2,7 @@
 
 Status: **planned, postponed by the project owner**. Nothing in this file exists in the application today. The current system keeps its existing authentication and the temporary-password mechanism.
 
-**Owner decision, 2026-12-13:** FR-1 to FR-3, the FR-5 items that are still open, FR-6 and plan P6b (floors on units, owner-created properties) are **dropped** for this project. L-2 was done by the owner (`LOGIN_RATE_MAX` back to 20). HTTPS is **kept**: local HTTPS will be added because the final project rules require it.
+**Owner decision, 2026-12-13:** FR-1 to FR-3, the FR-5 items that are still open, FR-6 and plan P6b (floors on units, owner-created properties) are **dropped** for this project. L-2 was done by the owner (`LOGIN_RATE_MAX` back to 20). HTTPS is **kept** because the final project rules require it: local HTTPS was added on 2026-12-13 (see DEVELOPMENT_LOG).
 
 ## FR-1. Email notifications for tenant registration (dropped 2026-12-13)
 

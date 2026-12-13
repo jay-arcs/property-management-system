@@ -15,6 +15,10 @@ const refuse = (errors) => {
 const settings = guard.checkSettings(process.env, { root: env.ROOT, requested: env.requested });
 if (!settings.ok) refuse(settings.errors);
 
+const tls = require('./config/https').loadHttps(process.env, { root: env.ROOT, instance: settings.name });
+if (!tls.ok) refuse(tls.errors);
+for (const w of tls.warnings) console.warn('WARNING: ' + w);
+
 const pool = require('./db/pool');
 
 (async () => {
@@ -39,7 +43,8 @@ const pool = require('./db/pool');
   const isProd = process.env.NODE_ENV === 'production';
   if (isProd) app.set('trust proxy', 1); // needed behind an HTTPS reverse proxy
 
-  app.use(helmet());
+  // HSTS only in production: on localhost it would force HTTPS on every localhost site for a year
+  app.use(helmet(isProd ? {} : { strictTransportSecurity: false }));
   app.use(express.json({ limit: '100kb' }));
 
   app.use(session({
@@ -52,7 +57,7 @@ const pool = require('./db/pool');
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: isProd,
+      secure: isProd || tls.enabled,           // cookie is sent over HTTPS only
       maxAge: Number(process.env.SESSION_MINUTES || 30) * 60 * 1000,
     },
   }));
@@ -83,8 +88,9 @@ const pool = require('./db/pool');
   app.use(errorHandler);
 
   const port = settings.instance.port;
-  app.listen(port, () => {
-    console.log(`PMS (${settings.name} instance, database ${dbCheck.db}) running on http://localhost:${port}`);
+  const server = tls.enabled ? require('https').createServer(tls.options, app) : require('http').createServer(app);
+  server.listen(port, () => {
+    console.log(`PMS (${settings.name} instance, database ${dbCheck.db}) running on ${tls.enabled ? 'https' : 'http'}://localhost:${port}`);
     require('./services/leaseJobs').startLeaseJobs();
   });
 })().catch((e) => { console.error('PMS NOT STARTED:', e); process.exit(1); });
