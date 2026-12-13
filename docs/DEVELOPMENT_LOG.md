@@ -608,5 +608,19 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Cleanup before the documentation (2026-12-13)
+**Request:** the owner approved the cleanup list and asked for a README. No database change, no app code change.
+**Removed:** the empty `backend/controllers/` folder (never used, not in Git).
+**Renamed tests** (plan names replaced by what they test; older entries in this log keep the old names): `smoke-p2.js` → `smoke-tenants-archive.js`, `smoke-p5.js` → `smoke-lease-return-cancel.js`, `smoke-p6.js` → `smoke-lease-renewal.js`; `run-all.js` updated.
+**Fixed:** `package.json` (`main` now `backend/server.js`, description added, the placeholder `test` script removed).
+**Added:** `README.md` (what Haven is, setup, running, tests, project layout).
+**Recorded:** the owner's 2026-12-13 decisions in `FUTURE_REQUIREMENTS.md` (FR-1 to FR-3, open FR-5 items, FR-6 and P6b dropped; HTTPS kept).
+**Kept as they are:** `uploads-test/` and `mail-outbox-test/` (used by the test instance, ignored by Git).
+**Checked by Claude:** syntax of the runner and the three renamed tests; `package.json` parses.
+**Commit:** (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** (waiting)
+
+---
+
 ## Next
 Final checks and the demonstration.

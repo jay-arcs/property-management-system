@@ -2,7 +2,9 @@
 
 Status: **planned, postponed by the project owner**. Nothing in this file exists in the application today. The current system keeps its existing authentication and the temporary-password mechanism.
 
-## FR-1. Email notifications for tenant registration
+**Owner decision, 2026-12-13:** FR-1 to FR-3, the FR-5 items that are still open, FR-6 and plan P6b (floors on units, owner-created properties) are **dropped** for this project. L-2 was done by the owner (`LOGIN_RATE_MAX` back to 20). HTTPS is **kept**: local HTTPS will be added because the final project rules require it.
+
+## FR-1. Email notifications for tenant registration (dropped 2026-12-13)
 
 Planned workflow:
 1. Applicant submits a registration. The applicant receives an email with the registration reference number.
@@ -15,7 +17,7 @@ Rules:
 - Emails contain the minimum needed: reference number, status, and (for approval) the setup link.
 - Sending must not block or fail the approval: if an email cannot be sent, the registration still completes and the failure is logged, with a "resend" action for the administrator.
 
-## FR-2. One-time password setup link (replaces the temporary password)
+## FR-2. One-time password setup link (replaces the temporary password) (dropped 2026-12-13)
 
 Recommended design:
 1. On approval, create the account with a random unusable password hash and `must_change_password = TRUE`.
@@ -28,7 +30,7 @@ Recommended design:
 
 The same mechanism can later serve password reset for existing users, replacing the "administrator reads a temporary password to the user" step.
 
-## FR-3. Sending email
+## FR-3. Sending email (dropped 2026-12-13)
 
 Options, in order of recommendation for a real deployment:
 1. A transactional email service or the organization's mail server over SMTP (SPF/DKIM configured on the sending domain).
@@ -46,6 +48,7 @@ Requirements for any option:
 - Email address verification before a registration is accepted (the administrator review currently serves as the check).
 
 ## FR-5. Found during Phase 4 (2026-12-10)
+Items marked done were built; every other FR-5 item was dropped on 2026-12-13.
 Phase 4 was front-end polish only, so these were recorded, not built. Each needs a plan approved first.
 
 ### Gaps found in testing
@@ -68,7 +71,7 @@ Done 2026-12-13: Leases by property (not for tenants), Maintenance by unit (Prop
 - **Reports:** the Overdue bills section lists every overdue bill whatever the period (the screen says so). A period filter needs backend work.
 - **Pager text** "Page x of y (n results)" repeats part of the new results line. It can be shortened once every list shows the results line.
 
-## FR-6. Low security findings (Phase 5 security review, 2026-12-10)
+## FR-6. Low security findings (Phase 5 security review, 2026-12-10) (dropped 2026-12-13, except L-2: done)
 Recorded, not fixed (owner decision: only High and Medium findings are fixed in Phase 5). Details, files and suggested fixes: `SECURITY_REVIEW.md` section 3.
 - **L-1:** changing your own password does not sign out your other sessions.
 - **L-2:** `LOGIN_RATE_MAX` is raised to 200 in `.env` for the tests; set it back to about 20 for the demo and any deployment.

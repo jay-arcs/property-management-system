@@ -1,4 +1,4 @@
-// P5: lease return and cancel draft, amendment reject and cancel (migration 012).
+// Plan P5: lease return and cancel draft, amendment reject and cancel (migration 012).
 const { client, check, summary, iso } = require('./helpers');
 
 (async () => {

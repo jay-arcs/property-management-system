@@ -1,12 +1,11 @@
 {
   "name": "property-rental-system",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Haven: property rental and management system (Node.js, Express, PostgreSQL)",
+  "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
-    "start:test": "node backend/server.js --instance=test",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start:test": "node backend/server.js --instance=test"
   },
   "keywords": [],
   "author": "",

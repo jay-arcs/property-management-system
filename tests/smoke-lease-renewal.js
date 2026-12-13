@@ -1,4 +1,4 @@
-// P6: lease renewal as a normal draft (migration 013).
+// Plan P6: lease renewal as a normal draft (migration 013).
 const { client, check, summary, iso } = require('./helpers');
 
 (async () => {

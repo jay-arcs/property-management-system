@@ -1,3 +1,4 @@
+// Tenants page, archive and restore, held units, inspection reschedule, one-tenant notices, billing search (plan P2).
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {
