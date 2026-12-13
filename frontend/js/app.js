@@ -1,5 +1,5 @@
 import { get, post, setCsrf } from './api.js';
-import { h, toast, announce, loading, errorCard, clearListMemory, listHref, avatar } from './ui.js';
+import { h, toast, announce, loading, errorCard, clearListMemory, listHref, avatar, confirmDialog } from './ui.js';
 import { icon } from './icons.js';
 import { register, match, parseHash, go, canAccess, allRoutes } from './router.js';
 import { renderLogin } from './pages/login.js';
@@ -94,13 +94,18 @@ function buildShell() {
       h('div', { class: 'who-text' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email),
         h('span', { class: 'badge badge-neutral who-role' }, state.user.role))),
     h('a', { href: '#/account' }, icon('user', { size: 18 }), 'Account and password'),
-    h('button', { type: 'button', onClick: logout }, icon('logout', { size: 18 }), 'Sign out'));
+    h('button', { type: 'button', onClick: () => confirmSignOut() }, icon('logout', { size: 18 }), 'Sign out'));
   const menu = h('div', { class: 'user-menu' }, userBtn, panel);
   const closeMenu = (refocus) => { panel.hidden = true; userBtn.setAttribute('aria-expanded', 'false'); if (refocus) userBtn.focus(); };
   userBtn.addEventListener('click', () => { const open = panel.hidden; panel.hidden = !open; userBtn.setAttribute('aria-expanded', String(open)); });
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(false); });
   panel.addEventListener('click', (e) => { if (e.target.closest('a,button')) closeMenu(false); });
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); closeMenu(true); } });
+  // Ask before signing out (an expired session still signs out without asking)
+  async function confirmSignOut() {
+    const ok = await confirmDialog({ title: 'Sign out?', message: 'You will need your password and authenticator code to sign in again.', confirmLabel: 'Sign out' });
+    if (ok) logout(); else userBtn.focus();
+  }
 
   const main = h('main', { id: 'main', tabindex: '-1' });
   const root = h('div', { class: 'shell', id: 'shell', 'data-collapsed': store.get('haven.collapsed') === 'true' ? 'true' : 'false', 'data-nav-open': 'false' },

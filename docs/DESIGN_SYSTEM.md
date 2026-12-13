@@ -2,6 +2,7 @@
 
 The shared look and building blocks of the Haven front end (P3, 2026-12-10). Read this before you add or restyle a screen.
 Phase 4 (page-by-page polish, 2026-12-10) applied these rules to every module screen and added the shared page patterns in sections 11 to 13. Later phases follow them.
+Sign-out confirmation and Haven calendar (2026-12-13, professor's suggestions): sections 5 and 12b.
 Property photos S8 (2026-12-13): gallery on the property page and cover photos on property cards (section 11).
 Redesign extras S3 and S6 (2026-12-13): occupancy donut (section 8) and table spacing (section 12).
 Redesign Phase 5 (2026-12-13): dialogs, toasts, form errors, page error cards and empty states (section 13).
@@ -168,6 +169,7 @@ The helpers are at the end of `app.css`, so they win over component margins.
 - Who sees an item is still decided only by the route's `roles` (`canAccess`). A group is shown only when the role has at least one item in it.
 - Collapsed sidebar: group headings are hidden visually (they still label the lists for screen readers) and a thin line separates the groups. On phones the menu is a drawer with headings shown.
 - The account menu shows the user's avatar (colour by role), name, email and role.
+- **Sign out** asks first (`confirmDialog`: "Sign out?", Cancel and Sign out); Cancel returns focus to the account button. An expired session signs out without asking.
 - Look (Redesign Phase 3): sidebar on `--grad-sidebar` (a subtle Midnight); the current page uses Teal Glow with `--on-glow` text; white top bar with the notification bell (Amber count) and the account menu.
 
 **Adding a page:** add the route with `roles` and, if it belongs in the menu, `nav: { label, icon, group }`. Use an icon that exists in `icons.js`. If it is a list with detail pages, call `rememberList` and add the path to `LIST_PATHS` in `ui.js`.
@@ -263,6 +265,12 @@ Order: header, tabs if any (`tabNav`), filter bar, results line, table, pager.
 - **Properties** show as cards instead of a table (`.prop-grid`, `.prop-card`): placeholder photo, type and status badges, name (the whole card opens the property), address, buildings, units and occupancy with a Lagoon bar (`.meter`, decorative; the text gives the value). Only fields the list API already returns.
 
 - **Table spacing (S6):** Account > Display offers Comfortable (default) or Compact. `setDensity()` saves it in this browser (`localStorage` key `haven.density`) and sets `data-density` on `<html>`; Compact reduces cell padding on screens wider than 720px only (phones keep the card layout).
+
+## 12b. Date and month fields: Haven calendar
+- `buildForm` (`type: 'date'` or `'month'`) and `filterBar` (`kind: 'date'`) wrap the field with `datePicker(input)`: the field still accepts typing; the browser's own calendar icon is hidden (Chrome, Edge, Safari; Firefox keeps its small icon) and a 44px calendar button opens the Haven calendar (popover).
+- Calendar: the field's name on top; previous and next buttons, month and year lists; a 7-column grid (Sunday first); today has a teal ring; the chosen day uses Teal Glow with `--on-glow` text; days outside the field's `min` and `max` are struck through and cannot be chosen; Today and Clear at the bottom. Month fields show a 12-month grid.
+- Keyboard: arrows move by day and week (month fields: by month and row), Page Up and Page Down by month (with Shift, by year), Home and End to the week's ends, Enter picks, Esc closes and returns focus to the button. Screen readers hear the full date ("Monday, 15 March 2027, today").
+- The value format (`YYYY-MM-DD`, `YYYY-MM`), `min`/`max` and every check are unchanged; picking a date fires `input` and `change` like typing. Phones: the calendar is full width.
 
 ## 12a. Print (Redesign Phase 4, S1)
 - `printButton(label, size)` opens the browser's print dialog. Used for: the lease summary (lease detail page), the bill and payment lists (Billing, "Print list") and the payment receipt (Payment details dialog, "Print receipt").

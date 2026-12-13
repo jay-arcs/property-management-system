@@ -207,6 +207,141 @@ export function historyList(items, { emptyText, tenantView = false, labels = {},
       `${labels[k] || k}: ${formatValue(k, ch.from)} → ${formatValue(k, ch.to)}`))) : null)));
 }
 
+// ---------- Haven calendar: a calendar button beside every date and month field ----------
+const MONTH_NAMES = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocaleDateString('en-PH', { month: 'long' }));
+const WEEK = Array.from({ length: 7 }, (_, d) => new Date(2023, 0, 1 + d));     // 1 Jan 2023 was a Sunday
+const pad2 = (n) => String(n).padStart(2, '0');
+const isoDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const isoMonth = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+const parseDay = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+const parseMonth = (v) => { const m = /^(\d{4})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, 1) : null; };
+const longDay = (d) => d.toLocaleDateString('en-PH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+// Same day in another month, kept inside that month (31 Jan + 1 month = 28 Feb)
+const addMonths = (d, n) => { const t = new Date(d.getFullYear(), d.getMonth() + n, 1); return new Date(t.getFullYear(), t.getMonth(), Math.min(d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); };
+
+export function datePicker(input) {
+  const monthMode = input.type === 'month';
+  const key = monthMode ? isoMonth : isoDay, parse = monthMode ? parseMonth : parseDay;
+  const id = nextId('cal');
+  const btn = h('button', { type: 'button', class: 'icon-btn date-btn', popovertarget: id, 'aria-label': monthMode ? 'Choose month' : 'Choose date' }, icon('calendar', { size: 20 }));
+  const panel = h('div', { class: 'cal-panel', id, popover: 'auto', role: 'dialog', 'aria-label': monthMode ? 'Choose a month' : 'Choose a date' });
+  const wrap = h('div', { class: 'date-wrap' }, input, btn, panel);
+  let focus = null;
+
+  const inRange = (d) => { const k = key(d); return (!input.min || k >= input.min) && (!input.max || k <= input.max); };
+  const clamp = (d) => { if (input.min && key(d) < input.min) return parse(input.min) || d; if (input.max && key(d) > input.max) return parse(input.max) || d; return d; };
+  const label = () => (input.labels && input.labels[0] ? input.labels[0].textContent.replace(/\*|\(required\)/g, '').trim() : '');
+
+  function choose(d) {
+    if (d && !inRange(d)) return;
+    input.value = d ? key(d) : '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    panel.hidePopover();
+    btn.focus();
+  }
+
+  function yearOptions() {
+    const now = new Date().getFullYear();
+    const lo = Math.min(input.min ? +input.min.slice(0, 4) : now - 100, focus.getFullYear());
+    const hi = Math.max(input.max ? +input.max.slice(0, 4) : now + 10, focus.getFullYear());
+    const out = [];
+    for (let y = hi; y >= lo; y--) out.push(h('option', { value: y }, String(y)));
+    return out;
+  }
+
+  // keep: a selector to refocus after the panel is rebuilt (the month and year controls)
+  function render(moveFocus, keep) {
+    const today = new Date(), selected = parse(input.value);
+    const navBtn = (lbl, ic, delta) => h('button', { type: 'button', class: 'icon-btn cal-nav', 'aria-label': lbl, onClick: () => { focus = monthMode ? new Date(focus.getFullYear() + delta, focus.getMonth(), 1) : addMonths(focus, delta); render(false, `[aria-label="${lbl}"]`); } }, icon(ic, { size: 18 }));
+    const yearSel = h('select', { class: 'cal-select', 'aria-label': 'Year', value: String(focus.getFullYear()),
+      onChange: (e) => { focus = monthMode ? new Date(+e.target.value, focus.getMonth(), 1) : addMonths(focus, (+e.target.value - focus.getFullYear()) * 12); render(false, 'select[aria-label="Year"]'); } }, yearOptions());
+    const head = monthMode
+      ? h('div', { class: 'cal-head' }, navBtn('Previous year', 'chevronL', -1), yearSel, navBtn('Next year', 'chevronR', 1))
+      : h('div', { class: 'cal-head' }, navBtn('Previous month', 'chevronL', -1),
+          h('select', { class: 'cal-select', 'aria-label': 'Month', value: String(focus.getMonth()),
+            onChange: (e) => { focus = addMonths(focus, +e.target.value - focus.getMonth()); render(false, 'select[aria-label="Month"]'); } }, MONTH_NAMES.map((m, i) => h('option', { value: i }, m))),
+          yearSel, navBtn('Next month', 'chevronR', 1));
+
+    let body;
+    if (monthMode) {
+      body = h('div', { class: 'cal-months', role: 'group', 'aria-label': `Months of ${focus.getFullYear()}` }, MONTH_NAMES.map((m, i) => {
+        const d = new Date(focus.getFullYear(), i, 1), ok = inRange(d);
+        const isSel = selected && key(selected) === key(d), isNow = key(today) === key(d);
+        return h('button', { type: 'button', class: 'cal-cell cal-month', 'data-key': key(d), tabindex: i === focus.getMonth() ? '0' : '-1',
+          'aria-pressed': isSel ? 'true' : 'false', 'aria-current': isNow ? 'date' : null, 'aria-disabled': ok ? null : 'true',
+          'aria-label': `${m} ${focus.getFullYear()}${isNow ? ', this month' : ''}${ok ? '' : ', not available'}`, onClick: () => choose(d) }, m.slice(0, 3));
+      }));
+    } else {
+      const first = new Date(focus.getFullYear(), focus.getMonth(), 1);
+      const start = addDays(first, -first.getDay());
+      const days = new Date(focus.getFullYear(), focus.getMonth() + 1, 0).getDate();
+      const weeks = Math.ceil((first.getDay() + days) / 7);
+      body = h('table', { class: 'cal-grid', role: 'grid', 'aria-label': `${MONTH_NAMES[focus.getMonth()]} ${focus.getFullYear()}` },
+        h('thead', null, h('tr', null, WEEK.map((w) => h('th', { scope: 'col', abbr: w.toLocaleDateString('en-PH', { weekday: 'long' }) }, w.toLocaleDateString('en-PH', { weekday: 'short' }).slice(0, 2))))),
+        h('tbody', null, Array.from({ length: weeks }, (_, wk) => h('tr', null, Array.from({ length: 7 }, (_, wd) => {
+          const d = addDays(start, wk * 7 + wd);
+          if (d.getMonth() !== focus.getMonth()) return h('td', { role: 'gridcell' });
+          const ok = inRange(d), isSel = selected && key(selected) === key(d), isNow = key(today) === key(d);
+          return h('td', { role: 'gridcell', 'aria-selected': isSel ? 'true' : 'false' },
+            h('button', { type: 'button', class: 'cal-cell cal-day', 'data-key': key(d), tabindex: d.getDate() === focus.getDate() ? '0' : '-1',
+              'aria-current': isNow ? 'date' : null, 'aria-disabled': ok ? null : 'true',
+              'aria-label': `${longDay(d)}${isNow ? ', today' : ''}${isSel ? ', selected' : ''}${ok ? '' : ', not available'}`, onClick: () => choose(d) }, String(d.getDate())));
+        })))));
+    }
+    const nowD = monthMode ? new Date(today.getFullYear(), today.getMonth(), 1) : today;
+    const foot = h('div', { class: 'cal-foot' },
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', disabled: !inRange(nowD), onClick: () => choose(nowD) }, monthMode ? 'This month' : 'Today'),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => choose(null) }, 'Clear'));
+    panel.replaceChildren(h('p', { class: 'cal-title' }, label() ? `${monthMode ? 'Month' : 'Date'}: ${label()}` : (monthMode ? 'Choose a month' : 'Choose a date')), head, body, foot);
+    const target = moveFocus ? panel.querySelector(`[data-key="${key(focus)}"]`) : keep ? panel.querySelector(keep) : null;
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  // Arrow keys move by day (or month), Page Up / Page Down by month (or year), Home / End to the week's (row's) ends
+  panel.addEventListener('keydown', (e) => {
+    if (!e.target.classList.contains('cal-cell')) return;
+    let next = null;
+    if (monthMode) {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3, PageUp: -12, PageDown: 12 }[e.key];
+      if (step !== undefined) next = new Date(focus.getFullYear(), focus.getMonth() + step, 1);
+      if (e.key === 'Home') next = new Date(focus.getFullYear(), focus.getMonth() - (focus.getMonth() % 3), 1);
+      if (e.key === 'End') next = new Date(focus.getFullYear(), focus.getMonth() - (focus.getMonth() % 3) + 2, 1);
+    } else {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (step !== undefined) next = addDays(focus, step);
+      if (e.key === 'PageUp') next = addMonths(focus, e.shiftKey ? -12 : -1);
+      if (e.key === 'PageDown') next = addMonths(focus, e.shiftKey ? 12 : 1);
+      if (e.key === 'Home') next = addDays(focus, -focus.getDay());
+      if (e.key === 'End') next = addDays(focus, 6 - focus.getDay());
+    }
+    if (!next) return;
+    e.preventDefault();
+    focus = next;
+    render(true);
+  });
+
+  panel.addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') {
+      btn.setAttribute('aria-expanded', 'false');
+      if (!panel.contains(document.activeElement) && document.activeElement !== document.body) return;
+      btn.focus();
+      return;
+    }
+    btn.setAttribute('aria-expanded', 'true');
+    const today = new Date();
+    focus = clamp(parse(input.value) || (monthMode ? new Date(today.getFullYear(), today.getMonth(), 1) : today));
+    render(false);
+    const r = wrap.getBoundingClientRect(), w = panel.offsetWidth, ph = panel.offsetHeight;
+    const top = r.bottom + 4 + ph > window.innerHeight ? Math.max(8, r.top - 4 - ph) : r.bottom + 4;
+    panel.style.top = `${top}px`;
+    panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+    render(true);
+  });
+  return wrap;
+}
+
 const STAY_KEY = 'haven.stayOnFilter';
 export function filterBar({ label, path, query, fields, keep = {}, stayOnApply = false }) {
   const onlySearch = fields.every((f) => f.kind === 'search');
@@ -221,7 +356,7 @@ export function filterBar({ label, path, query, fields, keep = {}, stayOnApply =
           f.options.map((o) => (typeof o === 'string' ? h('option', { value: o }, o) : h('option', { value: o.value }, o.label)))));
     }
     if (f.kind === 'date') {
-      return h('div', { class: 'field' }, h('label', { for: id }, f.label), h('input', { id, name: f.name, type: 'date', value: query[f.name] || '' }));
+      return h('div', { class: 'field' }, h('label', { for: id }, f.label), datePicker(h('input', { id, name: f.name, type: 'date', value: query[f.name] || '' })));
     }
     return h('div', { class: 'field' }, h('label', { for: id }, f.label),
       h('input', { id, name: f.name, type: 'search', value: query[f.name] || '', placeholder: f.placeholder, maxlength: 100 }));
@@ -302,7 +437,7 @@ export function moreMenu(items, label = 'More actions') {
   return h('span', { class: 'more-wrap' }, trigger, panel);
 }
 // The menu is placed once when it opens, so scrolling closes it.
-window.addEventListener('scroll', () => document.querySelectorAll('.more-panel:popover-open').forEach((p) => p.hidePopover()), { passive: true, capture: true });
+window.addEventListener('scroll', (e) => document.querySelectorAll('.more-panel:popover-open, .cal-panel:popover-open').forEach((p) => { if (!p.contains(e.target)) p.hidePopover(); }), { passive: true, capture: true });
 // Row actions: at most two visible, the rest go into the More actions menu.
 function collapseActions(v) {
   if (!v || !v.nodeType) return v;
@@ -456,7 +591,7 @@ export function buildForm(fields, initial = {}) {
     return h('div', { class: 'field' },
       h('label', { for: id }, f.label, f.required ? h('span', { class: 'req', 'aria-hidden': 'true' }, '*') : null,
         f.required ? h('span', { class: 'sr-only' }, ' (required)') : null),
-      hintId ? h('p', { class: 'field-hint', id: hintId }, f.hint) : null, input, errEls[f.name]);
+      hintId ? h('p', { class: 'field-hint', id: hintId }, f.hint) : null, f.type === 'date' || f.type === 'month' ? datePicker(input) : input, errEls[f.name]);
   });
   const el = h('form', { novalidate: true }, errBox, wrappers);
 

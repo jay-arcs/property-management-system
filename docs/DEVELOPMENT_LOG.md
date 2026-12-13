@@ -538,6 +538,16 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 - `GET /api/properties` adds `cover_photo_id` (the only change to an existing route).
 - Front end: Photos section, viewer, upload and caption dialogs, cover on cards (`properties.js`, `app.css`).
 - Tests: `unit-image-meta` and `smoke-photos`, added to `run-all.js`; `property_photos` added to `database/tools/reset_data.sql`. Removed photos' files stay in `uploads/properties/`.
+**Migration 011:** applied by the owner to `property_mgmt` and `property_mgmt_test` after pg_dump backups to `G:\My Drive\PMS-Backups`.
+**Commit:** `db8f0c4` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** `node tests/run-all.js $pw --mfa` with `MFA_RATE_MAX` and `LOGIN_RATE_MAX` raised in the test server window only: all 20 tests passed (1052 checks), including `unit-image-meta` (11) and `smoke-photos` (39). An earlier run without the raised limits stopped at 429 (rate limit), not at a code failure.
+
+---
+
+## Sign-out confirmation and Haven calendar (2026-12-13)
+**Request:** the professor suggested a sign-out confirmation for all accounts and a better calendar when setting a date. Plan approved by the owner.
+**Built:** `app.js`: Sign out asks "Sign out?" first (session expiry still signs out without asking). `ui.js`: `datePicker()` used automatically by `buildForm` (date and month fields) and `filterBar` (date filters), so all 17 date fields and the month field get the Haven calendar; `app.css`: calendar styles. Front end only; values, min/max rules and checks unchanged.
+**Checked by Claude:** syntax, CSS checks, and 16 calendar checks in headless Chrome on a scratch test page (open, clamp to min, disabled days, arrow and Page Down keys, pick, focus return, month and year controls, Clear, month grid). Not yet tested by the owner.
 **Commit:** (by the owner)
 
 ---
