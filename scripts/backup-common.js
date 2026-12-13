@@ -67,7 +67,7 @@ function chain(week) {
 
 // Fingerprint of one database: row count and content checksum per public table, plus one checksum of the structure.
 const STRUCTURE_SQL = `
-SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) AS h FROM (
+SELECT x FROM (
   SELECT 'col ' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull || ' ' || coalesce(pg_get_expr(d.adbin, d.adrelid), '') AS x
     FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
@@ -75,7 +75,7 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) AS h FROM (
   UNION ALL SELECT 'idx ' || pg_get_indexdef(i.indexrelid) FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid WHERE c.relnamespace = 'public'::regnamespace
   UNION ALL SELECT 'trg ' || pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = 'public'::regnamespace
   UNION ALL SELECT 'fn ' || p.oid::regprocedure || ' ' || md5(p.prosrc) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
-) s`;
+) s ORDER BY x`;
 async function fingerprint(conn) {
   const { Client } = require('pg');
   const c = new Client(conn);
@@ -83,7 +83,8 @@ async function fingerprint(conn) {
   try {
     await c.query("SET TimeZone = 'UTC'; SET DateStyle = 'ISO, YMD'; SET extra_float_digits = 3; SET default_transaction_read_only = on");
     const tables = (await c.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map((r) => r.tablename);
-    const out = { structure: (await c.query(STRUCTURE_SQL)).rows[0].h, tables: {} };
+    const lines = (await c.query(STRUCTURE_SQL)).rows.map((r) => r.x);
+    const out = { structure: require('crypto').createHash('md5').update(lines.join('\n')).digest('hex'), structureLines: lines, tables: {} };
     for (const t of tables) {
       const r = await c.query(`SELECT count(*)::bigint AS n, coalesce(md5(string_agg(md5(x::text), '' ORDER BY md5(x::text))), '') AS h FROM public.${c.escapeIdentifier(t)} x`);
       out.tables[t] = { rows: Number(r.rows[0].n), sha: r.rows[0].h };
@@ -92,10 +93,19 @@ async function fingerprint(conn) {
     return out;
   } finally { await c.end(); }
 }
-// List of differences between two fingerprints (empty = identical)
-function compare(a, b) {
+// After a dump is restored, PostgreSQL stores IN-lists of CHECK rules with the type casts in other places
+// ('a'::varchar ...)::text[] vs ('a'::varchar)::text: same rule. notation() drops casts, brackets and spaces only.
+const notation = (x) => x.replace(/::(character varying|timestamp with time zone|timestamp without time zone|double precision|[a-z_]+)(\(\d+(,\d+)?\))?(\[\])?/g, '').replace(/[()\s]/g, '');
+// List of differences between two fingerprints (empty = identical). loose: ignore notation-only differences.
+function compare(a, b, { loose = false } = {}) {
   const diffs = [];
-  if (a.structure !== b.structure) diffs.push('structure differs');
+  if (a.structure !== b.structure) {
+    const norm = loose ? notation : (x) => x;
+    const sa = new Set((a.structureLines || []).map(norm)), sb = new Set((b.structureLines || []).map(norm));
+    diffs.push(...[...sa].filter((x) => !sb.has(x)).map((x) => 'structure only in the first: ' + x),
+               ...[...sb].filter((x) => !sa.has(x)).map((x) => 'structure only in the second: ' + x));
+    if (!diffs.length && !loose) diffs.push('structure differs');
+  }
   for (const t of new Set([...Object.keys(a.tables), ...Object.keys(b.tables)])) {
     const x = a.tables[t], y = b.tables[t];
     if (!x || !y) diffs.push(`table ${t} missing on one side`);
@@ -104,4 +114,10 @@ function compare(a, b) {
   return diffs;
 }
 
-module.exports = { ROOT, ENV, PG_BIN, BACKUP_DIR, UPLOADS, DB, WEEK_MARKER, TAR, tool, run, appEnv, stamp, sha256File, mb, walk, indexFiles, dirSize, weeks, chain, fingerprint, compare };
+// Number of structure lines that differ exactly but are equal once the notation is ignored
+function notationOnly(a, b) {
+  const sb = new Set(b.structureLines || []);
+  return (a.structureLines || []).filter((x) => !sb.has(x)).length;
+}
+
+module.exports = { notation, notationOnly, ROOT, ENV, PG_BIN, BACKUP_DIR, UPLOADS, DB, WEEK_MARKER, TAR, tool, run, appEnv, stamp, sha256File, mb, walk, indexFiles, dirSize, weeks, chain, fingerprint, compare };

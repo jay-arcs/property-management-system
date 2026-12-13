@@ -79,6 +79,12 @@ function writeReport(result) {
       `- RTO, whole database server lost: ${result.measures.rto1 || 'n/a'} (empty folder to verified server)`,
       `- RTO, property_mgmt deleted: ${result.measures.rto2 || 'n/a'} (dropped database to verified restore from the dump)`, '');
   }
+  if (result.notationLines) {
+    lines.push('## Note on the dump restore', '', `${result.notationLines} CHECK constraint and index definitions read back in a different notation after \`pg_restore\` (PostgreSQL re-parses \`IN (...)\` lists and puts the type casts elsewhere, for example \`(ARRAY['A'::character varying])::text[]\` becomes \`ARRAY[('A'::character varying)::text]\`). Names, columns and allowed values are the same, so the rules are the same. The whole-server restore keeps the exact notation and matched exactly.`, '');
+  }
+  if (result.diffs) {
+    lines.push('## Differences (first = live database, second = restored)', '', ...result.diffs.slice(0, 40).map((d) => '- `' + d.replace(/`/g, "'") + '`'), '');
+  }
   if (result.live) {
     lines.push('## Fingerprint of the live property_mgmt', '', `Structure checksum: \`${result.live.structure}\``, '', '| Table | Rows | Content checksum |', '|---|---|---|',
       ...Object.entries(result.live.tables).map(([t, v]) => `| ${t} | ${v.rows} | \`${v.sha.slice(0, 12)}\` |`), '');
@@ -162,6 +168,7 @@ async function main() {
     if (fp1.marker !== live.marker) d1.push(`database comment ${fp1.marker} vs ${live.marker}`);
     const gotUploads = C.indexFiles(upl);
     const badUploads = Object.keys(liveUploads).filter((k) => !gotUploads[k] || gotUploads[k].sha256 !== liveUploads[k].sha256);
+    if (d1.length) result.diffs = d1;
     if (d1.length || badUploads.length) throw new Error(`restored server differs: ${[...d1, ...badUploads.map((f) => 'upload ' + f)].slice(0, 5).join('; ')}`);
     const rto1 = since(t);
     step('Verify 1', `property_mgmt identical to the live database (structure, ${Object.keys(fp1.tables).length} tables, every row); ${Object.keys(gotUploads).length} uploads identical; time to recover ${rto1}`);
@@ -183,10 +190,12 @@ async function main() {
     // ---------- 7. Verify ----------
     console.log('7. Verify database');
     const fp2 = await C.fingerprint(drillConn());
-    const d2 = C.compare(live, fp2);
-    if (d2.length) throw new Error(`restored database differs: ${d2.slice(0, 5).join('; ')}`);
+    const d2 = C.compare(live, fp2, { loose: true });
+    const notationLines = C.notationOnly(live, fp2);
+    if (d2.length) { result.diffs = d2; throw new Error(`restored database differs in ${d2.length} place(s); see the list in the report`); }
     const rto2 = since(t);
-    step('Verify 2', `property_mgmt identical to the live database again (structure and every row); time to recover ${rto2}`);
+    step('Verify 2', `property_mgmt identical to the live database again: every table and row, every constraint, index, trigger and function${notationLines ? ` (${notationLines} CHECK/index definitions are written in a different but equivalent notation after a dump restore, see below)` : ''}; time to recover ${rto2}`);
+    result.notationLines = notationLines;
     result.measures = { chain: `${b.week}: ${list.map((x) => x.name).join(', ')}`, rpo: backupAge, rto1, rto2 };
     result.ok = true;
   } catch (e) {
