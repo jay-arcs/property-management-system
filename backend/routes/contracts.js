@@ -37,7 +37,7 @@ const safeName = (n) => (path.basename(String(n || 'file').replace(/\\/g, '/')).
 async function loadLease(user, id) {
   const v = leaseVisibility(user, 2);
   const r = await pool.query(
-    `SELECT l.lease_id FROM leases l JOIN tenants t ON t.tenant_id = l.tenant_id JOIN units un ON un.unit_id = l.unit_id
+    `SELECT l.lease_id, l.status FROM leases l JOIN tenants t ON t.tenant_id = l.tenant_id JOIN units un ON un.unit_id = l.unit_id
      JOIN buildings b ON b.building_id = un.building_id JOIN properties p ON p.property_id = b.property_id
      WHERE l.lease_id = $1 AND ${v.sql}`, [id, ...v.params]);
   return r.rows[0] || null;
@@ -54,7 +54,9 @@ router.post('/leases/:id/contracts', requireRole(...STAFF), receive, async (req,
     });
     if (!req.file) errors.push('Attach a file in the "file" field.');
     if (errors.length) return res.status(400).json({ error: 'Validation failed.', details: errors });
-    if (!(await loadLease(me(req), leaseId))) return res.status(404).json({ error: 'Not found.' });
+    const lease = await loadLease(me(req), leaseId);
+    if (!lease) return res.status(404).json({ error: 'Not found.' });
+    if (lease.status === 'Cancelled') return res.status(409).json({ error: 'This lease was cancelled, so no contract can be added.' });
     const kind = sniff(req.file.buffer);
     if (!kind) return res.status(400).json({ error: 'Only PDF, PNG and JPEG files are accepted.' });
 

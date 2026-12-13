@@ -29,7 +29,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Phase 5 Delivery 4, 2026-12-11: MFA on for all seven roles (option A); `.env` has `MFA_REQUIRED=true` and `ENFORCE_PASSWORD_CHANGE=true`; `run-all --mfa` all 17 tests passed and all seven roles signed in with the authenticator app in the browser (owner-reported). Commit `0341058`, pushed by the owner.
 - Demo accounts are enrolled in MFA. Their keys are in `tests/.mfa-secrets.json` (ignored by Git) and in the owner's authenticator app; recovery codes are kept by the owner in a password manager.
 - Database separation D1, 2026-12-11: test database `property_mgmt_test` and demo database `property_mgmt_demo` created; `property_mgmt` frozen and unchanged (fingerprints before and after match). `run-all --mfa` against the test instance: all 18 tests passed (978 checks); session isolation 11 passed / 0 failed; demo browser checks for all eight demo accounts passed (owner-reported). Commit `afe2da1`, pushed by the owner.
-- Migrations applied to `property_mgmt` (and therefore to its copy `property_mgmt_test`): 001 to 010. Migration 011 (property photos, S8) applied by the owner to both databases on 2026-12-13. `property_mgmt_demo` was built from the repository files (`schema.sql` and migrations 001 to 010). Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
+- Migrations applied to `property_mgmt` (and therefore to its copy `property_mgmt_test`): 001 to 010. Migration 011 (property photos, S8) applied by the owner to both databases on 2026-12-13. Migration 012 (P5) written; not yet applied. `property_mgmt_demo` was built from the repository files (`schema.sql` and migrations 001 to 010). Backup taken before 010: `G:\My Drive\PMS-Backups\property_mgmt_before_migration010_20261209-141747.dump`.
 
 ## 2a. Databases and instances (from 2026-12-12)
 | | Main | Test |
@@ -78,7 +78,7 @@ See `DEVELOPMENT_LOG.md`. Shared history design: table `record_history`, one rea
 | P2 | Without migrations: individual-tenant notice screen, inspection reschedule, Tenants page, billing text search, restore archived property/unit, safer archiving, held-unit rule | Done (`84d8897`) |
 | P3 | Shared design system: tokens, shell, components, role dashboards, landing, sign-in and registration (front end only) | Done (`5d1b924`) |
 | P4 | Property images (migration 011 `property_images`, files on disk, browser-side resize) | Not started |
-| P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | If time allows |
+| P5 | Lease return and cancel draft, amendment reject and cancel (migration 012) | Built 2026-12-13; waiting for the owner to run migration 012 and the tests |
 | P6 | Lease renewal as draft, floors on units, owner-created properties | After the deadline |
 | 4 | Page-by-page UI/UX polish of the module screens, following `DESIGN_SYSTEM.md` (the UI kit, dashboards and sidebar were done in P3) | Done (`a110d97`) |
 | 5 | Integration, security, regression tests; set `MFA_REQUIRED=true` | Done: Deliveries 1 (security review), 2 (fixes, permission test), 3 (end-to-end test, runner) and 4 (MFA on, final regression) |

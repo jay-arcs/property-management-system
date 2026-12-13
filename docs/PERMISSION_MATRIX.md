@@ -31,9 +31,13 @@ Legend: **Y** = allowed. **Own** = only the user's own records. **Assigned** = o
 | View leases | | Own props | Assigned | Assigned | Assigned | | Own |
 | Draft, edit draft, submit lease (without an application: only for a tenant who already has an application or lease at the same property; Phase 5) | | | Assigned | Assigned | | | |
 | Approve lease (not the preparer) | | | Assigned | | | | |
+| Return a pending lease to draft (not the preparer; reason required; P5) | | | Assigned | | | | |
+| Cancel a draft lease (reason required; the preparer or any manager; P5) | | | Assigned | Own drafts | | | |
 | Terminate lease | | | Assigned | | | | |
 | Request lease amendment | | | Assigned | Assigned | | | |
 | Approve amendment (not the requester) | | | Assigned | | | | |
+| Reject amendment (not the requester; reason required; P5) | | | Assigned | | | | |
+| Cancel own pending amendment request (reason required; P5) | | | Own requests | Own requests | | | |
 | Upload contract documents | | | Assigned | Assigned | | | |
 | View/download contracts | | | Assigned | Assigned | | | Own |
 | View rent and utility bills | | | Assigned | | Assigned | | Own |
@@ -111,3 +115,6 @@ The Administrator can read and decide on **tenant registration records only**. A
 - **Lease without an application (Phase 5, M-1).** The tenant must already have an application or a lease (any status) at the same property as the unit. Other or unknown tenant ids get 404 and an `ACCESS_DENIED` audit row.
 - **Temporary passwords (Phase 5, M-2).** The server refuses every API route except Account, sign-out and change-password (403 `PASSWORD_CHANGE_REQUIRED`) until a temporary password is changed. On unless `ENFORCE_PASSWORD_CHANGE=false`.
 - **Billing search.** Applied on top of the existing role and property rules; tenants still see only their own bills and payments.
+- **Lease return and cancel (P5, migration 012).** Only a Pending Approval lease can go back to Draft, and only a Draft can be cancelled; Cancelled is final (no edit, submit, contract upload or any other change). Enforced in the routes and by the database trigger `lease_workflow`. A cancelled lease does not hold the unit, and its application can become a lease again or be cancelled. The tenant sees the Cancelled status but not the staff reason or the internal "Returned for changes" entries. Audited as `LEASE_RETURNED` and `LEASE_DRAFT_CANCELLED`.
+- **Amendment reject and cancel (P5, migration 012).** Only a pending amendment can be decided, and only once (approved, rejected or cancelled; database check `chk_amend_decision` and trigger `protect_lease_amendments`, which also blocks deletes and edits of the requested change). `apply_lease_amendment` refuses rejected and cancelled amendments. The tenant sees the status but not the decision reason. Audited as `LEASE_AMENDMENT_REJECTED` and `LEASE_AMENDMENT_CANCELLED`.
+- **Lease history.** Lease events (drafted, edited, submitted, returned, approved, terminated, cancelled, amendment requested and decided) are written to `record_history`. Tenants see only the entries marked for them, without reasons or old and new values.

@@ -69,7 +69,21 @@ erDiagram
         date start_date
         date end_date
         numeric monthly_rent
-        varchar status
+        varchar status "Draft, Pending Approval, Active, Expired, Terminated, Cancelled (012)"
+        timestamptz cancelled_at
+        bigint cancelled_by FK
+    }
+
+    LEASE_AMENDMENTS {
+        bigint amendment_id PK
+        bigint lease_id FK
+        date new_end_date
+        numeric new_monthly_rent
+        bigint requested_by FK
+        timestamptz approved_at
+        timestamptz rejected_at "012"
+        timestamptz cancelled_at "012"
+        text decision_reason "012"
     }
 
     RENT_BILLS {

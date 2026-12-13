@@ -561,5 +561,17 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## P5: lease return and cancel draft, amendment reject and cancel (2026-12-13)
+**Request:** the owner asked which items from the earlier list were missing; P5 was the first gap. Plan approved by the owner with Claude's defaults: a draft can be cancelled by its preparer or any property manager; no Notices message when a lease is returned.
+**Built:**
+- `database/migrations/012_lease_return_cancel.sql` (and `database/rollback/012_rollback_lease_return_cancel.sql`): lease status `Cancelled` with who, when and reason; trigger `lease_workflow`; amendment rejected and cancelled fields, one-decision check, trigger `protect_lease_amendments`; `apply_lease_amendment` refuses rejected and cancelled amendments; `protect_applications` and `check_lease_application` ignore cancelled leases. No tables dropped; grants unchanged.
+- `backend/routes/leasing.js`: `POST /leases/:id/return`, `POST /leases/:id/cancel`, `POST /amendments/:id/reject`, `POST /amendments/:id/cancel`; amendment list returns a status and the decision; lease detail returns its history and the latest return note; lease events written to `record_history`; an application whose only lease was cancelled can be used again. `dashboard.js`: approved applications with only a cancelled lease count as waiting for a lease. `contracts.js`: no upload to a cancelled lease.
+- `frontend/js/pages/leases.js`: Return for changes, Cancel draft, Reject and Cancel request buttons, return note on the draft, Decision column, Activity history section, Cancelled filter.
+- `tests/smoke-p5.js` added to `run-all.js`.
+**Checked by Claude:** syntax of all changed files. The migration and the tests need the owner (postgres and the demo password).
+**Commit:** pending (owner)
+
+---
+
 ## Next
 Final checks and the demonstration.

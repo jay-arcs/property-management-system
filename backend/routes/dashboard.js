@@ -21,7 +21,7 @@ async function propertyStats(u) {
     q(`SELECT l.status AS s, COUNT(*)::int AS n FROM leases l ${PJ('l')} WHERE ${f.sql} GROUP BY 1`, P),
     q1(`SELECT COUNT(*)::int AS n FROM leases l ${PJ('l')} WHERE l.status = 'Active' AND l.end_date BETWEEN CURRENT_DATE AND CURRENT_DATE + ${WARN} AND ${f.sql}`, P),
     q(`SELECT a.status AS s, COUNT(*)::int AS n FROM rental_applications a ${PJ('a')}
-       WHERE (a.status IN ('Pending','Under Review') OR (a.status = 'Approved' AND NOT EXISTS (SELECT 1 FROM leases l2 WHERE l2.application_id = a.application_id)))
+       WHERE (a.status IN ('Pending','Under Review') OR (a.status = 'Approved' AND NOT EXISTS (SELECT 1 FROM leases l2 WHERE l2.application_id = a.application_id AND l2.status <> 'Cancelled')))
          AND ${f.sql} GROUP BY 1`, P),
     q(`SELECT mr.status AS s, COUNT(*)::int AS n, COUNT(*) FILTER (WHERE mr.priority = 'Urgent')::int AS urgent
        FROM maintenance_requests mr ${PJ('mr')} WHERE mr.status IN ('Pending','Assigned','In Progress') AND ${f.sql} GROUP BY 1`, P),
