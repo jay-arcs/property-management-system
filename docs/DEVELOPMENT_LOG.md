@@ -602,7 +602,9 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 - Tests: notice checks in `smoke-complaints.js`; new `tests/smoke-filters.js` (filters only narrow, never widen; invalid id refused), added to `run-all.js`.
 - Docs: FUTURE_REQUIREMENTS FR-5 items marked done; MASTER_HANDOVER outdated items corrected (P4 row, return workflow, test list, records that P5 now lets staff close).
 **Checked by Claude:** syntax of all changed files.
-**Commit:** pending (owner)
+**Test fix:** the first run failed one new check in `smoke-complaints` (it looked for the complaint's old title; the tenant renames it earlier in the test). The check was corrected; the app code was not changed.
+**Commit:** `4fd18ae` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** all tests passed, including `smoke-filters`.
 
 ---
 
