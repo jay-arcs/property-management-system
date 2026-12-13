@@ -219,7 +219,7 @@ Rules:
 - **Registration:** fields are grouped into sections (`.form-group`); the reference number is shown large in `.ref-card` with a copy button.
 - **MFA screens (CSS only, `mfaUi.js` unchanged):** the code field is one field styled as large spaced digits (`.code-input`), numbered setup steps, the QR code in a card, recovery codes as numbered tiles, a Teal Glow shield (`.auth-icon`).
 - **Change password (Account):** a five-segment meter and the five rules ticking off while typing (`.pw-meter`); it reads the same rules as `backend/validators/password.js`, and the server still decides.
-- **Landing:** header see-through over the Aurora hero and solid white once scrolled (`.is-scrolled`); hero buttons `.btn-light` and `.btn-text-light`; features on Soft Mint with rotating tile colours; How it works and the footer on Night Sky; a Roles section with the seven roles (icon colours match the avatars); a Midnight call-to-action band (`.l-cta`).
+- **Landing:** header see-through over the Aurora hero and solid white once scrolled (`.is-scrolled`); hero buttons `.btn-light` and `.btn-text-light`; features on Soft Mint with rotating tile colours; How it works and the footer on Night Sky; a Roles section with the seven roles (icon colours match the avatars); a Midnight call-to-action band (`.l-cta`). The two-factor card (`.l-float`) sits under the hero photo, not over it (owner chose this on 2026-12-13).
 
 ## 9a. Images (Final T6)
 - Photos live in `frontend/assets/images/` (WebP, under 200 KB each). Every source and licence is in `docs/IMAGE_CREDITS.md`; add a row there for any new photo. Never hotlink: the security policy only allows images from the site itself.

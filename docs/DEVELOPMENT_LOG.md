@@ -547,8 +547,17 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 ## Sign-out confirmation and Haven calendar (2026-12-13)
 **Request:** the professor suggested a sign-out confirmation for all accounts and a better calendar when setting a date. Plan approved by the owner.
 **Built:** `app.js`: Sign out asks "Sign out?" first (session expiry still signs out without asking). `ui.js`: `datePicker()` used automatically by `buildForm` (date and month fields) and `filterBar` (date filters), so all 17 date fields and the month field get the Haven calendar; `app.css`: calendar styles. Front end only; values, min/max rules and checks unchanged.
-**Checked by Claude:** syntax, CSS checks, and 16 calendar checks in headless Chrome on a scratch test page (open, clamp to min, disabled days, arrow and Page Down keys, pick, focus return, month and year controls, Clear, month grid). Not yet tested by the owner.
-**Commit:** (by the owner)
+**Checked by Claude:** syntax, CSS checks, and 16 calendar checks in headless Chrome on a scratch test page (open, clamp to min, disabled days, arrow and Page Down keys, pick, focus return, month and year controls, Clear, month grid).
+**Commit:** `9dfe969` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** browser checklist 1 to 6 and the test suite passed.
+
+---
+
+## Landing: two-factor card under the hero photo (2026-12-13)
+**Request:** the "Two-factor sign-in protects every account" card covered part of the hero photo. Claude showed two options as screenshots; the owner chose Option 2 (no overlap).
+**Built:** `landing.css`: `.l-float` is no longer positioned over the photo; it sits under it, as wide as its text. The tablet and phone overrides were removed (no longer needed).
+**Checked by Claude:** CSS checks (0 raw colours, braces balanced); screenshot of the option before the change.
+**Commit:** pending (owner)
 
 ---
 

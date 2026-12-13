@@ -47,7 +47,8 @@ html { scroll-padding-top: calc(var(--landing-header-h) + var(--space-2)); }
 .l-chips .ico { width: 18px; height: 18px; color: var(--teal-300); }
 .l-hero-art { position: relative; }
 .l-hero-art img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; border-radius: var(--radius-2xl); box-shadow: var(--shadow-lg); background: var(--placeholder-bg); }
-.l-float { position: absolute; left: calc(-1 * var(--space-6)); bottom: var(--space-6); display: flex; align-items: center; gap: var(--space-3); max-width: 280px; padding: var(--space-3) var(--space-4); background: var(--surface); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow-md); font-size: var(--text-sm); font-weight: 600; }
+/* Sits under the photo (no overlap) */
+.l-float { width: fit-content; max-width: 100%; margin-top: var(--space-4); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow-md); font-size: var(--text-sm); font-weight: 600; }
 .l-float .l-float-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--radius-md); background: var(--grad-glow); color: var(--on-glow); }
 
 /* ---------- Sections ---------- */
@@ -134,7 +135,6 @@ html { scroll-padding-top: calc(var(--landing-header-h) + var(--space-2)); }
   .l-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .l-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .l-hero-grid { gap: var(--space-8); }
-  .l-float { left: var(--space-4); }
 }
 @media (max-width: 899px) {
   .l-hero { padding: calc(var(--landing-header-h) + var(--space-8)) 0 var(--space-14); }
@@ -158,7 +158,6 @@ html { scroll-padding-top: calc(var(--landing-header-h) + var(--space-2)); }
   .l-actions .btn { width: 100%; }
   .l-head { margin-bottom: var(--space-8); }
   .l-footer-grid { flex-direction: column; }
-  .l-float { position: static; max-width: none; margin-top: var(--space-4); }
 }
 @media (forced-colors: active) {
   .l-card, .l-role, .l-step, .l-photo-card, .l-cta, .l-float { border: 1px solid CanvasText; }
