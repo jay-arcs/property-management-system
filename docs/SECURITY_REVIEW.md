@@ -2,6 +2,7 @@
 
 Date: 2026-12-10. Reviewer: Claude (code reading only; no application code was changed).
 Status update (Delivery 2, 2026-12-10): M-1, M-2 and C-1 are fixed and tested (owner-reported: all smoke tests including the new `smoke-permissions`, and browser checks B1 to B3, passed). Low findings are recorded in `FUTURE_REQUIREMENTS.md` FR-6.
+Status update (2026-12-13): password history added (migration 014): a new password may not be one of the user's last 5 (current one included); an administrator reset also records the old password. The password policy (12+ characters, complexity, lockout, history, bcrypt storage) is now complete.
 Status update (Final T3, 2026-12-12): temporary passwords are emailed to the user and are no longer shown to the Administrator or returned by the API; the account change is kept only if the email was sent.
 Status update (Delivery 4, 2026-12-11): `MFA_REQUIRED=true`; all seven roles sign in with password and code; `run-all --mfa` all 17 tests passed (owner-reported). Tests use real codes; there is no MFA bypass.
 Scope: the code at commit `8389a3f`: every file in `backend/` (server, middleware, 12 route files, services, validators), `database/roles.sql`, `.gitignore`, the configuration names in `.env` (values not read, except lengths and non-secret flags), and the HTML/JS rendering rules of the front end.

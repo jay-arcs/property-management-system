@@ -34,7 +34,7 @@ Built with HTML, CSS and vanilla JavaScript (front end), Node.js with Express (b
    ```
    It creates every table, rule and the `pms_app` login, in one transaction, and refuses to run on a database that already has tables. If `pms_app` is new, give it a password in psql with `\password pms_app` and put the same password in `.env`.
 
-   `haven_full.sql` is generated from `database/schema.sql`, `database/roles.sql` and `database/migrations/001` to `013` (in that order) by `node database/tools/build-full-sql.js`. Running those files one by one in the same order gives the same result.
+   `haven_full.sql` is generated from `database/schema.sql`, `database/roles.sql` and `database/migrations/001` to `014` (in that order) by `node database/tools/build-full-sql.js`. Running those files one by one in the same order gives the same result.
 4. **Settings.** Copy `.env.example` to `.env` and fill in every value: database login, `SESSION_SECRET`, `MFA_ENCRYPTION_KEY` and the Gmail settings. The file explains how to generate each secret. `.env` is never committed to Git.
 5. **HTTPS certificate.** The main instance only runs over HTTPS. Make a local certificate once:
    ```
@@ -83,7 +83,7 @@ $env:BASE="https://localhost:3100"; $env:NODE_EXTRA_CA_CERTS="$PWD\certs\haven-l
 |---|---|
 | `backend/` | Express server: `routes/` (API), `services/`, `middleware/`, `validators/`, `config/`, `db/` |
 | `frontend/` | Web pages, CSS, JavaScript (`js/pages/` has one file per screen), images and fonts |
-| `database/` | `haven_full.sql` (the whole database in one file), `schema.sql`, `roles.sql`, `migrations/` (changes in order), `rollback/` (undo files for migrations 008 to 013), `tools/` |
+| `database/` | `haven_full.sql` (the whole database in one file), `schema.sql`, `roles.sql`, `migrations/` (changes in order), `rollback/` (undo files for migrations 008 to 014), `tools/` |
 | `tests/` | Unit tests, smoke tests and the test runner |
 | `scripts/` | `make-cert.js` (local HTTPS certificate) |
 | `docs/` | Project documents |

@@ -29,6 +29,7 @@ erDiagram
     NOTICES ||--o{ NOTICE_RECIPIENTS : "sent to"
     USERS ||--o{ NOTICE_RECIPIENTS : receives
     USERS ||--o{ AUDIT_LOGS : "acts in"
+    USERS ||--o{ PASSWORD_HISTORY : "used earlier"
 
     USERS {
         bigint user_id PK
@@ -36,6 +37,12 @@ erDiagram
         text password_hash
         smallint role_id FK
         boolean is_active
+    }
+    PASSWORD_HISTORY {
+        bigint history_id PK
+        bigint user_id FK
+        text password_hash
+        timestamptz created_at
     }
 
     PROPERTIES {

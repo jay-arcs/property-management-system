@@ -117,7 +117,7 @@ async function render(ctx) {
   const form = buildForm([
     { name: 'currentPassword', label: 'Current password', type: 'password', required: true, autocomplete: 'current-password' },
     { name: 'newPassword', label: 'New password', type: 'password', required: true, autocomplete: 'new-password',
-      hint: 'At least 12 characters, with an upper-case letter, a lower-case letter, a number and a symbol.' },
+      hint: 'At least 12 characters, with an upper-case letter, a lower-case letter, a number and a symbol. It cannot be one of your last 5 passwords.' },
     { name: 'confirm', label: 'Confirm new password', type: 'password', required: true, autocomplete: 'new-password' },
   ]);
   const btn = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Change password');

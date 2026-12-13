@@ -8,6 +8,7 @@ const mfa = require('../services/mfa');
 const mfaRepo = require('../services/mfaRepo');
 const { notifySafe } = require('../services/notify');
 const { newTempPassword } = require('../services/tempPassword');
+const { rememberCurrent } = require('../services/passwordHistory');
 const { sendTempPassword } = require('../services/mailer');
 
 const router = express.Router();
@@ -172,6 +173,7 @@ router.post('/admin/users/:id/reset-password', async (req, res, next) => {
     }
     const { password, hash } = await newTempPassword();
     await c.query('BEGIN');
+    await rememberCurrent(c, req.recordId);   // the old password cannot be chosen again after the reset
     await c.query(
       `UPDATE users SET password_hash = $1, must_change_password = TRUE, failed_login_count = 0, locked_until = NULL, updated_at = now() WHERE user_id = $2`,
       [hash, req.recordId]);

@@ -655,5 +655,25 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Password history (2026-12-13)
+**Request:** complete the Password Policy of the final project rules (history was missing); plan approved with Claude's defaults. MFA files not touched.
+**Built:**
+- Migration `014_password_history.sql`: table `password_history` (user, earlier bcrypt hash, time), index per user; `pms_app` may only read and add rows. Rollback `014_rollback_password_history.sql` drops only that table.
+- `backend/validators/password.js`: `PASSWORD_HISTORY = 5`. New `backend/services/passwordHistory.js` (`usedRecently`, `rememberCurrent`).
+- `backend/routes/auth.js` change-password: one transaction with the user row locked; a password matching the current one or the last 4 earlier ones is refused (400, "not one of your last 5 passwords") and audited as `PASSWORD_REUSE_REFUSED` (no password or hash in the row); on success the old hash is stored before the new one is saved.
+- `backend/routes/admin.js` reset password: the old hash is stored in the same transaction (rolled back with it if the email fails), so the pre-reset password cannot be chosen again.
+- `frontend/js/pages/account.js`: the hint mentions the last 5 passwords.
+- `database/tools/reset_data.sql`: `password_history` added to the data tables. `database/haven_full.sql` regenerated (16 parts).
+- New `tests/smoke-password-history.js`, added to `run-all.js`.
+- Docs: README, MASTER_HANDOVER, erd.md, SECURITY_REVIEW.
+**Kept as decided:** history rows are never deleted by the app (kept while the account exists).
+**Checked by Claude:** syntax of all changed files; the rule simulated offline (T, A, back to T refused, B to E, A and C refused, F, then A accepted).
+**Backups (owner):** (waiting)
+**Migration 014:** (waiting)
+**Commit:** (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** (waiting)
+
+---
+
 ## Next
 Final checks and the demonstration.
