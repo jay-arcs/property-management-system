@@ -78,6 +78,25 @@ $env:HTTPS_CERT="./certs/localhost.pem"; $env:HTTPS_KEY="./certs/localhost-key.p
 $env:BASE="https://localhost:3100"; $env:NODE_EXTRA_CA_CERTS="$PWD\certs\haven-local-ca.pem"; node tests/run-all.js <test password> --mfa
 ```
 
+## Backup and restore
+Backups follow a weekly full plus daily incremental cycle and are written to `G:\My Drive\PMS-Backups\scheduled` (`BACKUP_DIR` in `.env`), which Google Drive also keeps off this PC.
+
+| | Weekly full (Sunday 20:00) | Daily incremental (Monday to Saturday 20:00) |
+|---|---|---|
+| Database server | `pg_basebackup`, whole server, compressed | `pg_basebackup --incremental`: only blocks changed since the previous backup |
+| `property_mgmt` alone | `pg_dump` file (restores on any PostgreSQL server) | (only with `--dump`) |
+| Uploaded files | all of `uploads/` | only new or changed files |
+
+Each backup is checked straight away (`pg_verifybackup`, SHA-256 of every file in `manifest.json`) and logged in `scheduled\backup.log`. The last 4 weeks are kept; older week folders made by the script are deleted automatically. `.env` and `MFA_ENCRYPTION_KEY` are not in these backups: keep a separate copy of the key, because without it no one can sign in with MFA after a restore.
+
+**One-time setup** (as `postgres`): `psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f database/tools/backup_setup.sql` creates the `pms_backup` login (backup rights only) and turns on `summarize_wal`. Set its password with `\password pms_backup` and save it in `%APPDATA%\postgresql\pgpass.conf` as `localhost:5432:*:pms_backup:<password>`, so scheduled runs need no prompt.
+
+**Run by hand:** `node scripts/backup.js full` or `node scripts/backup.js incremental`. An incremental without a full backup from the last 7 days becomes a full one.
+
+**Restore drill:** stop `npm start`, then `node scripts/restore-drill.js`. It takes a fresh backup, simulates a lost server (restores everything onto an empty folder, `C:\PMS-Drill`, and starts a second PostgreSQL server on port 5433), verifies every table and upload against the live data, simulates a deleted database (drops `property_mgmt` on the drill server and restores it from the dump), verifies again, then removes the drill server and folder. It writes a report to `docs/testing/restore-drill-<time>.md` with the measured RTO and RPO. The live server and databases are only read.
+
+**Real restore** (after an actual failure): the same steps as the drill, onto the real data folder or a new server: `pg_combinebackup` of the newest week's full and incremental backups (or `pg_restore` of a `property_mgmt.dump` into an empty database), then copy the uploads back (full copy first, then each incremental in order) and put back `.env` with the original `MFA_ENCRYPTION_KEY`.
+
 ## Project layout
 | Folder | Contents |
 |---|---|
@@ -85,7 +104,7 @@ $env:BASE="https://localhost:3100"; $env:NODE_EXTRA_CA_CERTS="$PWD\certs\haven-l
 | `frontend/` | Web pages, CSS, JavaScript (`js/pages/` has one file per screen), images and fonts |
 | `database/` | `haven_full.sql` (the whole database in one file), `schema.sql`, `roles.sql`, `migrations/` (changes in order), `rollback/` (undo files for migrations 008 to 014), `tools/` |
 | `tests/` | Unit tests, smoke tests and the test runner |
-| `scripts/` | `make-cert.js` (local HTTPS certificate) |
+| `scripts/` | `make-cert.js` (local HTTPS certificate), `backup.js`, `restore-drill.js` and `backup-common.js` (backups and the restore drill) |
 | `docs/` | Project documents |
 
 ## Folders that are not in Git

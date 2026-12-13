@@ -675,5 +675,20 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Backup script, schedule and restore drill (2026-12-13)
+**Request:** the final project rules require daily incremental and weekly full backups and a demonstrated Backup, Simulated failure, Restore, Verify; plan approved with Claude's defaults (real PostgreSQL 18 incremental backups, 20:00, 4 weeks, drill on port 5433). No migration, no app code change.
+**Built:**
+- `database/tools/backup_setup.sql`: login `pms_backup` (LOGIN REPLICATION only, created if missing, no password in the file); `ALTER SYSTEM SET summarize_wal = on` and reload.
+- `scripts/backup-common.js`: settings (`BACKUP_DIR`, `PG_BIN`, read-only use of `.env`), tool runner, SHA-256 index of files, backup chains, read-only database fingerprint (row count and content checksum per table, structure checksum, instance comment).
+- `scripts/backup.js`: `full` = `pg_basebackup` (compressed tar) + `pg_dump` of `property_mgmt` + all uploads; `incremental` = `pg_basebackup --incremental` on the previous backup of the week + new or changed uploads (`--dump` adds a dump); `pg_verifybackup` and `pg_restore -l` after each run; `manifest.json` written last; half-made backups removed; lock file; one line per run in `backup.log`; week folders older than the newest 4 deleted (only folders with the script's marker).
+- `scripts/restore-drill.js`: refuses while the main server runs; backup; simulated server loss (empty `C:\PMS-Drill`); checksums of every backup file, `pg_combinebackup`, drill server on port 5433 (localhost only, password-free on that copy only), uploads restored; verify against the live fingerprint and upload checksums; simulated deletion (`DROP DATABASE property_mgmt` on the drill server, after checking its data folder); `pg_restore` from the dump; verify again; drill server stopped and folder deleted; report `docs/testing/restore-drill-<time>.md` with RTO and RPO.
+- `.env.example` (optional `BACKUP_DIR`, `PG_BIN`), README (Backup and restore section), MASTER_HANDOVER.
+**Checked by Claude:** syntax of all scripts; the fingerprint read-only on `property_mgmt` twice (31 tables, identical both times, marker `PMS_INSTANCE=main`); upload index.
+**Setup by the owner:** (waiting)
+**Backups and drill (owner):** (waiting)
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.

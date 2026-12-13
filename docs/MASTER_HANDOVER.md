@@ -45,6 +45,7 @@ Keep this file current after every major task. It is the single place a new Clau
 - Each instance has its own `SESSION_SECRET` (checked at start). Since 2026-12-12 each also has its own `MFA_ENCRYPTION_KEY` (main got a new key before any account enrolled); the main key must be backed up with the main database.
 - Dropped on 2026-12-12 (owner's approval, backups in `G:\My Drive\PMS-Backups\before-final-reset`): `property_mgmt_demo` (the D1 demo copy) and `pms` (an old prototype schema).
 - Read-only guard check: `node database/tools/check-instance-guard.js`.
+- Backups (2026-12-13): `node scripts/backup.js full|incremental` (weekly full Sunday 20:00, daily incremental Monday to Saturday 20:00, Windows Task Scheduler), to `G:\My Drive\PMS-Backups\scheduled`, last 4 weeks kept; login `pms_backup` (REPLICATION only, password in the owner's `pgpass.conf`); `summarize_wal = on`. Restore drill: `node scripts/restore-drill.js` (main server stopped; port 5433 and `C:\PMS-Drill`, removed afterwards); reports in `docs/testing/`. See README.
 - Whole database in one file: `database/haven_full.sql` (empty databases only). It is generated: after adding a migration run `node database/tools/build-full-sql.js` again.
 
 ## 3. Completed
