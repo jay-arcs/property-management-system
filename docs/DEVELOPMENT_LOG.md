@@ -511,7 +511,8 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ## Redesign Phase 5: dialogs and feedback (2026-12-13)
 **Built:** dialogs with a blurred backdrop, open animation and a sticky footer; red warning icon on destructive confirms; phone dialogs stack buttons with the main button on top. Toasts moved top-right (bottom on phones) as white cards with a coloured edge and icon (`warn` and `info` kinds added). Field errors show an alert icon. Soft Mint empty states. New `errorCard()` for not found, access denied and failed loads (Try again, Back to list, Go to dashboard); the old `errorState()` was removed (only `app.js` used it). No API, validation or permission change.
-**Commit:** (by the owner)
+**Commit:** `646ad2d` (by the owner) | **Pushed:** by the owner
+**Test result (owner-reported):** Phase 5 browser checklist 1 to 8 passed. The redesign (Phases 1 to 5) is complete.
 
 ---
 
