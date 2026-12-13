@@ -702,5 +702,13 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Document D, Information Security (2026-12-14)
+**Request:** plan for Documents A and D approved with Claude's defaults (policies inside D; Philippines: Data Privacy Act of 2012; D first; responsible people as roles). No app code change.
+**Built:** `docs/4-security/SECURITY.md` and `SECURITY.pdf` (32 pages): roles, legal requirements, security architecture, asset inventory (16 assets), risk method (3 x 3), risk register and treatment plan (24 risks: 20 High before controls, 1 High after; 19 mitigated, 4 accepted, 1 avoided), accepted risks, action plan ACT-1 to ACT-5, access control matrix (summary and full appendix from `PERMISSION_MATRIX.md`), the 10 policies, incident response plan (6 scenarios), disaster recovery plan, audit logging plan (every required event mapped), the 4 Haven security policies. Single source `docs/4-security/risks.js`; `docs/tools/build-sec-doc.js` fills the tables; `docs/tools/diagrams-sec.js` draws the architecture and heat maps. `build-pdf.js`: ids such as R-01 kept on one line.
+**Open actions recorded (owner decisions):** ACT-1 BitLocker, ACT-2 backup encryption, ACT-3 monthly offline USB copy, ACT-4 2-step verification on the backup Google account, ACT-5 hosted server before go-live.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.

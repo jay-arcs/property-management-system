@@ -63,7 +63,7 @@ const body = marked.parse(src)
   .replace(/(<h3 [^>]*>[^<]*<\/h3>\s*)<p>(<figure class="wide">[\s\S]*?<\/figure>)<\/p>(\s*<p>[\s\S]*?<\/p>)?/g, (m, h, f, p) => `<section class="wide">${h}${f}${p || ''}</section>`)
   .replace(/(<h3 [^>]*>[^<]*<\/h3>\s*)<p>(<figure>[\s\S]*?<\/figure>)<\/p>/g, '<div class="keep">$1$2</div>')
   .replace(/<table>(\s*<thead>\s*<tr>\s*<th>Column<\/th>\s*<th>Type<\/th>)/g, '<table class="dict">$1')
-  .replace(/<td>(BR-\d+)<\/td>/g, '<td class="nw">$1</td>');
+  .replace(/<td>((?:BR|R|A|ACT)-\d+)<\/td>/g, '<td class="nw">$1</td>');
 
 const blanks = ['Prepared by', 'Student number', 'Course and section', 'Instructor', 'Date submitted']
   .map((b) => `<tr><th>${b}</th><td></td></tr>`).join('');
