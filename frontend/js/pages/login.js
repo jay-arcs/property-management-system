@@ -1,15 +1,13 @@
 import { api, setCsrf } from '../api.js';
-import { h, alertBox, nextId, loading } from '../ui.js';
+import { h, alertBox, nextId, loading, passwordToggle } from '../ui.js';
 import { icon } from '../icons.js';
 import { qrBlock, recoveryCodesBlock } from '../mfaUi.js';
+import { authLayout } from '../authLayout.js';
 
 // The server sends these 401 codes when the half-finished sign-in (password done, code not yet entered) is gone.
 const EXPIRED_CODES = ['MFA_SESSION_EXPIRED', 'MFA_NOT_PENDING'];
 const EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';
 
-// The sign-in card is a small state machine: password -> authenticator code -> (or) recovery code,
-// and for a brand-new account: password -> set up the authenticator -> save recovery codes.
-// Everything is drawn inside one <div class="auth-card">, so the page around it never changes.
 export function renderLogin({ message, onSuccess }) {
   let lastEmail = '';                                   // remembered only to pre-fill the email box when the user goes back
   const card = h('div', { class: 'auth-card' });
@@ -30,13 +28,13 @@ export function renderLogin({ message, onSuccess }) {
   function showPassword(note) {
     const emailId = nextId('email'), pwId = nextId('pw');
     const err = h('div', { role: 'alert', tabindex: '-1' });
-    const btn = h('button', { type: 'submit', class: 'btn btn-primary', style: 'width:100%' }, 'Sign in');
+    const btn = h('button', { type: 'submit', class: 'btn btn-primary w-full' }, 'Sign in');
     const form = h('form', { novalidate: true },
       err,
       h('div', { class: 'field' }, h('label', { for: emailId }, 'Email address'),
         h('input', { id: emailId, name: 'email', type: 'email', autocomplete: 'username', required: true, value: lastEmail })),
       h('div', { class: 'field' }, h('label', { for: pwId }, 'Password'),
-        h('input', { id: pwId, name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
+        passwordToggle(h('input', { id: pwId, name: 'password', type: 'password', autocomplete: 'current-password', required: true }))),
       btn);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -58,8 +56,8 @@ export function renderLogin({ message, onSuccess }) {
       }
     });
     setCard(
-      h('h2', null, 'Sign in'),
-      h('p', { class: 'muted', style: 'margin-bottom:1.25rem' }, 'Use the account provided by your administrator.'),
+      h('h2', null, 'Welcome back'),
+      h('p', { class: 'muted mb-5' }, 'Sign in with the account provided by your administrator.'),
       note ? alertBox('info', note) : null,
       form,
       h('p', { class: 'demo-note' }, 'Forgot your password? Ask an administrator to reset it for you.'),
@@ -72,7 +70,7 @@ export function renderLogin({ message, onSuccess }) {
     const inputId = nextId('code'), hintId = nextId('hint');
     const err = h('div', { role: 'alert', tabindex: '-1' });
     const input = h('input', { id: inputId, name: 'code', type: 'text', class: 'code-input', required: true, 'aria-describedby': hintId, ...inputProps });
-    const btn = h('button', { type: 'submit', class: 'btn btn-primary', style: 'width:100%' }, buttonText);
+    const btn = h('button', { type: 'submit', class: 'btn btn-primary w-full' }, buttonText);
     const form = h('form', { novalidate: true },
       err,
       h('div', { class: 'field' }, h('label', { for: inputId }, label), input, h('p', { class: 'field-hint', id: hintId }, hint)),
@@ -95,9 +93,9 @@ export function renderLogin({ message, onSuccess }) {
       }
     });
     setCard(
-      h('span', { 'aria-hidden': 'true', style: 'display:inline-block;color:var(--teal-700);margin-bottom:.5rem' }, icon('shield', { size: 32 })),
+      h('span', { 'aria-hidden': 'true', class: 'auth-icon' }, icon('shield', { size: 32 })),
       h('h2', null, title),
-      h('p', { class: 'muted', style: 'margin-bottom:1.25rem' }, intro),
+      h('p', { class: 'muted mb-5' }, intro),
       form,
       h('div', { class: 'auth-links' }, links),
       footnote ? h('p', { class: 'demo-note' }, footnote) : null);
@@ -139,8 +137,6 @@ export function renderLogin({ message, onSuccess }) {
     });
   }
 
-  // ---------------- step 3a: first-time setup (new account) ----------------
-  // The server only allows this while the password step is done and the account has no authenticator yet.
   async function showEnroll() {
     setCard(h('h2', null, 'Set up two-factor authentication'), loading('Preparing your setup…'));
     let info;
@@ -157,7 +153,7 @@ export function renderLogin({ message, onSuccess }) {
     const inputId = nextId('code'), hintId = nextId('hint');
     const err = h('div', { role: 'alert', tabindex: '-1' });
     const input = h('input', { id: inputId, name: 'code', type: 'text', class: 'code-input', required: true, inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '7', 'aria-describedby': hintId });
-    const btn = h('button', { type: 'submit', class: 'btn btn-primary', style: 'width:100%' }, 'Turn on and continue');
+    const btn = h('button', { type: 'submit', class: 'btn btn-primary w-full' }, 'Turn on and continue');
     const form = h('form', { novalidate: true },
       err,
       h('div', { class: 'field' }, h('label', { for: inputId }, 'Enter the 6-digit code shown in the app'), input,
@@ -181,9 +177,9 @@ export function renderLogin({ message, onSuccess }) {
       }
     });
 
-    const heading = h('h2', { tabindex: '-1', style: 'outline:none' }, 'Set up two-factor authentication');
+    const heading = h('h2', { tabindex: '-1', class: 'focus-heading' }, 'Set up two-factor authentication');
     setCard(
-      h('span', { 'aria-hidden': 'true', style: 'display:inline-block;color:var(--teal-700);margin-bottom:.5rem' }, icon('shield', { size: 32 })),
+      h('span', { 'aria-hidden': 'true', class: 'auth-icon' }, icon('shield', { size: 32 })),
       heading,
       h('p', { class: 'muted' }, 'Your account needs a second step when you sign in. It takes about a minute.'),
       h('ol', { class: 'steps' },
@@ -204,7 +200,7 @@ export function renderLogin({ message, onSuccess }) {
 
     const boxId = nextId('saved');
     const box = h('input', { type: 'checkbox', id: boxId });
-    const go = h('button', { type: 'button', class: 'btn btn-primary', style: 'width:100%', disabled: true }, 'Continue to Haven');
+    const go = h('button', { type: 'button', class: 'btn btn-primary w-full', disabled: true }, 'Continue to Haven');
     box.addEventListener('change', () => { go.disabled = !box.checked; });
     go.addEventListener('click', () => {
       if (!box.checked) return;
@@ -212,9 +208,9 @@ export function renderLogin({ message, onSuccess }) {
       onSuccess(signedIn);
     });
 
-    const heading = h('h2', { tabindex: '-1', style: 'outline:none' }, 'Save your recovery codes');
+    const heading = h('h2', { tabindex: '-1', class: 'focus-heading' }, 'Save your recovery codes');
     setCard(
-      h('span', { 'aria-hidden': 'true', style: 'display:inline-block;color:var(--teal-700);margin-bottom:.5rem' }, icon('shield', { size: 32 })),
+      h('span', { 'aria-hidden': 'true', class: 'auth-icon' }, icon('shield', { size: 32 })),
       heading,
       alertBox('warn', h('strong', null, 'These codes are shown only once. '),
         'If you lose your phone, each code lets you sign in one time. Keep them somewhere safe, away from your password. Do not refresh or close this page until you have saved them.'),
@@ -227,10 +223,11 @@ export function renderLogin({ message, onSuccess }) {
 
   showPassword(message);
 
-  return h('div', { class: 'auth' },
-    h('div', { class: 'auth-brand' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 22 })), h('span', null, 'Haven')),
-      h('h1', null, 'Property management, all in one place.'),
-      h('p', null, 'Track units, leases, rent and maintenance for every property you look after.')),
-    h('main', { id: 'main', class: 'auth-panel', tabindex: '-1' }, card));
+  return authLayout({
+    headline: 'Property management, all in one place.',
+    lead: 'Track units, leases, rent and maintenance for every property you look after.',
+    points: ['Role-based access', 'Auditable lease history', 'Live dashboards'],
+    photo: 'signin',
+    card,
+  });
 }

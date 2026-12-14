@@ -15,8 +15,15 @@ const { client, check, summary, iso, has } = require('./helpers');
   const U2 = r.data.data.unit_id;
 
   console.log('Browsing and applying');
-  r = await tenant2.call('GET', '/api/available-units?limit=50');
-  check('tenant sees available units incl. new vacant unit', r.status === 200 && has(r.data.data, 'unit_id', U), r.status);
+  const offered = [];
+  let status = 200;
+  for (let page = 1; page < 100; page++) {
+    r = await tenant2.call('GET', `/api/available-units?limit=50&page=${page}`);
+    if (r.status !== 200) { status = r.status; break; }
+    offered.push(...r.data.data);
+    if (offered.length >= r.data.total || !r.data.data.length) break;
+  }
+  check('tenant sees available units incl. new vacant unit', status === 200 && has(offered, 'unit_id', U), `${status}, ${offered.length} units read`);
   r = await maint.call('GET', '/api/available-units');
   check('maintenance staff cannot browse units (403)', r.status === 403, r.status);
   r = await tenant2.call('POST', '/api/applications', { unit_id: U, desired_start_date: iso(-3), occupants: 1 });
@@ -136,6 +143,8 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('preparer cannot approve own lease (409)', r.status === 409 && /prepared/i.test(r.data.error), r.status + JSON.stringify(r.data));
 
   await manager.call('POST', `/api/units/${U}/archive`);
-  await manager.call('POST', `/api/units/${U2}/archive`);
+  r = await manager.call('POST', `/api/units/${U2}/archive`);
+  check('unit with a pending lease cannot be archived (409)', r.status === 409, r.status + JSON.stringify(r.data));
+  await manager.call('PUT', `/api/units/${U2}`, { unit_number: 'S' + uniq, unit_type: '1BR', rental_rate: '9000', manual_status: 'Under Maintenance' });
   summary();
 })().catch((e) => { console.error('Test run crashed:', e.message); process.exit(1); });

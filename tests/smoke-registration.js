@@ -1,6 +1,4 @@
-// Tenant registration. Start the server with higher limits first (see the instructions):
-//   $env:REG_SUBMIT_MAX='200'; $env:REG_STATUS_MAX='200'; npm start
-const { client, check, summary, iso } = require('./helpers');
+const { client, check, summary, iso, takeTempPassword } = require('./helpers');
 
 (async () => {
   const admin = client(), manager = client(), tenant1 = client();
@@ -103,8 +101,9 @@ const { client, check, summary, iso } = require('./helpers');
 
   console.log('Approval');
   r = await admin.call('POST', `/api/admin/registrations/${idA}/approve`, { notes: 'Documents checked.' });
-  check('administrator approves (200) and receives a temporary password', r.status === 200 && typeof r.data.temporaryPassword === 'string' && r.data.temporaryPassword.length >= 16, r.status + JSON.stringify(r.data));
-  const temp = r.data.temporaryPassword, newUserId = r.data.data && r.data.data.user_id;
+  check('administrator approves (200); the temporary password is emailed, not returned', r.status === 200 && r.data.emailSent === true && !('temporaryPassword' in r.data), r.status + JSON.stringify(r.data));
+  const temp = takeTempPassword(r.data.data && r.data.data.email), newUserId = r.data.data && r.data.data.user_id;
+  check('the applicant received the temporary password by email (16+ characters)', typeof temp === 'string' && temp.length >= 16);
   r = await admin.call('POST', `/api/admin/registrations/${idA}/approve`, {});
   check('cannot approve twice (409)', r.status === 409, r.status);
   r = await admin.call('POST', `/api/admin/registrations/${idA}/reject`, { notes: 'x' });

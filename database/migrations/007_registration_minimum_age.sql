@@ -1,8 +1,3 @@
--- Phase 2 improvement: database backstop for the minimum age of 18 on tenant registrations.
--- The API already enforces the rule. This trigger stops an under-18 birth date even if the rule is bypassed
--- (a bug, or a direct database write by the application role). It checks inserts and birth-date changes only,
--- so existing rows and the approval step are not affected. Run once as the database owner (postgres).
-
 CREATE OR REPLACE FUNCTION check_registration_age() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'INSERT' OR NEW.birth_date IS DISTINCT FROM OLD.birth_date THEN

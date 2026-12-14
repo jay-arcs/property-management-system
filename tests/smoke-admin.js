@@ -1,4 +1,4 @@
-const { client, check, summary } = require('./helpers');
+const { client, check, summary, takeTempPassword } = require('./helpers');
 
 (async () => {
   const admin = client(), manager = client(), tenant1 = client(), owner = client(), acctOther = client(), leasing = client(), maint = client();
@@ -22,8 +22,10 @@ const { client, check, summary } = require('./helpers');
   r = await admin.call('POST', '/api/admin/users', { email, full_name: 'QA User', role: 'Superuser' });
   check('unknown role rejected (400)', r.status === 400, r.status);
   r = await admin.call('POST', '/api/admin/users', { email, full_name: 'QA User', role: 'Tenant' });
-  check('admin creates user with temporary password (201)', r.status === 201 && typeof r.data.temporaryPassword === 'string' && r.data.temporaryPassword.length >= 16, r.status + JSON.stringify(r.data));
-  const uid = r.data.data && r.data.data.user_id, temp1 = r.data.temporaryPassword;
+  check('admin creates user (201), email sent', r.status === 201 && r.data.emailSent === true, r.status + JSON.stringify(r.data));
+  check('the API answer does not contain the temporary password', !('temporaryPassword' in (r.data || {})), JSON.stringify(r.data));
+  const uid = r.data.data && r.data.data.user_id, temp1 = takeTempPassword(email);
+  check('the temporary password arrived by email (16+ characters)', typeof temp1 === 'string' && temp1.length >= 16);
   r = await admin.call('POST', '/api/admin/users', { email, full_name: 'Dup', role: 'Tenant' });
   check('duplicate email rejected (409)', r.status === 409, r.status);
 
@@ -59,15 +61,18 @@ const { client, check, summary } = require('./helpers');
   check('deactivated user cannot log in (401)', r.status === 401, r.status);
   r = await admin.call('POST', `/api/admin/users/${uid}/activate`);
   check('admin reactivates user (200)', r.status === 200, r.status);
-  r = await client().attempt(email, pw2);
-  check('reactivated user can log in', r.status === 200, r.status);
+  // Full sign-in (password + MFA code when MFA is on), so this works with MFA_REQUIRED true or false.
+  const signIn = async (pw) => { try { return await client().login(email, pw); } catch (e) { return { error: e.message }; } };
+  r = await signIn(pw2);
+  check('reactivated user can log in', !!(r.user && r.user.email === email), JSON.stringify(r));
   r = await admin.call('POST', `/api/admin/users/${uid}/reset-password`);
-  check('admin resets password (200)', r.status === 200 && !!r.data.temporaryPassword, r.status);
-  const temp2 = r.data.temporaryPassword;
+  check('admin resets password (200), email sent, no password in the answer', r.status === 200 && r.data.emailSent === true && !('temporaryPassword' in r.data), r.status);
+  const temp2 = takeTempPassword(email);
+  check('the new temporary password arrived by email and differs from the first', typeof temp2 === 'string' && temp2.length >= 16 && temp2 !== temp1);
   r = await client().attempt(email, pw2);
   check('old password stops working (401)', r.status === 401, r.status);
-  r = await client().attempt(email, temp2);
-  check('temporary password works and forces change', r.status === 200 && r.data.mustChangePassword === true, r.status);
+  r = await signIn(temp2);
+  check('temporary password works and forces change', !!r.user && r.mustChangePassword === true, JSON.stringify(r));
   r = await admin.call('POST', `/api/admin/users/${uid}/unlock`);
   check('admin unlocks account (200)', r.status === 200, r.status);
 
@@ -77,6 +82,13 @@ const { client, check, summary } = require('./helpers');
   r = await admin.call('GET', '/api/admin/property-staff?propertyId=1');
   check('assignment listed', r.status === 200 && r.data.data.some((x) => Number(x.user_id) === Number(uid)), r.status);
   const acc = client(); await acc.login(email, temp2);
+  // Phase 5 (M-2): enforcement is on unless ENFORCE_PASSWORD_CHANGE=false, so the temporary password only opens Account.
+  r = await acc.call('GET', '/api/properties');
+  check('temporary password: ordinary API routes are refused until it is changed (403 PASSWORD_CHANGE_REQUIRED)', r.status === 403 && r.data && r.data.code === 'PASSWORD_CHANGE_REQUIRED', r.status + JSON.stringify(r.data));
+  r = await acc.call('GET', '/api/auth/me');
+  check('temporary password: /api/auth/me still answers and says a change is needed', r.status === 200 && r.data.mustChangePassword === true, r.status);
+  r = await acc.call('POST', '/api/auth/change-password', { currentPassword: temp2, newPassword: 'QaChanged#' + uniq + 'y' });
+  check('temporary password replaced (200)', r.status === 200, r.status + JSON.stringify(r.data));
   r = await acc.call('GET', '/api/properties');
   check('assigned accountant now sees the property', r.status === 200 && r.data.total >= 1, r.status);
   r = await admin.call('POST', '/api/admin/property-staff', { user_id: adminId, property_id: 1 });

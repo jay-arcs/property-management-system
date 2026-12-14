@@ -32,7 +32,6 @@ router.get('/notices/unread-count', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Notices I sent, with delivery/read counts
 router.get('/notices/sent', requireRole('Property Manager'), async (req, res, next) => {
   try {
     const r = await pool.query(
@@ -54,7 +53,6 @@ router.post('/notices/:id/read', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Managers notify one tenant, or every tenant with an active lease on one of their properties
 router.post('/notices', requireRole('Property Manager'), async (req, res, next) => {
   try {
     const { values: v, errors } = validate(req.body, {
@@ -77,7 +75,7 @@ router.post('/notices', requireRole('Property Manager'), async (req, res, next) 
       recipients = (await pool.query(
         `SELECT t.user_id FROM tenants t WHERE t.tenant_id = $1 AND EXISTS (
            SELECT 1 FROM leases l JOIN units un ON un.unit_id = l.unit_id JOIN buildings b ON b.building_id = un.building_id
-           JOIN properties p ON p.property_id = b.property_id WHERE l.tenant_id = t.tenant_id AND l.approved_at IS NOT NULL AND ${f.sql})`,
+           JOIN properties p ON p.property_id = b.property_id WHERE l.tenant_id = t.tenant_id AND l.status = 'Active' AND ${f.sql})`,
         [v.tenant_id, ...f.params])).rows;
       if (!recipients.length) return res.status(404).json({ error: 'Not found.' });
     }

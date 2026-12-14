@@ -1,0 +1,5011 @@
+{
+ "generatedAt": "2026-12-14T16:36:30.866Z",
+ "server": {
+  "version": "18.6",
+  "db": "property_mgmt"
+ },
+ "extensions": [
+  {
+   "name": "btree_gist",
+   "version": "1.8"
+  },
+  {
+   "name": "plpgsql",
+   "version": "1.0"
+  }
+ ],
+ "functions": [
+  {
+   "sig": "apply_lease_amendment(bigint,bigint)",
+   "name": "apply_lease_amendment",
+   "lang": "plpgsql",
+   "security_definer": true,
+   "comment": null
+  },
+  {
+   "sig": "block_allocation_changes()",
+   "name": "block_allocation_changes",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "block_audit_changes()",
+   "name": "block_audit_changes",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "block_record_changes()",
+   "name": "block_record_changes",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "block_record_deletes()",
+   "name": "block_record_deletes",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "check_allocation()",
+   "name": "check_allocation",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "check_deposit_txn()",
+   "name": "check_deposit_txn",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "check_lease_application()",
+   "name": "check_lease_application",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "check_lease_renewal()",
+   "name": "check_lease_renewal",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "check_registration_age()",
+   "name": "check_registration_age",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "deposit_totals(bigint)",
+   "name": "deposit_totals",
+   "lang": "sql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "lease_workflow()",
+   "name": "lease_workflow",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_applications()",
+   "name": "protect_applications",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_deposit_txn()",
+   "name": "protect_deposit_txn",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_lease_amendments()",
+   "name": "protect_lease_amendments",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_leases()",
+   "name": "protect_leases",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_payments()",
+   "name": "protect_payments",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_property_photos()",
+   "name": "protect_property_photos",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_registrations()",
+   "name": "protect_registrations",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_rent_bills()",
+   "name": "protect_rent_bills",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_utility_bills()",
+   "name": "protect_utility_bills",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  }
+ ],
+ "views": [
+  {
+   "name": "v_deposit_balances",
+   "columns": "lease_id, required, received, carried_in, refunded, kept, carried_out, held, due, status"
+  },
+  {
+   "name": "v_expired_leases",
+   "columns": "lease_id, tenant_id, unit_id, application_id, start_date, end_date, monthly_rent, deposit, rent_due_day, status, prepared_by, approved_by, approved_at, terminated_at, termination_reason, created_at"
+  },
+  {
+   "name": "v_expiring_leases",
+   "columns": "lease_id, tenant_id, unit_id, application_id, start_date, end_date, monthly_rent, deposit, rent_due_day, status, prepared_by, approved_by, approved_at, terminated_at, termination_reason, created_at, days_left"
+  },
+  {
+   "name": "v_pending_maintenance",
+   "columns": "request_id, unit_id, submitted_by, category, priority, description, status, created_at, completed_at"
+  },
+  {
+   "name": "v_rent_bill_balances",
+   "columns": "rent_bill_id, lease_id, period_start, due_date, amount, paid, outstanding, status"
+  },
+  {
+   "name": "v_unit_occupancy",
+   "columns": "unit_id, building_id, unit_number, effective_status"
+  },
+  {
+   "name": "v_utility_bill_balances",
+   "columns": "utility_bill_id, lease_id, utility_type, due_date, amount, paid, outstanding, status"
+  }
+ ],
+ "tables": [
+  {
+   "name": "audit_logs",
+   "comment": null,
+   "columns": [
+    {
+     "name": "audit_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('audit_logs_audit_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "occurred_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "actor_user_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "action",
+     "type": "character varying(60)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "entity_type",
+     "type": "character varying(40)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "entity_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "outcome",
+     "type": "character varying(10)",
+     "not_null": true,
+     "default": "'SUCCESS'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "ip_address",
+     "type": "inet",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "details",
+     "type": "jsonb",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "audit_logs_actor_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (actor_user_id) REFERENCES users(user_id)",
+     "columns": [
+      "actor_user_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "audit_logs_outcome_check",
+     "type": "CHECK",
+     "def": "CHECK (((outcome)::text = ANY ((ARRAY['SUCCESS'::character varying, 'FAILURE'::character varying, 'DENIED'::character varying])::text[])))",
+     "columns": [
+      "outcome"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "audit_logs_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (audit_id)",
+     "columns": [
+      "audit_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_audit_actor",
+     "def": "CREATE INDEX ix_audit_actor ON public.audit_logs USING btree (actor_user_id)",
+     "uniq": false
+    },
+    {
+     "name": "ix_audit_time",
+     "def": "CREATE INDEX ix_audit_time ON public.audit_logs USING btree (occurred_at)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_audit_immutable",
+     "func": "block_audit_changes",
+     "def": "CREATE TRIGGER trg_audit_immutable BEFORE DELETE OR UPDATE ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION block_audit_changes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT"
+  },
+  {
+   "name": "buildings",
+   "comment": null,
+   "columns": [
+    {
+     "name": "building_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('buildings_building_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "property_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "name",
+     "type": "character varying(100)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "floors",
+     "type": "smallint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "archived_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "buildings_floors_check",
+     "type": "CHECK",
+     "def": "CHECK (((floors IS NULL) OR (floors > 0)))",
+     "columns": [
+      "floors"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "buildings_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (building_id)",
+     "columns": [
+      "building_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "buildings_property_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (property_id) REFERENCES properties(property_id)",
+     "columns": [
+      "property_id"
+     ],
+     "refTable": "properties"
+    },
+    {
+     "name": "buildings_property_id_name_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (property_id, name)",
+     "columns": [
+      "property_id",
+      "name"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "complaint_responses",
+   "comment": null,
+   "columns": [
+    {
+     "name": "response_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('complaint_responses_response_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "complaint_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "author_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "body",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "complaint_responses_author_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (author_id) REFERENCES users(user_id)",
+     "columns": [
+      "author_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "complaint_responses_body_check",
+     "type": "CHECK",
+     "def": "CHECK (((length(body) >= 1) AND (length(body) <= 2000)))",
+     "columns": [
+      "body"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "complaint_responses_complaint_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id)",
+     "columns": [
+      "complaint_id"
+     ],
+     "refTable": "complaints"
+    },
+    {
+     "name": "complaint_responses_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (response_id)",
+     "columns": [
+      "response_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_cresp_complaint",
+     "def": "CREATE INDEX ix_cresp_complaint ON public.complaint_responses USING btree (complaint_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_cresp_immutable",
+     "func": "block_record_changes",
+     "def": "CREATE TRIGGER trg_cresp_immutable BEFORE DELETE OR UPDATE ON public.complaint_responses FOR EACH ROW EXECUTE FUNCTION block_record_changes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT"
+  },
+  {
+   "name": "complaints",
+   "comment": null,
+   "columns": [
+    {
+     "name": "complaint_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('complaints_complaint_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "tenant_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "category",
+     "type": "character varying(30)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "status",
+     "type": "character varying(15)",
+     "not_null": true,
+     "default": "'Open'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "assigned_to",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "resolution",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "resolved_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "title",
+     "type": "character varying(150)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "withdrawn_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "withdrawal_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_complaints_status",
+     "type": "CHECK",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['Open'::character varying, 'Under Review'::character varying, 'Resolved'::character varying, 'Closed'::character varying, 'Withdrawn'::character varying])::text[])))",
+     "columns": [
+      "status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_complaints_title",
+     "type": "CHECK",
+     "def": "CHECK (((title IS NULL) OR ((length(btrim((title)::text)) >= 3) AND (length(btrim((title)::text)) <= 150))))",
+     "columns": [
+      "title"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_complaints_withdrawn",
+     "type": "CHECK",
+     "def": "CHECK (((((status)::text = 'Withdrawn'::text) = (withdrawn_at IS NOT NULL)) AND ((withdrawn_at IS NULL) = (withdrawal_reason IS NULL))))",
+     "columns": [
+      "status",
+      "withdrawn_at",
+      "withdrawal_reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "complaints_assigned_to_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (assigned_to) REFERENCES users(user_id)",
+     "columns": [
+      "assigned_to"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "complaints_category_check",
+     "type": "CHECK",
+     "def": "CHECK (((category)::text = ANY ((ARRAY['Noise'::character varying, 'Neighbor'::character varying, 'Facilities'::character varying, 'Billing'::character varying, 'Staff'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "category"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "complaints_check",
+     "type": "CHECK",
+     "def": "CHECK ((((status)::text = ANY ((ARRAY['Resolved'::character varying, 'Closed'::character varying])::text[])) = (resolution IS NOT NULL)))",
+     "columns": [
+      "status",
+      "resolution"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "complaints_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (complaint_id)",
+     "columns": [
+      "complaint_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "complaints_tenant_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)",
+     "columns": [
+      "tenant_id"
+     ],
+     "refTable": "tenants"
+    },
+    {
+     "name": "complaints_unit_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (unit_id) REFERENCES units(unit_id)",
+     "columns": [
+      "unit_id"
+     ],
+     "refTable": "units"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_complaints_tenant",
+     "def": "CREATE INDEX ix_complaints_tenant ON public.complaints USING btree (tenant_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_complaints_no_delete",
+     "func": "block_record_deletes",
+     "def": "CREATE TRIGGER trg_complaints_no_delete BEFORE DELETE ON public.complaints FOR EACH ROW EXECUTE FUNCTION block_record_deletes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "contracts",
+   "comment": null,
+   "columns": [
+    {
+     "name": "contract_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('contracts_contract_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "title",
+     "type": "character varying(150)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "stored_filename",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "original_filename",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mime_type",
+     "type": "character varying(100)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "size_bytes",
+     "type": "integer",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "sha256",
+     "type": "character(64)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "version_no",
+     "type": "integer",
+     "not_null": true,
+     "default": "1",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "signed_at",
+     "type": "date",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "uploaded_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "uploaded_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "contracts_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "contracts_lease_id_title_version_no_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (lease_id, title, version_no)",
+     "columns": [
+      "lease_id",
+      "title",
+      "version_no"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "contracts_mime_type_check",
+     "type": "CHECK",
+     "def": "CHECK (((mime_type)::text = ANY ((ARRAY['application/pdf'::character varying, 'image/png'::character varying, 'image/jpeg'::character varying])::text[])))",
+     "columns": [
+      "mime_type"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "contracts_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (contract_id)",
+     "columns": [
+      "contract_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "contracts_size_bytes_check",
+     "type": "CHECK",
+     "def": "CHECK (((size_bytes > 0) AND (size_bytes <= 10485760)))",
+     "columns": [
+      "size_bytes"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "contracts_stored_filename_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (stored_filename)",
+     "columns": [
+      "stored_filename"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "contracts_uploaded_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (uploaded_by) REFERENCES users(user_id)",
+     "columns": [
+      "uploaded_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "contracts_version_no_check",
+     "type": "CHECK",
+     "def": "CHECK ((version_no > 0))",
+     "columns": [
+      "version_no"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [
+    {
+     "name": "trg_contracts_immutable",
+     "func": "block_record_changes",
+     "def": "CREATE TRIGGER trg_contracts_immutable BEFORE DELETE OR UPDATE ON public.contracts FOR EACH ROW EXECUTE FUNCTION block_record_changes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "deposit_transactions",
+   "comment": null,
+   "columns": [
+    {
+     "name": "txn_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('deposit_transactions_txn_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "kind",
+     "type": "character varying(15)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "method",
+     "type": "character varying(20)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reference_no",
+     "type": "character varying(60)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "txn_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "to_lease_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "recorded_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "recorded_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reversed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reversal_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "deposit_transactions_amount_check",
+     "type": "CHECK",
+     "def": "CHECK ((amount > (0)::numeric))",
+     "columns": [
+      "amount"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check",
+     "type": "CHECK",
+     "def": "CHECK (((reversed_at IS NULL) = (reversal_reason IS NULL)))",
+     "columns": [
+      "reversed_at",
+      "reversal_reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check1",
+     "type": "CHECK",
+     "def": "CHECK ((((kind)::text = ANY ((ARRAY['Received'::character varying, 'Refunded'::character varying])::text[])) = (method IS NOT NULL)))",
+     "columns": [
+      "kind",
+      "method"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check2",
+     "type": "CHECK",
+     "def": "CHECK ((((kind)::text <> 'Kept'::text) OR (length(btrim(COALESCE(reason, ''::text))) > 0)))",
+     "columns": [
+      "kind",
+      "reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check3",
+     "type": "CHECK",
+     "def": "CHECK ((((kind)::text = 'Carried over'::text) = (to_lease_id IS NOT NULL)))",
+     "columns": [
+      "kind",
+      "to_lease_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_kind_check",
+     "type": "CHECK",
+     "def": "CHECK (((kind)::text = ANY ((ARRAY['Received'::character varying, 'Refunded'::character varying, 'Kept'::character varying, 'Carried over'::character varying])::text[])))",
+     "columns": [
+      "kind"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "deposit_transactions_method_check",
+     "type": "CHECK",
+     "def": "CHECK (((method)::text = ANY ((ARRAY['Cash'::character varying, 'Bank Transfer'::character varying, 'Check'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "method"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (txn_id)",
+     "columns": [
+      "txn_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_recorded_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (recorded_by) REFERENCES users(user_id)",
+     "columns": [
+      "recorded_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "deposit_transactions_to_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (to_lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "to_lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "deposit_transactions_txn_date_check",
+     "type": "CHECK",
+     "def": "CHECK ((txn_date <= CURRENT_DATE))",
+     "columns": [
+      "txn_date"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_deposit_txn_date",
+     "def": "CREATE INDEX ix_deposit_txn_date ON public.deposit_transactions USING btree (txn_date)",
+     "uniq": false
+    },
+    {
+     "name": "ix_deposit_txn_lease",
+     "def": "CREATE INDEX ix_deposit_txn_lease ON public.deposit_transactions USING btree (lease_id)",
+     "uniq": false
+    },
+    {
+     "name": "ix_deposit_txn_to",
+     "def": "CREATE INDEX ix_deposit_txn_to ON public.deposit_transactions USING btree (to_lease_id) WHERE (to_lease_id IS NOT NULL)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_check_deposit_txn",
+     "func": "check_deposit_txn",
+     "def": "CREATE TRIGGER trg_check_deposit_txn BEFORE INSERT ON public.deposit_transactions FOR EACH ROW EXECUTE FUNCTION check_deposit_txn()"
+    },
+    {
+     "name": "trg_protect_deposit_txn",
+     "func": "protect_deposit_txn",
+     "def": "CREATE TRIGGER trg_protect_deposit_txn BEFORE DELETE OR UPDATE ON public.deposit_transactions FOR EACH ROW EXECUTE FUNCTION protect_deposit_txn()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "inspections",
+   "comment": null,
+   "columns": [
+    {
+     "name": "inspection_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('inspections_inspection_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "inspector_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "scheduled_for",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "status",
+     "type": "character varying(15)",
+     "not_null": true,
+     "default": "'Scheduled'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "findings",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "inspections_created_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(user_id)",
+     "columns": [
+      "created_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "inspections_inspector_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (inspector_id) REFERENCES users(user_id)",
+     "columns": [
+      "inspector_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "inspections_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (inspection_id)",
+     "columns": [
+      "inspection_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "inspections_status_check",
+     "type": "CHECK",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['Scheduled'::character varying, 'Completed'::character varying, 'Cancelled'::character varying])::text[])))",
+     "columns": [
+      "status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "inspections_unit_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (unit_id) REFERENCES units(unit_id)",
+     "columns": [
+      "unit_id"
+     ],
+     "refTable": "units"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_insp_unit",
+     "def": "CREATE INDEX ix_insp_unit ON public.inspections USING btree (unit_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "lease_amendments",
+   "comment": null,
+   "columns": [
+    {
+     "name": "amendment_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('lease_amendments_amendment_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "new_end_date",
+     "type": "date",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "new_monthly_rent",
+     "type": "numeric(12,2)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "requested_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "approved_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "approved_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "rejected_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "rejected_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancelled_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancelled_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "decision_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_amend_decision",
+     "type": "CHECK",
+     "def": "CHECK (((num_nonnulls(approved_at, rejected_at, cancelled_at) <= 1) AND ((rejected_at IS NULL) = (rejected_by IS NULL)) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL)) AND (((rejected_at IS NOT NULL) OR (cancelled_at IS NOT NULL)) = (decision_reason IS NOT NULL)) AND ((decision_reason IS NULL) OR (btrim(decision_reason) <> ''::text))))",
+     "columns": [
+      "approved_at",
+      "rejected_at",
+      "cancelled_at",
+      "rejected_by",
+      "cancelled_by",
+      "decision_reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "lease_amendments_approved_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (approved_by) REFERENCES users(user_id)",
+     "columns": [
+      "approved_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "lease_amendments_cancelled_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (cancelled_by) REFERENCES users(user_id)",
+     "columns": [
+      "cancelled_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "lease_amendments_check",
+     "type": "CHECK",
+     "def": "CHECK (((new_end_date IS NOT NULL) OR (new_monthly_rent IS NOT NULL)))",
+     "columns": [
+      "new_end_date",
+      "new_monthly_rent"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "lease_amendments_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "lease_amendments_new_monthly_rent_check",
+     "type": "CHECK",
+     "def": "CHECK (((new_monthly_rent IS NULL) OR (new_monthly_rent >= (0)::numeric)))",
+     "columns": [
+      "new_monthly_rent"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "lease_amendments_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (amendment_id)",
+     "columns": [
+      "amendment_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "lease_amendments_rejected_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (rejected_by) REFERENCES users(user_id)",
+     "columns": [
+      "rejected_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "lease_amendments_requested_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (requested_by) REFERENCES users(user_id)",
+     "columns": [
+      "requested_by"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [],
+   "triggers": [
+    {
+     "name": "trg_protect_lease_amendments",
+     "func": "protect_lease_amendments",
+     "def": "CREATE TRIGGER trg_protect_lease_amendments BEFORE DELETE OR UPDATE ON public.lease_amendments FOR EACH ROW EXECUTE FUNCTION protect_lease_amendments()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "leases",
+   "comment": null,
+   "columns": [
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('leases_lease_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "tenant_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "application_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "start_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "end_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "monthly_rent",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "deposit",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": "0",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "rent_due_day",
+     "type": "smallint",
+     "not_null": true,
+     "default": "5",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": "'Draft'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "prepared_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "approved_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "approved_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "terminated_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "termination_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancelled_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancelled_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancellation_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "renewal_of",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_lease_cancelled",
+     "type": "CHECK",
+     "def": "CHECK (((((status)::text = 'Cancelled'::text) = (cancelled_at IS NOT NULL)) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL)) AND ((cancelled_at IS NULL) = (cancellation_reason IS NULL)) AND ((cancellation_reason IS NULL) OR (btrim(cancellation_reason) <> ''::text))))",
+     "columns": [
+      "status",
+      "cancelled_at",
+      "cancelled_by",
+      "cancellation_reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_lease_status",
+     "type": "CHECK",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['Draft'::character varying, 'Pending Approval'::character varying, 'Active'::character varying, 'Expired'::character varying, 'Terminated'::character varying, 'Cancelled'::character varying])::text[])))",
+     "columns": [
+      "status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_application_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (application_id) REFERENCES rental_applications(application_id)",
+     "columns": [
+      "application_id"
+     ],
+     "refTable": "rental_applications"
+    },
+    {
+     "name": "leases_approved_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (approved_by) REFERENCES users(user_id)",
+     "columns": [
+      "approved_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "leases_cancelled_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (cancelled_by) REFERENCES users(user_id)",
+     "columns": [
+      "cancelled_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "leases_check",
+     "type": "CHECK",
+     "def": "CHECK ((end_date > start_date))",
+     "columns": [
+      "end_date",
+      "start_date"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_check1",
+     "type": "CHECK",
+     "def": "CHECK (((((status)::text = ANY ((ARRAY['Active'::character varying, 'Expired'::character varying, 'Terminated'::character varying])::text[])) = (approved_at IS NOT NULL)) OR ((status)::text = 'Terminated'::text)))",
+     "columns": [
+      "status",
+      "approved_at"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_check2",
+     "type": "CHECK",
+     "def": "CHECK (((approved_by IS NULL) OR (approved_by <> prepared_by)))",
+     "columns": [
+      "approved_by",
+      "prepared_by"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_deposit_check",
+     "type": "CHECK",
+     "def": "CHECK ((deposit >= (0)::numeric))",
+     "columns": [
+      "deposit"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_monthly_rent_check",
+     "type": "CHECK",
+     "def": "CHECK ((monthly_rent >= (0)::numeric))",
+     "columns": [
+      "monthly_rent"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_prepared_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (prepared_by) REFERENCES users(user_id)",
+     "columns": [
+      "prepared_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "leases_renewal_of_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (renewal_of) REFERENCES leases(lease_id)",
+     "columns": [
+      "renewal_of"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "leases_rent_due_day_check",
+     "type": "CHECK",
+     "def": "CHECK (((rent_due_day >= 1) AND (rent_due_day <= 28)))",
+     "columns": [
+      "rent_due_day"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "leases_tenant_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)",
+     "columns": [
+      "tenant_id"
+     ],
+     "refTable": "tenants"
+    },
+    {
+     "name": "leases_unit_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (unit_id) REFERENCES units(unit_id)",
+     "columns": [
+      "unit_id"
+     ],
+     "refTable": "units"
+    },
+    {
+     "name": "no_overlapping_active_leases",
+     "type": "EXCLUDE",
+     "def": "EXCLUDE USING gist (unit_id WITH =, daterange(start_date, end_date, '[]'::text) WITH &&) WHERE (((status)::text = 'Active'::text))",
+     "columns": [
+      "unit_id",
+      null
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_leases_end",
+     "def": "CREATE INDEX ix_leases_end ON public.leases USING btree (end_date) WHERE ((status)::text = 'Active'::text)",
+     "uniq": false
+    },
+    {
+     "name": "ix_leases_tenant",
+     "def": "CREATE INDEX ix_leases_tenant ON public.leases USING btree (tenant_id)",
+     "uniq": false
+    },
+    {
+     "name": "ix_leases_unit",
+     "def": "CREATE INDEX ix_leases_unit ON public.leases USING btree (unit_id)",
+     "uniq": false
+    },
+    {
+     "name": "ux_lease_one_open_renewal",
+     "def": "CREATE UNIQUE INDEX ux_lease_one_open_renewal ON public.leases USING btree (renewal_of) WHERE ((renewal_of IS NOT NULL) AND ((status)::text <> 'Cancelled'::text))",
+     "uniq": true
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_check_lease_application",
+     "func": "check_lease_application",
+     "def": "CREATE TRIGGER trg_check_lease_application BEFORE INSERT OR UPDATE OF application_id ON public.leases FOR EACH ROW EXECUTE FUNCTION check_lease_application()"
+    },
+    {
+     "name": "trg_check_lease_renewal",
+     "func": "check_lease_renewal",
+     "def": "CREATE TRIGGER trg_check_lease_renewal BEFORE INSERT OR UPDATE OF renewal_of, start_date, tenant_id, unit_id ON public.leases FOR EACH ROW EXECUTE FUNCTION check_lease_renewal()"
+    },
+    {
+     "name": "trg_lease_workflow",
+     "func": "lease_workflow",
+     "def": "CREATE TRIGGER trg_lease_workflow BEFORE UPDATE ON public.leases FOR EACH ROW EXECUTE FUNCTION lease_workflow()"
+    },
+    {
+     "name": "trg_protect_leases",
+     "func": "protect_leases",
+     "def": "CREATE TRIGGER trg_protect_leases BEFORE DELETE OR UPDATE ON public.leases FOR EACH ROW EXECUTE FUNCTION protect_leases()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "maintenance_assignments",
+   "comment": null,
+   "columns": [
+    {
+     "name": "assignment_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('maintenance_assignments_assignment_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "request_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "staff_user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "assigned_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "assigned_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "is_current",
+     "type": "boolean",
+     "not_null": true,
+     "default": "true",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "maintenance_assignments_assigned_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (assigned_by) REFERENCES users(user_id)",
+     "columns": [
+      "assigned_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "maintenance_assignments_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (assignment_id)",
+     "columns": [
+      "assignment_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_assignments_request_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (request_id) REFERENCES maintenance_requests(request_id)",
+     "columns": [
+      "request_id"
+     ],
+     "refTable": "maintenance_requests"
+    },
+    {
+     "name": "maintenance_assignments_staff_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (staff_user_id) REFERENCES users(user_id)",
+     "columns": [
+      "staff_user_id"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_massign_staff",
+     "def": "CREATE INDEX ix_massign_staff ON public.maintenance_assignments USING btree (staff_user_id) WHERE is_current",
+     "uniq": false
+    },
+    {
+     "name": "ux_one_current_assignment",
+     "def": "CREATE UNIQUE INDEX ux_one_current_assignment ON public.maintenance_assignments USING btree (request_id) WHERE is_current",
+     "uniq": true
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "maintenance_notes",
+   "comment": null,
+   "columns": [
+    {
+     "name": "note_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('maintenance_notes_note_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "request_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "author_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "body",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "maintenance_notes_author_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (author_id) REFERENCES users(user_id)",
+     "columns": [
+      "author_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "maintenance_notes_body_check",
+     "type": "CHECK",
+     "def": "CHECK (((length(body) >= 1) AND (length(body) <= 2000)))",
+     "columns": [
+      "body"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_notes_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (note_id)",
+     "columns": [
+      "note_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_notes_request_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (request_id) REFERENCES maintenance_requests(request_id)",
+     "columns": [
+      "request_id"
+     ],
+     "refTable": "maintenance_requests"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_mnotes_request",
+     "def": "CREATE INDEX ix_mnotes_request ON public.maintenance_notes USING btree (request_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_mnotes_immutable",
+     "func": "block_record_changes",
+     "def": "CREATE TRIGGER trg_mnotes_immutable BEFORE DELETE OR UPDATE ON public.maintenance_notes FOR EACH ROW EXECUTE FUNCTION block_record_changes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT"
+  },
+  {
+   "name": "maintenance_requests",
+   "comment": null,
+   "columns": [
+    {
+     "name": "request_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('maintenance_requests_request_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "submitted_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "category",
+     "type": "character varying(30)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "priority",
+     "type": "character varying(10)",
+     "not_null": true,
+     "default": "'Normal'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "status",
+     "type": "character varying(15)",
+     "not_null": true,
+     "default": "'Pending'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "completed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "title",
+     "type": "character varying(150)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reported_urgency",
+     "type": "character varying(10)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_mreq_title",
+     "type": "CHECK",
+     "def": "CHECK (((title IS NULL) OR ((length(btrim((title)::text)) >= 3) AND (length(btrim((title)::text)) <= 150))))",
+     "columns": [
+      "title"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_mreq_urgency",
+     "type": "CHECK",
+     "def": "CHECK (((reported_urgency IS NULL) OR ((reported_urgency)::text = ANY ((ARRAY['Low'::character varying, 'Normal'::character varying, 'High'::character varying, 'Urgent'::character varying])::text[]))))",
+     "columns": [
+      "reported_urgency"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_requests_category_check",
+     "type": "CHECK",
+     "def": "CHECK (((category)::text = ANY ((ARRAY['Plumbing'::character varying, 'Electrical'::character varying, 'Appliance'::character varying, 'Structural'::character varying, 'Pest'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "category"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_requests_check",
+     "type": "CHECK",
+     "def": "CHECK ((((status)::text = 'Completed'::text) = (completed_at IS NOT NULL)))",
+     "columns": [
+      "status",
+      "completed_at"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_requests_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (request_id)",
+     "columns": [
+      "request_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_requests_priority_check",
+     "type": "CHECK",
+     "def": "CHECK (((priority)::text = ANY ((ARRAY['Low'::character varying, 'Normal'::character varying, 'High'::character varying, 'Urgent'::character varying])::text[])))",
+     "columns": [
+      "priority"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_requests_status_check",
+     "type": "CHECK",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['Pending'::character varying, 'Assigned'::character varying, 'In Progress'::character varying, 'Completed'::character varying, 'Cancelled'::character varying])::text[])))",
+     "columns": [
+      "status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "maintenance_requests_submitted_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (submitted_by) REFERENCES users(user_id)",
+     "columns": [
+      "submitted_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "maintenance_requests_unit_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (unit_id) REFERENCES units(unit_id)",
+     "columns": [
+      "unit_id"
+     ],
+     "refTable": "units"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_mreq_status",
+     "def": "CREATE INDEX ix_mreq_status ON public.maintenance_requests USING btree (status)",
+     "uniq": false
+    },
+    {
+     "name": "ix_mreq_unit",
+     "def": "CREATE INDEX ix_mreq_unit ON public.maintenance_requests USING btree (unit_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_mreq_no_delete",
+     "func": "block_record_deletes",
+     "def": "CREATE TRIGGER trg_mreq_no_delete BEFORE DELETE ON public.maintenance_requests FOR EACH ROW EXECUTE FUNCTION block_record_deletes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "mfa_recovery_codes",
+   "comment": null,
+   "columns": [
+    {
+     "name": "code_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('mfa_recovery_codes_code_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "code_hash",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "used_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "mfa_recovery_codes_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (code_id)",
+     "columns": [
+      "code_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "mfa_recovery_codes_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_mfa_codes_unused",
+     "def": "CREATE INDEX ix_mfa_codes_unused ON public.mfa_recovery_codes USING btree (user_id) WHERE (used_at IS NULL)",
+     "uniq": false
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "DELETE,INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "notice_recipients",
+   "comment": null,
+   "columns": [
+    {
+     "name": "notice_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "read_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "notice_recipients_notice_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (notice_id) REFERENCES notices(notice_id)",
+     "columns": [
+      "notice_id"
+     ],
+     "refTable": "notices"
+    },
+    {
+     "name": "notice_recipients_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (notice_id, user_id)",
+     "columns": [
+      "notice_id",
+      "user_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "notice_recipients_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_notice_rcpt_user",
+     "def": "CREATE INDEX ix_notice_rcpt_user ON public.notice_recipients USING btree (user_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "DELETE,INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "notices",
+   "comment": null,
+   "columns": [
+    {
+     "name": "notice_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('notices_notice_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "notice_type",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "title",
+     "type": "character varying(150)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "body",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "dedupe_key",
+     "type": "character varying(100)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "notices_created_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(user_id)",
+     "columns": [
+      "created_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "notices_notice_type_check",
+     "type": "CHECK",
+     "def": "CHECK (((notice_type)::text = ANY ((ARRAY['Rent Due'::character varying, 'Lease Expiry'::character varying, 'Maintenance'::character varying, 'Inspection'::character varying, 'General'::character varying])::text[])))",
+     "columns": [
+      "notice_type"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "notices_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (notice_id)",
+     "columns": [
+      "notice_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ux_notices_dedupe",
+     "def": "CREATE UNIQUE INDEX ux_notices_dedupe ON public.notices USING btree (dedupe_key) WHERE (dedupe_key IS NOT NULL)",
+     "uniq": true
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "password_history",
+   "comment": null,
+   "columns": [
+    {
+     "name": "history_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('password_history_history_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "password_hash",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "password_history_password_hash_check",
+     "type": "CHECK",
+     "def": "CHECK ((password_hash ~~ '$2%'::text))",
+     "columns": [
+      "password_hash"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "password_history_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (history_id)",
+     "columns": [
+      "history_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "password_history_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_password_history_user",
+     "def": "CREATE INDEX ix_password_history_user ON public.password_history USING btree (user_id, created_at DESC)",
+     "uniq": false
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT"
+  },
+  {
+   "name": "payment_allocations",
+   "comment": null,
+   "columns": [
+    {
+     "name": "allocation_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('payment_allocations_allocation_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "payment_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "rent_bill_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "utility_bill_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "payment_allocations_amount_check",
+     "type": "CHECK",
+     "def": "CHECK ((amount > (0)::numeric))",
+     "columns": [
+      "amount"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payment_allocations_check",
+     "type": "CHECK",
+     "def": "CHECK (((((rent_bill_id IS NOT NULL))::integer + ((utility_bill_id IS NOT NULL))::integer) = 1))",
+     "columns": [
+      "rent_bill_id",
+      "utility_bill_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payment_allocations_payment_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (payment_id) REFERENCES payments(payment_id)",
+     "columns": [
+      "payment_id"
+     ],
+     "refTable": "payments"
+    },
+    {
+     "name": "payment_allocations_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (allocation_id)",
+     "columns": [
+      "allocation_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payment_allocations_rent_bill_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (rent_bill_id) REFERENCES rent_bills(rent_bill_id)",
+     "columns": [
+      "rent_bill_id"
+     ],
+     "refTable": "rent_bills"
+    },
+    {
+     "name": "payment_allocations_utility_bill_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (utility_bill_id) REFERENCES utility_bills(utility_bill_id)",
+     "columns": [
+      "utility_bill_id"
+     ],
+     "refTable": "utility_bills"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_alloc_payment",
+     "def": "CREATE INDEX ix_alloc_payment ON public.payment_allocations USING btree (payment_id)",
+     "uniq": false
+    },
+    {
+     "name": "ix_alloc_rent",
+     "def": "CREATE INDEX ix_alloc_rent ON public.payment_allocations USING btree (rent_bill_id)",
+     "uniq": false
+    },
+    {
+     "name": "ix_alloc_util",
+     "def": "CREATE INDEX ix_alloc_util ON public.payment_allocations USING btree (utility_bill_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_alloc_immutable",
+     "func": "block_allocation_changes",
+     "def": "CREATE TRIGGER trg_alloc_immutable BEFORE DELETE OR UPDATE ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION block_allocation_changes()"
+    },
+    {
+     "name": "trg_check_allocation",
+     "func": "check_allocation",
+     "def": "CREATE TRIGGER trg_check_allocation BEFORE INSERT ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION check_allocation()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "payments",
+   "comment": null,
+   "columns": [
+    {
+     "name": "payment_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('payments_payment_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "method",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reference_no",
+     "type": "character varying(60)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "paid_on",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "recorded_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "recorded_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reversed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reversal_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "payments_amount_check",
+     "type": "CHECK",
+     "def": "CHECK ((amount > (0)::numeric))",
+     "columns": [
+      "amount"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payments_check",
+     "type": "CHECK",
+     "def": "CHECK (((reversed_at IS NULL) = (reversal_reason IS NULL)))",
+     "columns": [
+      "reversed_at",
+      "reversal_reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payments_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "payments_method_check",
+     "type": "CHECK",
+     "def": "CHECK (((method)::text = ANY ((ARRAY['Cash'::character varying, 'Bank Transfer'::character varying, 'Check'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "method"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payments_paid_on_check",
+     "type": "CHECK",
+     "def": "CHECK ((paid_on <= CURRENT_DATE))",
+     "columns": [
+      "paid_on"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payments_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (payment_id)",
+     "columns": [
+      "payment_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "payments_recorded_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (recorded_by) REFERENCES users(user_id)",
+     "columns": [
+      "recorded_by"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ux_payment_ref",
+     "def": "CREATE UNIQUE INDEX ux_payment_ref ON public.payments USING btree (method, reference_no) WHERE (reference_no IS NOT NULL)",
+     "uniq": true
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_protect_payments",
+     "func": "protect_payments",
+     "def": "CREATE TRIGGER trg_protect_payments BEFORE DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION protect_payments()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "properties",
+   "comment": null,
+   "columns": [
+    {
+     "name": "property_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('properties_property_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "name",
+     "type": "character varying(150)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "address_line",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "city",
+     "type": "character varying(100)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "property_type",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "owner_user_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "archived_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "properties_name_address_line_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (name, address_line)",
+     "columns": [
+      "name",
+      "address_line"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "properties_owner_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (owner_user_id) REFERENCES users(user_id)",
+     "columns": [
+      "owner_user_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "properties_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (property_id)",
+     "columns": [
+      "property_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "properties_property_type_check",
+     "type": "CHECK",
+     "def": "CHECK (((property_type)::text = ANY ((ARRAY['Apartment'::character varying, 'Condominium'::character varying, 'Commercial'::character varying, 'Mixed-Use'::character varying])::text[])))",
+     "columns": [
+      "property_type"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_properties_owner",
+     "def": "CREATE INDEX ix_properties_owner ON public.properties USING btree (owner_user_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "property_photos",
+   "comment": null,
+   "columns": [
+    {
+     "name": "photo_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('property_photos_photo_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "property_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "stored_filename",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "original_filename",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mime_type",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "size_bytes",
+     "type": "integer",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "sha256",
+     "type": "character(64)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "caption",
+     "type": "character varying(150)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "sort_order",
+     "type": "integer",
+     "not_null": true,
+     "default": "0",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "is_cover",
+     "type": "boolean",
+     "not_null": true,
+     "default": "false",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "uploaded_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "uploaded_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "removed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "removed_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_photo_cover_visible",
+     "type": "CHECK",
+     "def": "CHECK ((NOT (is_cover AND (removed_at IS NOT NULL))))",
+     "columns": [
+      "is_cover",
+      "removed_at"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_photo_removed",
+     "type": "CHECK",
+     "def": "CHECK (((removed_at IS NULL) = (removed_by IS NULL)))",
+     "columns": [
+      "removed_at",
+      "removed_by"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "property_photos_mime_type_check",
+     "type": "CHECK",
+     "def": "CHECK (((mime_type)::text = ANY ((ARRAY['image/jpeg'::character varying, 'image/png'::character varying, 'image/webp'::character varying])::text[])))",
+     "columns": [
+      "mime_type"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "property_photos_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (photo_id)",
+     "columns": [
+      "photo_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "property_photos_property_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (property_id) REFERENCES properties(property_id)",
+     "columns": [
+      "property_id"
+     ],
+     "refTable": "properties"
+    },
+    {
+     "name": "property_photos_removed_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (removed_by) REFERENCES users(user_id)",
+     "columns": [
+      "removed_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "property_photos_size_bytes_check",
+     "type": "CHECK",
+     "def": "CHECK (((size_bytes > 0) AND (size_bytes <= 5242880)))",
+     "columns": [
+      "size_bytes"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "property_photos_stored_filename_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (stored_filename)",
+     "columns": [
+      "stored_filename"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "property_photos_uploaded_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (uploaded_by) REFERENCES users(user_id)",
+     "columns": [
+      "uploaded_by"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_property_photos_property",
+     "def": "CREATE INDEX ix_property_photos_property ON public.property_photos USING btree (property_id) WHERE (removed_at IS NULL)",
+     "uniq": false
+    },
+    {
+     "name": "ux_one_cover_per_property",
+     "def": "CREATE UNIQUE INDEX ux_one_cover_per_property ON public.property_photos USING btree (property_id) WHERE is_cover",
+     "uniq": true
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_protect_property_photos",
+     "func": "protect_property_photos",
+     "def": "CREATE TRIGGER trg_protect_property_photos BEFORE DELETE OR UPDATE ON public.property_photos FOR EACH ROW EXECUTE FUNCTION protect_property_photos()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "property_staff",
+   "comment": null,
+   "columns": [
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "property_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "assigned_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "property_staff_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (user_id, property_id)",
+     "columns": [
+      "user_id",
+      "property_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "property_staff_property_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (property_id) REFERENCES properties(property_id)",
+     "columns": [
+      "property_id"
+     ],
+     "refTable": "properties"
+    },
+    {
+     "name": "property_staff_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [],
+   "triggers": [],
+   "appPrivileges": "DELETE,INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "record_history",
+   "comment": null,
+   "columns": [
+    {
+     "name": "history_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('record_history_history_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "maintenance_request_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "complaint_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "application_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amendment_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "inspection_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "actor_user_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "event_type",
+     "type": "character varying(40)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "summary",
+     "type": "character varying(300)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "changes",
+     "type": "jsonb",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "tenant_visible",
+     "type": "boolean",
+     "not_null": true,
+     "default": "false",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_history_one_target",
+     "type": "CHECK",
+     "def": "CHECK ((num_nonnulls(maintenance_request_id, complaint_id, application_id, lease_id, amendment_id, inspection_id) = 1))",
+     "columns": [
+      "maintenance_request_id",
+      "complaint_id",
+      "application_id",
+      "lease_id",
+      "amendment_id",
+      "inspection_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "record_history_actor_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (actor_user_id) REFERENCES users(user_id)",
+     "columns": [
+      "actor_user_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "record_history_amendment_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (amendment_id) REFERENCES lease_amendments(amendment_id)",
+     "columns": [
+      "amendment_id"
+     ],
+     "refTable": "lease_amendments"
+    },
+    {
+     "name": "record_history_application_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (application_id) REFERENCES rental_applications(application_id)",
+     "columns": [
+      "application_id"
+     ],
+     "refTable": "rental_applications"
+    },
+    {
+     "name": "record_history_complaint_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id)",
+     "columns": [
+      "complaint_id"
+     ],
+     "refTable": "complaints"
+    },
+    {
+     "name": "record_history_inspection_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (inspection_id) REFERENCES inspections(inspection_id)",
+     "columns": [
+      "inspection_id"
+     ],
+     "refTable": "inspections"
+    },
+    {
+     "name": "record_history_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "record_history_maintenance_request_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (maintenance_request_id) REFERENCES maintenance_requests(request_id)",
+     "columns": [
+      "maintenance_request_id"
+     ],
+     "refTable": "maintenance_requests"
+    },
+    {
+     "name": "record_history_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (history_id)",
+     "columns": [
+      "history_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_history_amend",
+     "def": "CREATE INDEX ix_history_amend ON public.record_history USING btree (amendment_id, created_at) WHERE (amendment_id IS NOT NULL)",
+     "uniq": false
+    },
+    {
+     "name": "ix_history_app",
+     "def": "CREATE INDEX ix_history_app ON public.record_history USING btree (application_id, created_at) WHERE (application_id IS NOT NULL)",
+     "uniq": false
+    },
+    {
+     "name": "ix_history_cmpl",
+     "def": "CREATE INDEX ix_history_cmpl ON public.record_history USING btree (complaint_id, created_at) WHERE (complaint_id IS NOT NULL)",
+     "uniq": false
+    },
+    {
+     "name": "ix_history_insp",
+     "def": "CREATE INDEX ix_history_insp ON public.record_history USING btree (inspection_id, created_at) WHERE (inspection_id IS NOT NULL)",
+     "uniq": false
+    },
+    {
+     "name": "ix_history_lease",
+     "def": "CREATE INDEX ix_history_lease ON public.record_history USING btree (lease_id, created_at) WHERE (lease_id IS NOT NULL)",
+     "uniq": false
+    },
+    {
+     "name": "ix_history_mreq",
+     "def": "CREATE INDEX ix_history_mreq ON public.record_history USING btree (maintenance_request_id, created_at) WHERE (maintenance_request_id IS NOT NULL)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_history_immutable",
+     "func": "block_record_changes",
+     "def": "CREATE TRIGGER trg_history_immutable BEFORE DELETE OR UPDATE ON public.record_history FOR EACH ROW EXECUTE FUNCTION block_record_changes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT"
+  },
+  {
+   "name": "rent_bills",
+   "comment": null,
+   "columns": [
+    {
+     "name": "rent_bill_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('rent_bills_rent_bill_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "period_start",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "period_end",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "due_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "voided_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "rent_bills_amount_check",
+     "type": "CHECK",
+     "def": "CHECK ((amount > (0)::numeric))",
+     "columns": [
+      "amount"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "rent_bills_check",
+     "type": "CHECK",
+     "def": "CHECK ((period_end >= period_start))",
+     "columns": [
+      "period_end",
+      "period_start"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "rent_bills_created_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(user_id)",
+     "columns": [
+      "created_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "rent_bills_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "rent_bills_lease_id_period_start_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (lease_id, period_start)",
+     "columns": [
+      "lease_id",
+      "period_start"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "rent_bills_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (rent_bill_id)",
+     "columns": [
+      "rent_bill_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_rentbills_due",
+     "def": "CREATE INDEX ix_rentbills_due ON public.rent_bills USING btree (due_date)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_protect_rent_bills",
+     "func": "protect_rent_bills",
+     "def": "CREATE TRIGGER trg_protect_rent_bills BEFORE DELETE OR UPDATE ON public.rent_bills FOR EACH ROW EXECUTE FUNCTION protect_rent_bills()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "rental_applications",
+   "comment": null,
+   "columns": [
+    {
+     "name": "application_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('rental_applications_application_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "applicant_user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "desired_start_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "occupants",
+     "type": "smallint",
+     "not_null": true,
+     "default": "1",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "remarks",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": "'Pending'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "decided_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "decided_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "decision_notes",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "submitted_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancelled_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancelled_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancellation_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "cancellation_source",
+     "type": "character varying(10)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_app_cancelled",
+     "type": "CHECK",
+     "def": "CHECK (((((status)::text = 'Cancelled'::text) = (cancelled_at IS NOT NULL)) AND ((cancelled_at IS NULL) = (cancelled_by IS NULL)) AND ((cancelled_at IS NULL) = (cancellation_reason IS NULL)) AND ((cancelled_at IS NULL) = (cancellation_source IS NULL)) AND ((cancellation_source IS NULL) OR ((cancellation_source)::text = ANY ((ARRAY['Tenant'::character varying, 'Staff'::character varying])::text[]))) AND ((cancellation_reason IS NULL) OR (btrim(cancellation_reason) <> ''::text))))",
+     "columns": [
+      "status",
+      "cancelled_at",
+      "cancelled_by",
+      "cancellation_reason",
+      "cancellation_source"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_app_decided",
+     "type": "CHECK",
+     "def": "CHECK ((((status)::text = ANY ((ARRAY['Approved'::character varying, 'Rejected'::character varying, 'Cancelled'::character varying])::text[])) = ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL))))",
+     "columns": [
+      "status",
+      "decided_by",
+      "decided_at"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_app_status",
+     "type": "CHECK",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['Pending'::character varying, 'Under Review'::character varying, 'Approved'::character varying, 'Rejected'::character varying, 'Withdrawn'::character varying, 'Cancelled'::character varying])::text[])))",
+     "columns": [
+      "status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "rental_applications_applicant_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (applicant_user_id) REFERENCES users(user_id)",
+     "columns": [
+      "applicant_user_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "rental_applications_cancelled_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (cancelled_by) REFERENCES users(user_id)",
+     "columns": [
+      "cancelled_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "rental_applications_decided_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (decided_by) REFERENCES users(user_id)",
+     "columns": [
+      "decided_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "rental_applications_occupants_check",
+     "type": "CHECK",
+     "def": "CHECK ((occupants > 0))",
+     "columns": [
+      "occupants"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "rental_applications_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (application_id)",
+     "columns": [
+      "application_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "rental_applications_unit_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (unit_id) REFERENCES units(unit_id)",
+     "columns": [
+      "unit_id"
+     ],
+     "refTable": "units"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_app_status",
+     "def": "CREATE INDEX ix_app_status ON public.rental_applications USING btree (status)",
+     "uniq": false
+    },
+    {
+     "name": "ix_app_unit",
+     "def": "CREATE INDEX ix_app_unit ON public.rental_applications USING btree (unit_id)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_protect_applications",
+     "func": "protect_applications",
+     "def": "CREATE TRIGGER trg_protect_applications BEFORE DELETE OR UPDATE ON public.rental_applications FOR EACH ROW EXECUTE FUNCTION protect_applications()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "roles",
+   "comment": null,
+   "columns": [
+    {
+     "name": "role_id",
+     "type": "smallint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "name",
+     "type": "character varying(30)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "roles_name_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (name)",
+     "columns": [
+      "name"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "roles_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (role_id)",
+     "columns": [
+      "role_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [],
+   "appPrivileges": "SELECT"
+  },
+  {
+   "name": "session",
+   "comment": null,
+   "columns": [
+    {
+     "name": "sid",
+     "type": "character varying",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "sess",
+     "type": "json",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "expire",
+     "type": "timestamp(6) without time zone",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "session_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (sid)",
+     "columns": [
+      "sid"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_session_expire",
+     "def": "CREATE INDEX ix_session_expire ON public.session USING btree (expire)",
+     "uniq": false
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "DELETE,INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "system_settings",
+   "comment": null,
+   "columns": [
+    {
+     "name": "key",
+     "type": "character varying(50)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "value",
+     "type": "character varying(100)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "system_settings_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (key)",
+     "columns": [
+      "key"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "tenant_registrations",
+   "comment": null,
+   "columns": [
+    {
+     "name": "registration_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('tenant_registrations_registration_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reference_no",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "email",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "full_name",
+     "type": "character varying(150)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "phone",
+     "type": "character varying(30)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "birth_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "address_prev",
+     "type": "character varying(255)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "emergency_contact_name",
+     "type": "character varying(150)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "emergency_contact_phone",
+     "type": "character varying(30)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "status",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": "'Pending Approval'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reviewed_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reviewed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "review_notes",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "submitted_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_reg_approved",
+     "type": "CHECK",
+     "def": "CHECK ((((status)::text = 'Approved'::text) = (user_id IS NOT NULL)))",
+     "columns": [
+      "status",
+      "user_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "chk_reg_reviewed",
+     "type": "CHECK",
+     "def": "CHECK ((((status)::text = 'Pending Approval'::text) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL))))",
+     "columns": [
+      "status",
+      "reviewed_by",
+      "reviewed_at"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenant_registrations_birth_date_check",
+     "type": "CHECK",
+     "def": "CHECK ((birth_date < CURRENT_DATE))",
+     "columns": [
+      "birth_date"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenant_registrations_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (registration_id)",
+     "columns": [
+      "registration_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenant_registrations_reference_no_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (reference_no)",
+     "columns": [
+      "reference_no"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenant_registrations_reviewed_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (reviewed_by) REFERENCES users(user_id)",
+     "columns": [
+      "reviewed_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "tenant_registrations_status_check",
+     "type": "CHECK",
+     "def": "CHECK (((status)::text = ANY ((ARRAY['Pending Approval'::character varying, 'Needs Correction'::character varying, 'Approved'::character varying, 'Rejected'::character varying])::text[])))",
+     "columns": [
+      "status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenant_registrations_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": "users"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_reg_status",
+     "def": "CREATE INDEX ix_reg_status ON public.tenant_registrations USING btree (status, submitted_at)",
+     "uniq": false
+    },
+    {
+     "name": "ux_reg_open_email",
+     "def": "CREATE UNIQUE INDEX ux_reg_open_email ON public.tenant_registrations USING btree (lower((email)::text)) WHERE ((status)::text = ANY ((ARRAY['Pending Approval'::character varying, 'Needs Correction'::character varying])::text[]))",
+     "uniq": true
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_protect_registrations",
+     "func": "protect_registrations",
+     "def": "CREATE TRIGGER trg_protect_registrations BEFORE DELETE OR UPDATE ON public.tenant_registrations FOR EACH ROW EXECUTE FUNCTION protect_registrations()"
+    },
+    {
+     "name": "trg_registration_min_age",
+     "func": "check_registration_age",
+     "def": "CREATE TRIGGER trg_registration_min_age BEFORE INSERT OR UPDATE ON public.tenant_registrations FOR EACH ROW EXECUTE FUNCTION check_registration_age()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "tenants",
+   "comment": null,
+   "columns": [
+    {
+     "name": "tenant_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('tenants_tenant_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "birth_date",
+     "type": "date",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "address_prev",
+     "type": "character varying(255)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "emergency_contact_name",
+     "type": "character varying(150)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "emergency_contact_phone",
+     "type": "character varying(30)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "tenants_birth_date_check",
+     "type": "CHECK",
+     "def": "CHECK (((birth_date IS NULL) OR (birth_date < CURRENT_DATE)))",
+     "columns": [
+      "birth_date"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenants_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (tenant_id)",
+     "columns": [
+      "tenant_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "tenants_user_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "tenants_user_id_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "units",
+   "comment": null,
+   "columns": [
+    {
+     "name": "unit_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('units_unit_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "building_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_number",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "unit_type",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "floor_area_sqm",
+     "type": "numeric(8,2)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "rental_rate",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "manual_status",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": "'Available'::character varying",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "archived_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "units_building_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (building_id) REFERENCES buildings(building_id)",
+     "columns": [
+      "building_id"
+     ],
+     "refTable": "buildings"
+    },
+    {
+     "name": "units_building_id_unit_number_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (building_id, unit_number)",
+     "columns": [
+      "building_id",
+      "unit_number"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "units_floor_area_sqm_check",
+     "type": "CHECK",
+     "def": "CHECK (((floor_area_sqm IS NULL) OR (floor_area_sqm > (0)::numeric)))",
+     "columns": [
+      "floor_area_sqm"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "units_manual_status_check",
+     "type": "CHECK",
+     "def": "CHECK (((manual_status)::text = ANY ((ARRAY['Available'::character varying, 'Reserved'::character varying, 'Under Maintenance'::character varying])::text[])))",
+     "columns": [
+      "manual_status"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "units_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (unit_id)",
+     "columns": [
+      "unit_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "units_rental_rate_check",
+     "type": "CHECK",
+     "def": "CHECK ((rental_rate >= (0)::numeric))",
+     "columns": [
+      "rental_rate"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "units_unit_type_check",
+     "type": "CHECK",
+     "def": "CHECK (((unit_type)::text = ANY ((ARRAY['Studio'::character varying, '1BR'::character varying, '2BR'::character varying, '3BR'::character varying, 'Commercial'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "unit_type"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "users",
+   "comment": null,
+   "columns": [
+    {
+     "name": "user_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('users_user_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "email",
+     "type": "character varying(255)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "password_hash",
+     "type": "text",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "full_name",
+     "type": "character varying(150)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "phone",
+     "type": "character varying(30)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "role_id",
+     "type": "smallint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "not_null": true,
+     "default": "true",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "failed_login_count",
+     "type": "integer",
+     "not_null": true,
+     "default": "0",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "locked_until",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "must_change_password",
+     "type": "boolean",
+     "not_null": true,
+     "default": "true",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "password_changed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_by",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "updated_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mfa_enabled",
+     "type": "boolean",
+     "not_null": true,
+     "default": "false",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mfa_secret_enc",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mfa_enrolled_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mfa_last_step",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mfa_failed_count",
+     "type": "integer",
+     "not_null": true,
+     "default": "0",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "mfa_locked_until",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "chk_mfa_has_secret",
+     "type": "CHECK",
+     "def": "CHECK (((mfa_enabled = false) OR (mfa_secret_enc IS NOT NULL)))",
+     "columns": [
+      "mfa_enabled",
+      "mfa_secret_enc"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "users_created_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(user_id)",
+     "columns": [
+      "created_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "users_failed_login_count_check",
+     "type": "CHECK",
+     "def": "CHECK ((failed_login_count >= 0))",
+     "columns": [
+      "failed_login_count"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "users_mfa_failed_count_check",
+     "type": "CHECK",
+     "def": "CHECK ((mfa_failed_count >= 0))",
+     "columns": [
+      "mfa_failed_count"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "users_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (user_id)",
+     "columns": [
+      "user_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "users_role_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (role_id) REFERENCES roles(role_id)",
+     "columns": [
+      "role_id"
+     ],
+     "refTable": "roles"
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_users_role",
+     "def": "CREATE INDEX ix_users_role ON public.users USING btree (role_id)",
+     "uniq": false
+    },
+    {
+     "name": "ux_users_email",
+     "def": "CREATE UNIQUE INDEX ux_users_email ON public.users USING btree (lower((email)::text))",
+     "uniq": true
+    }
+   ],
+   "triggers": [],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "utility_bills",
+   "comment": null,
+   "columns": [
+    {
+     "name": "utility_bill_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('utility_bills_utility_bill_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "utility_type",
+     "type": "character varying(20)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "period_start",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "period_end",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "due_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "voided_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "created_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "utility_bills_amount_check",
+     "type": "CHECK",
+     "def": "CHECK ((amount > (0)::numeric))",
+     "columns": [
+      "amount"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "utility_bills_check",
+     "type": "CHECK",
+     "def": "CHECK ((period_end >= period_start))",
+     "columns": [
+      "period_end",
+      "period_start"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "utility_bills_created_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (created_by) REFERENCES users(user_id)",
+     "columns": [
+      "created_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "utility_bills_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "utility_bills_lease_id_utility_type_period_start_key",
+     "type": "UNIQUE",
+     "def": "UNIQUE (lease_id, utility_type, period_start)",
+     "columns": [
+      "lease_id",
+      "utility_type",
+      "period_start"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "utility_bills_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (utility_bill_id)",
+     "columns": [
+      "utility_bill_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "utility_bills_utility_type_check",
+     "type": "CHECK",
+     "def": "CHECK (((utility_type)::text = ANY ((ARRAY['Electricity'::character varying, 'Water'::character varying, 'Internet'::character varying, 'Gas'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "utility_type"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [],
+   "triggers": [
+    {
+     "name": "trg_protect_utility_bills",
+     "func": "protect_utility_bills",
+     "def": "CREATE TRIGGER trg_protect_utility_bills BEFORE DELETE OR UPDATE ON public.utility_bills FOR EACH ROW EXECUTE FUNCTION protect_utility_bills()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  }
+ ]
+}

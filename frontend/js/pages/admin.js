@@ -1,74 +1,65 @@
-import { get, post, put, del, qs } from '../api.js';
-import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, toast, fmtDate, fmtDateTime, nextId, alertBox, buildForm, section } from '../ui.js';
+import { get, getAll, post, put, del, qs } from '../api.js';
+import { h, pageHeader, dataTable, pager, statusBadge, emptyState, confirmDialog, formDialog, openDialog, toast, fmtDate, fmtDateTime, alertBox, buildForm, section,
+  opts, stripSpaces, closeDialog, passwordSentDialog, actionButton, runAction, filterBar, isFiltered, resultsCount, listEmpty } from '../ui.js';
 import { icon } from '../icons.js';
 import { go } from '../router.js';
+import { addPropertyDialog } from './properties.js';
 import { ApiError } from '../api.js';
 
 const ADMIN = ['Administrator'];
 const ROLE_NAMES = ['Administrator', 'Property Owner', 'Property Manager', 'Tenant', 'Maintenance Staff', 'Leasing Officer', 'Accountant'];
-const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant'];
-const opts = (list) => list.map((v) => ({ value: v, label: v }));
+const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant', 'Maintenance Staff'];
 const isLocked = (u) => u.locked_until && new Date(u.locked_until) > new Date();
 const isMfaLocked = (u) => u.mfa_locked_until && new Date(u.mfa_locked_until) > new Date();   // locked by too many wrong authenticator codes
-const stripSpaces = (v) => String(v || '').replace(/\s+/g, '');
-
-function showTempPassword(title, email, password) {
-  const copy = h('button', { type: 'button', class: 'btn btn-secondary', onClick: async () => {
-    try { await navigator.clipboard.writeText(password); toast('Password copied.'); } catch { toast('Could not copy automatically. Select the password and copy it.', 'error'); }
-  } }, 'Copy password');
-  const done = h('button', { type: 'button', class: 'btn btn-primary', onClick: (e) => e.target.closest('dialog').close() }, 'Done');
-  openDialog({ title, actions: [copy, done], content: h('div', null,
-    h('p', null, `Give this temporary password to ${email}. They must choose a new one when they first sign in.`),
-    h('code', { class: 'secret', 'aria-label': 'Temporary password' }, password),
-    alertBox('warn', h('strong', null, 'This is the only time it is shown. '), 'It is not stored anywhere you can read it again. If it is lost, reset the password.')) });
-}
 
 // ======================= users =======================
 async function renderUsers(ctx) {
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/admin/users' + qs({ search: q.search, role: q.role, active: q.active, page, limit: 10 }));
-  const sId = nextId('s'), rId = nextId('r'), aId = nextId('a');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter users' },
-    h('div', { class: 'field' }, h('label', { for: sId }, 'Search'), h('input', { id: sId, name: 'search', type: 'search', value: q.search || '', placeholder: 'Name or email' })),
-    h('div', { class: 'field' }, h('label', { for: rId }, 'Role'), h('select', { id: rId, name: 'role', value: q.role || '' }, h('option', { value: '' }, 'All roles'), ROLE_NAMES.map((r) => h('option', { value: r }, r)))),
-    h('div', { class: 'field' }, h('label', { for: aId }, 'Account status'), h('select', { id: aId, name: 'active', value: q.active || '' }, h('option', { value: '' }, 'All'), h('option', { value: 'true' }, 'Active'), h('option', { value: 'false' }, 'Inactive'))),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search', { size: 18 }), 'Apply'), h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/admin/users') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/admin/users' + qs({ search: filters.search.value.trim(), role: filters.role.value, active: filters.active.value })); });
+  const filters = filterBar({ label: 'Filter users', path: '/admin/users', query: q, fields: [
+    { name: 'search', label: 'Search', kind: 'search', placeholder: 'Name or email' },
+    { name: 'role', label: 'Role', kind: 'select', allLabel: 'All roles', options: ROLE_NAMES },
+    { name: 'active', label: 'Account status', kind: 'select', allLabel: 'All', options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }] },
+  ] });
+  const filtered = isFiltered(q, ['search', 'role', 'active']), noun = ['user', 'users'];
 
   const table = res.data.length ? dataTable({
     caption: 'User accounts',
     columns: [
       { label: 'Name', render: (u) => h('span', null, h('strong', null, u.full_name), String(u.user_id) === String(ctx.user.id) ? ' (you)' : '', h('div', { class: 'muted' }, u.email)) },
       { label: 'Role', key: 'role' },
-      { label: 'Status', render: (u) => h('span', { style: 'display:inline-flex;flex-wrap:wrap;gap:.35rem' }, u.is_active ? statusBadge('Active') : statusBadge('Inactive'), isLocked(u) ? statusBadge('Locked') : null,
+      { label: 'Status', render: (u) => h('span', { class: 'badge-group' }, u.is_active ? statusBadge('Active') : statusBadge('Inactive'), isLocked(u) ? statusBadge('Locked') : null,
         u.must_change_password ? h('span', { class: 'badge badge-warn' }, 'Temporary password') : null,
         isMfaLocked(u) ? h('span', { class: 'badge badge-danger' }, icon('alert', { size: 14 }), 'MFA locked') : null,
         u.mfa_enabled ? h('span', { class: 'badge badge-success' }, icon('checkCircle', { size: 14 }), 'MFA on') : h('span', { class: 'badge badge-warn' }, icon('alert', { size: 14 }), 'MFA off')) },
       { label: 'Created', render: (u) => fmtDate(u.created_at) },
       { label: 'Actions', actions: true, align: 'end', render: (u) => userActions(ctx, u) },
     ], rows: res.data })
-    : emptyState({ title: 'No users found', text: 'Try different filters.' });
+    : listEmpty({ filtered, total: res.total, path: '/admin/users', query: q, noun, title: 'No users yet', text: 'Create the first account with "Create user".' });
   return h('div', null,
-    pageHeader({ title: 'Users', description: 'Create accounts, change roles and manage access. There is no public sign-up.',
+    pageHeader({ title: 'Users', description: 'Create accounts, change roles and manage access. Tenants can also register themselves; you approve them under Registrations.',
       actions: [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => createUser(ctx) }, icon('plus', { size: 18 }), 'Create user')] }),
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/users' + qs({ ...q, page: n })) }));
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/users' + qs({ ...q, page: n })) }));
 }
 
 function userActions(ctx, u) {
   const self = String(u.user_id) === String(ctx.user.id);
+  // Buttons that only open a form are plain; buttons that send a request ignore a second click while it runs.
   const btn = (label, onClick) => h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `${label} ${u.full_name}`, onClick }, label);
-  const act = async (fn, msg) => { try { await fn(); toast(msg); ctx.reload(); } catch (e) { toast(e.message, 'error'); } };
+  const busyBtn = (label, onClick) => actionButton({ label, kind: 'ghost', size: 'sm', ariaLabel: `${label} ${u.full_name}`, onClick });
+  const act = (fn, msg) => runAction(fn, msg, ctx.reload);
   return h('div', { class: 'cell-actions' },
     btn('Edit', () => editUser(ctx, u, self)),
-    isLocked(u) || isMfaLocked(u) ? btn('Unlock', () => act(() => post(`/api/admin/users/${u.user_id}/unlock`), 'Account unlocked.')) : null,
-    btn('Reset password', async () => {
-      if (!(await confirmDialog({ title: `Reset password for ${u.full_name}?`, message: 'They are signed out everywhere and must use the new temporary password.', confirmLabel: 'Reset password', danger: true }))) return;
-      try { const r = await post(`/api/admin/users/${u.user_id}/reset-password`); showTempPassword('Temporary password', u.email, r.temporaryPassword); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
+    isLocked(u) || isMfaLocked(u) ? busyBtn('Unlock', () => act(() => post(`/api/admin/users/${u.user_id}/unlock`), 'Account unlocked.')) : null,
+    busyBtn('Reset password', async () => {
+      if (!(await confirmDialog({ title: `Reset password for ${u.full_name}?`, message: `They are signed out everywhere. A new temporary password is emailed to ${u.email}.`, confirmLabel: 'Reset password', danger: true }))) return;
+      try { await post(`/api/admin/users/${u.user_id}/reset-password`); passwordSentDialog({ title: 'Password reset', email: u.email }); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
     }),
     u.mfa_enabled && !self ? btn('Reset MFA', () => resetMfa(ctx, u)) : null,
     self ? null : u.is_active
-      ? btn('Deactivate', async () => { if (await confirmDialog({ title: `Deactivate ${u.full_name}?`, message: 'They are signed out immediately and cannot sign in until the account is reactivated. Their records are kept.', confirmLabel: 'Deactivate', danger: true })) act(() => post(`/api/admin/users/${u.user_id}/deactivate`), 'Account deactivated.'); })
-      : btn('Activate', () => act(() => post(`/api/admin/users/${u.user_id}/activate`), 'Account activated.')));
+      ? busyBtn('Deactivate', async () => { if (await confirmDialog({ title: `Deactivate ${u.full_name}?`, message: 'They are signed out immediately and cannot sign in until the account is reactivated. Their records are kept.', confirmLabel: 'Deactivate account', danger: true })) await act(() => post(`/api/admin/users/${u.user_id}/deactivate`), 'Account deactivated.'); })
+      : busyBtn('Activate', () => act(() => post(`/api/admin/users/${u.user_id}/activate`), 'Account activated.')));
 }
 
 // Lost authenticator AND lost recovery codes: the administrator removes the person's MFA after checking who they are.
@@ -88,7 +79,7 @@ function resetMfa(ctx, u) {
 function createUser(ctx) {
   formDialog({
     title: 'Create user', submitLabel: 'Create account',
-    intro: 'A temporary password is generated and shown once. The person must change it at first sign-in.',
+    intro: 'A temporary password is emailed to the address you enter. The person must change it at first sign-in.',
     fields: [
       { name: 'full_name', label: 'Full name', required: true, maxlength: 150, autocomplete: 'off' },
       { name: 'email', label: 'Email address', type: 'email', required: true, maxlength: 255 },
@@ -96,7 +87,7 @@ function createUser(ctx) {
       { name: 'role', label: 'Role', type: 'select', required: true, options: opts(ROLE_NAMES), hint: 'Choose the least access the person needs.' },
     ],
     initial: { role: 'Tenant' },
-    onSubmit: async (v) => { const r = await post('/api/admin/users', v); showTempPassword('Account created', r.data.email, r.temporaryPassword); ctx.reload(); },
+    onSubmit: async (v) => { const r = await post('/api/admin/users', v); passwordSentDialog({ title: 'Account created', email: r.data.email }); ctx.reload(); },
   });
 }
 function editUser(ctx, u, self) {
@@ -113,58 +104,115 @@ function editUser(ctx, u, self) {
   });
 }
 
-// ======================= property staff =======================
+// ======================= property access =======================
+// Owners and staff of every active property, and what is missing. Property and staff names only: the Administrator
+// never sees tenants, applications, leases, bills or payments here.
+const names = (list) => (list.length ? list.map((x) => x.full_name).join(', ') : h('span', { class: 'muted' }, 'None'));
+const readyBadge = (p) => (p.issues.length
+  ? h('span', { class: 'badge badge-warn' }, icon('alert', { size: 14 }), 'Needs attention')
+  : h('span', { class: 'badge badge-success' }, icon('checkCircle', { size: 14 }), 'Ready'));
+
 async function renderStaff(ctx) {
   const q = ctx.query;
-  const [props, res] = await Promise.all([get('/api/properties?limit=50'), get('/api/admin/property-staff' + qs({ propertyId: q.propertyId }))]);
-  const pid = nextId('p');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter assignments' },
-    h('div', { class: 'field' }, h('label', { for: pid }, 'Property'), h('select', { id: pid, name: 'propertyId', value: q.propertyId || '' }, h('option', { value: '' }, 'All properties'), props.data.map((p) => h('option', { value: p.property_id }, p.name)))),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply filter'), h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/admin/staff') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/admin/staff' + qs({ propertyId: filters.propertyId.value })); });
-  const table = res.data.length ? dataTable({
+  const [access, res] = await Promise.all([get('/api/admin/property-access'), get('/api/admin/property-staff' + qs({ propertyId: q.propertyId }))]);
+  const props = access.data;
+  const attention = props.filter((p) => p.issues.length);
+
+  const summary = props.length ? dataTable({
+    caption: 'Owner, staff and readiness of each active property',
+    columns: [
+      { label: 'Property', render: (p) => h('span', null, h('a', { href: `#/properties/${p.property_id}` }, h('strong', null, p.name)), h('div', { class: 'muted' }, p.city)) },
+      { label: 'Owner', render: (p) => (p.owner_user_id ? h('span', null, p.owner_name, p.owner_valid ? null : h('div', { class: 'muted' }, 'Inactive account')) : h('span', { class: 'muted' }, 'No owner')) },
+      { label: 'Managers', render: (p) => names(p.managers) },
+      { label: 'Leasing officers', render: (p) => names(p.leasing_officers) },
+      { label: 'Accountants', render: (p) => names(p.accountants) },
+      { label: 'Maintenance', render: (p) => names(p.maintenance) },
+      { label: 'Status', render: (p) => h('div', null, readyBadge(p), p.issues.length ? h('ul', { class: 'muted issue-list' }, p.issues.map((i) => h('li', null, i))) : null,
+          h('div', { class: 'muted mt-1' }, p.open_for_applications ? 'Open for applications' : 'Not open for applications')) },
+      { label: 'Actions', actions: true, align: 'end', render: (p) => h('div', { class: 'cell-actions' },
+        actionButton({ label: 'Set owner', kind: 'ghost', size: 'sm', ariaLabel: `Set the owner of ${p.name}`, onClick: () => setOwner(ctx, p) }),
+        actionButton({ label: 'Assign staff', kind: 'ghost', size: 'sm', ariaLabel: `Assign staff to ${p.name}`, onClick: () => assignStaff(ctx, p) })) },
+    ], rows: props })
+    : emptyState({ title: 'No properties yet', text: 'Use "Add property" to add the first one.' });
+
+  // The filter sits below the Properties table, so Apply / Reset bring the user back to it (not to the top of the page).
+  const filters = filterBar({ label: 'Filter assignments', path: '/admin/staff', query: q, stayOnApply: true, fields: [
+    { name: 'propertyId', label: 'Property', kind: 'select', allLabel: 'All properties', options: props.map((p) => ({ value: String(p.property_id), label: p.name })) },
+  ] });
+  const filtered = isFiltered(q, ['propertyId']), noun = ['assignment', 'assignments'], count = res.data.length;
+  const table = count ? dataTable({
     caption: 'Staff assigned to properties',
     columns: [
       { label: 'Property', key: 'property' }, { label: 'Person', render: (a) => h('span', null, h('strong', null, a.full_name), h('div', { class: 'muted' }, a.email)) },
       { label: 'Role', key: 'role' }, { label: 'Assigned', render: (a) => fmtDate(a.assigned_at) },
-      { label: 'Actions', actions: true, align: 'end', render: (a) => h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Remove ${a.full_name} from ${a.property}`, onClick: async () => {
-        if (!(await confirmDialog({ title: 'Remove this assignment?', message: `${a.full_name} will immediately lose access to ${a.property}.`, confirmLabel: 'Remove assignment', danger: true }))) return;
-        try { await del('/api/admin/property-staff', { user_id: a.user_id, property_id: a.property_id }); toast('Assignment removed.'); ctx.reload(); } catch (e) { toast(e.message, 'error'); }
-      } }, 'Remove') },
+      { label: 'Actions', actions: true, align: 'end', render: (a) => actionButton({ label: 'Remove', kind: 'ghost', size: 'sm', ariaLabel: `Remove ${a.full_name} from ${a.property}`, onClick: () => removeAssignment(ctx, a, props) }) },
     ], rows: res.data })
-    : emptyState({ title: 'No staff assigned', text: 'Managers, leasing officers and accountants only see the properties they are assigned to.' });
+    : listEmpty({ filtered, path: '/admin/staff', query: q, noun, stayLabel: 'Filter assignments', title: 'No staff assigned', text: 'Managers, leasing officers and accountants only see the properties they are assigned to. Managers can give maintenance jobs only to the maintenance staff of the property.' });
+
   return h('div', null,
-    pageHeader({ title: 'Property staff', description: 'Who can work on which property. Staff only see properties they are assigned to.',
-      actions: [h('button', { type: 'button', class: 'btn btn-primary', onClick: () => assignStaff(ctx, props.data) }, icon('plus', { size: 18 }), 'Assign staff')] }),
-    filters, table);
+    pageHeader({ title: 'Property access', description: 'Who owns and who works on each property. Owners and staff only see the properties listed for them here.',
+      actions: [
+        actionButton({ label: 'Add property', icon: 'plus', kind: 'primary', onClick: () => addPropertyDialog(() => ctx.reload()) })] }),
+    attention.length
+      ? alertBox('warn', h('strong', null, `${attention.length} ${attention.length === 1 ? 'property needs' : 'properties need'} attention. `), 'Tenants can apply for units only in properties with at least one active manager.')
+      : (props.length ? alertBox('success', 'Every active property has an owner, a manager, a leasing officer, an accountant and maintenance staff.') : null),
+    section('Properties', summary),
+    // The assignments list is not paged: the API returns all of them, so the count is the full list.
+    section('Staff assignments', filters, resultsCount({ total: count, page: 1, limit: count || 1, filtered, noun }), table));
 }
-async function assignStaff(ctx, properties) {
-  if (!properties.length) { toast('There are no properties yet.', 'error'); return; }
-  let people;
-  try { people = (await Promise.all(STAFF_ROLES.map((r) => get('/api/admin/users' + qs({ role: r, active: 'true', limit: 50 }))))).flatMap((r) => r.data); } catch (e) { toast(e.message, 'error'); return; }
-  if (!people.length) { toast('There are no managers, leasing officers or accountants to assign. Create some first.', 'error'); return; }
+
+async function setOwner(ctx, p) {
+  let owners;
+  try { owners = (await getAll('/api/admin/users' + qs({ role: 'Property Owner', active: 'true' }))).data; } catch (e) { toast(e.message, 'error'); return; }
   formDialog({
-    title: 'Assign staff to a property', submitLabel: 'Assign',
+    title: `Owner of ${p.name}`, submitLabel: 'Save owner',
+    intro: 'The owner sees this property, its buildings and units, and the lease summaries and collections for it. Only the Administrator can change the owner.',
+    fields: [{ name: 'owner_user_id', label: 'Owner', type: 'select', options: [{ value: '', label: 'No owner' }, ...owners.map((u) => ({ value: u.user_id, label: `${u.full_name} (${u.email})` }))],
+      hint: owners.length ? 'Only active Property Owner accounts are listed.' : 'There are no active Property Owner accounts. Create one in Users first.' }],
+    initial: { owner_user_id: p.owner_user_id && p.owner_valid ? String(p.owner_user_id) : '' },
+    onSubmit: async (v) => {
+      const r = await put(`/api/admin/properties/${p.property_id}/owner`, { owner_user_id: v.owner_user_id || null });
+      toast(r.changed ? 'Owner saved.' : 'The owner was already set to that.'); ctx.reload();
+    },
+  });
+}
+
+// Opened from one property's row, so the property is fixed.
+async function assignStaff(ctx, property) {
+  let people;
+  try { people = (await Promise.all(STAFF_ROLES.map((r) => getAll('/api/admin/users' + qs({ role: r, active: 'true' }))))).flatMap((r) => r.data); } catch (e) { toast(e.message, 'error'); return; }
+  if (!people.length) { toast('There are no managers, leasing officers, accountants or maintenance staff to assign. Create some first.', 'error'); return; }
+  formDialog({
+    title: `Assign staff to ${property.name}`, submitLabel: 'Assign',
     fields: [
-      { name: 'property_id', label: 'Property', type: 'select', required: true, placeholder: 'Choose a property', options: properties.map((p) => ({ value: p.property_id, label: p.name })) },
       { name: 'user_id', label: 'Person', type: 'select', required: true, placeholder: 'Choose a person', options: people.map((u) => ({ value: u.user_id, label: `${u.full_name} (${u.role})` })) },
     ],
-    onSubmit: async (v) => { await post('/api/admin/property-staff', v); toast('Staff assigned.'); ctx.reload(); },
+    onSubmit: async (v) => { await post('/api/admin/property-staff', { user_id: v.user_id, property_id: property.property_id }); toast('Staff assigned.'); ctx.reload(); },
   });
+}
+
+async function removeAssignment(ctx, a, props) {
+  const p = props.find((x) => String(x.property_id) === String(a.property_id));
+  const lastManager = a.role === 'Property Manager' && p && p.managers.length === 1 && String(p.managers[0].user_id) === String(a.user_id);
+  const message = `${a.full_name} will immediately lose access to ${a.property}.` + (lastManager
+    ? ' This is the last active manager: tenants will no longer see its vacant units or be able to apply until another manager is assigned. Existing applications are not changed.'
+    : '') + (a.role === 'Maintenance Staff'
+    ? ' Managers can no longer give them new jobs here. Open jobs they already have at this property stay with them until finished.'
+    : '');
+  if (!(await confirmDialog({ title: 'Remove this assignment?', message, confirmLabel: 'Remove assignment', danger: true }))) return;
+  await runAction(() => del('/api/admin/property-staff', { user_id: a.user_id, property_id: a.property_id }), 'Assignment removed.', ctx.reload);
 }
 
 // ======================= audit log =======================
 async function renderAudit(ctx) {
   const q = ctx.query, page = Math.max(1, parseInt(q.page, 10) || 1);
   const res = await get('/api/admin/audit-logs' + qs({ action: q.action, outcome: q.outcome, from: q.from, to: q.to, page, limit: 20 }));
-  const a = nextId('a'), o = nextId('o'), f = nextId('f'), t = nextId('t');
-  const filters = h('form', { class: 'filters', role: 'search', 'aria-label': 'Filter the audit log' },
-    h('div', { class: 'field' }, h('label', { for: a }, 'Action'), h('input', { id: a, name: 'action', value: q.action || '', placeholder: 'For example LOGIN_FAILED' })),
-    h('div', { class: 'field' }, h('label', { for: o }, 'Outcome'), h('select', { id: o, name: 'outcome', value: q.outcome || '' }, h('option', { value: '' }, 'All outcomes'), ['SUCCESS', 'FAILURE', 'DENIED'].map((x) => h('option', { value: x }, x)))),
-    h('div', { class: 'field' }, h('label', { for: f }, 'From'), h('input', { id: f, name: 'from', type: 'date', value: q.from || '' })),
-    h('div', { class: 'field' }, h('label', { for: t }, 'To'), h('input', { id: t, name: 'to', type: 'date', value: q.to || '' })),
-    h('div', { class: 'filters-actions' }, h('button', { type: 'submit', class: 'btn btn-primary' }, 'Apply'), h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => go('/admin/audit') }, 'Reset')));
-  filters.addEventListener('submit', (e) => { e.preventDefault(); go('/admin/audit' + qs({ action: filters.action.value.trim(), outcome: filters.outcome.value, from: filters.from.value, to: filters.to.value })); });
+  const filters = filterBar({ label: 'Filter the audit log', path: '/admin/audit', query: q, fields: [
+    { name: 'action', label: 'Action', kind: 'search', placeholder: 'For example LOGIN_FAILED' },
+    { name: 'outcome', label: 'Outcome', kind: 'select', allLabel: 'All outcomes', options: ['SUCCESS', 'FAILURE', 'DENIED'] },
+    { name: 'from', label: 'From', kind: 'date' }, { name: 'to', label: 'To', kind: 'date' },
+  ] });
+  const filtered = isFiltered(q, ['action', 'outcome', 'from', 'to']), noun = ['event', 'events'];
   const table = res.data.length ? dataTable({
     caption: 'Audit log',
     columns: [
@@ -172,12 +220,13 @@ async function renderAudit(ctx) {
       { label: 'Record', render: (r) => (r.entity_type ? `${r.entity_type}${r.entity_id ? ' #' + r.entity_id : ''}` : null) },
       { label: 'Outcome', render: (r) => statusBadge(r.outcome) }, { label: 'IP address', key: 'ip_address' },
       { label: 'Details', actions: true, align: 'end', render: (r) => (r.details ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Details of ${r.action} at ${fmtDateTime(r.occurred_at)}`,
-        onClick: () => openDialog({ title: r.action, content: h('pre', { class: 'json' }, JSON.stringify(r.details, null, 2)), actions: [h('button', { type: 'button', class: 'btn btn-secondary', onClick: (e) => e.target.closest('dialog').close() }, 'Close')] }) }, 'View') : null) },
+        onClick: () => openDialog({ title: r.action, content: h('pre', { class: 'json' }, JSON.stringify(r.details, null, 2)), actions: [h('button', { type: 'button', class: 'btn btn-secondary', onClick: closeDialog }, 'Close')] }) }, 'View') : null) },
     ], rows: res.data })
-    : emptyState({ title: 'No matching events', text: 'Try a wider date range or fewer filters.' });
+    : listEmpty({ filtered, total: res.total, path: '/admin/audit', query: q, noun, title: 'No events yet', text: 'Sign-ins, changes and denied requests are recorded here.' });
   return h('div', null,
     pageHeader({ title: 'Audit log', description: 'A permanent record of sign-ins, changes and denied requests. It cannot be edited or deleted.' }),
-    filters, table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/audit' + qs({ ...q, page: n })) }));
+    filters, resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/admin/audit' + qs({ ...q, page: n })) }));
 }
 
 // ======================= settings =======================
@@ -193,16 +242,16 @@ async function renderSettings(ctx) {
     if (!form.validate()) return;
     btn.disabled = true; btn.setAttribute('aria-busy', 'true');
     try { await put('/api/admin/settings', form.values()); toast('Settings saved.'); }
-    catch (err) { form.showErrors(err instanceof ApiError && err.details && err.details.length ? err.details : [err.message]); }
+    catch (err) { form.showErrors(err instanceof ApiError && err.details && err.details.length ? err.details : [err.message || 'Something went wrong. Please try again.']); }
     finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
   });
   ctx.setTitle('Settings');
-  return h('div', null, pageHeader({ title: 'Settings', description: 'System-wide settings. Each change is written to the audit log.' }), h('div', { class: 'card', style: 'max-width:640px' }, form.el));
+  return h('div', null, pageHeader({ title: 'Settings', description: 'System-wide settings. Each change is written to the audit log.' }), h('div', { class: 'card max-w-form' }, form.el));
 }
 
 export const routes = [
-  { path: '/admin/users', title: 'Users', roles: ADMIN, nav: { label: 'Users', icon: 'users' }, render: renderUsers },
-  { path: '/admin/staff', title: 'Property staff', roles: ADMIN, nav: { label: 'Property staff', icon: 'building' }, render: renderStaff },
-  { path: '/admin/audit', title: 'Audit log', roles: ADMIN, nav: { label: 'Audit log', icon: 'shield' }, render: renderAudit },
-  { path: '/admin/settings', title: 'Settings', roles: ADMIN, nav: { label: 'Settings', icon: 'settings' }, render: renderSettings },
+  { path: '/admin/users', title: 'Users', roles: ADMIN, nav: { label: 'Users', icon: 'users', group: 'admin' }, render: renderUsers },
+  { path: '/admin/staff', title: 'Property access', roles: ADMIN, nav: { label: 'Property access', icon: 'building', group: 'admin' }, render: renderStaff },
+  { path: '/admin/audit', title: 'Audit log', roles: ADMIN, nav: { label: 'Audit log', icon: 'shield', group: 'admin' }, render: renderAudit },
+  { path: '/admin/settings', title: 'Settings', roles: ADMIN, nav: { label: 'Settings', icon: 'settings', group: 'admin' }, render: renderSettings },
 ];

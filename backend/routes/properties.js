@@ -1,7 +1,7 @@
-// Properties, buildings and units.
 const express = require('express');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
+const { notifySafe } = require('../services/notify');
 const { requireRole } = require('../middleware/auth');
 const access = require('../services/access');
 const { validate, paging, toId } = require('../validators/common');
@@ -9,6 +9,7 @@ const { validate, paging, toId } = require('../validators/common');
 const router = express.Router();
 const READERS = ['Administrator', 'Property Owner', 'Property Manager', 'Leasing Officer', 'Accountant'];
 const MANAGER = 'Property Manager';
+const ADMIN = 'Administrator';
 const PROPERTY_TYPES = ['Apartment', 'Condominium', 'Commercial', 'Mixed-Use'];
 const UNIT_TYPES = ['Studio', '1BR', '2BR', '3BR', 'Commercial', 'Other'];
 const MANUAL_STATUSES = ['Available', 'Reserved', 'Under Maintenance'];
@@ -22,9 +23,16 @@ router.param('id', (req, res, next, val) => {
 
 const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
+async function withTx(fn) {
+  const c = await pool.connect();
+  try { await c.query('BEGIN'); const r = await fn(c); await c.query('COMMIT'); return r; }
+  catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }
+  finally { c.release(); }
+}
+const httpErr = (status, msg) => Object.assign(new Error(msg), { status });
 
-// Write gate: assigned Property Manager only. Users who cannot even see the property get 404 (no existence leak).
-async function gateWrite(req, res, propertyId) {
+async function gateWrite(req, res, propertyId, { allowAdmin = false } = {}) {
+  if (allowAdmin && me(req).role === ADMIN && (await access.loadVisibleProperty(me(req), propertyId))) return true;
   if (await access.canWriteProperty(me(req), propertyId)) return true;
   const visible = await access.loadVisibleProperty(me(req), propertyId);
   await audit({ actorId: me(req).id, action: 'ACCESS_DENIED', outcome: 'DENIED', ip: req.ip,
@@ -33,16 +41,25 @@ async function gateWrite(req, res, propertyId) {
   return false;
 }
 
-async function hasActiveLease(where, id) {
-  const sqls = {
-    property: `SELECT 1 FROM leases l JOIN units u ON u.unit_id = l.unit_id JOIN buildings b ON b.building_id = u.building_id
-               WHERE b.property_id = $1 AND l.status = 'Active' LIMIT 1`,
-    building: `SELECT 1 FROM leases l JOIN units u ON u.unit_id = l.unit_id
-               WHERE u.building_id = $1 AND l.status = 'Active' LIMIT 1`,
-    unit:     `SELECT 1 FROM leases WHERE unit_id = $1 AND status = 'Active' LIMIT 1`,
-  };
-  return (await pool.query(sqls[where], [id])).rowCount > 0;
+async function archiveBlockers(db, where, id) {
+  const unitIds = where === 'property'
+    ? 'SELECT u.unit_id FROM units u JOIN buildings b ON b.building_id = u.building_id WHERE b.property_id = $1'
+    : 'SELECT $1::bigint';
+  const r = await db.query(
+    `SELECT
+       (SELECT COUNT(*) FROM leases l WHERE l.unit_id IN (${unitIds}) AND l.status = 'Active')::int AS active,
+       (SELECT COUNT(*) FROM leases l WHERE l.unit_id IN (${unitIds}) AND l.status IN ('Draft','Pending Approval'))::int AS in_progress,
+       (SELECT COUNT(*) FROM rental_applications a WHERE a.unit_id IN (${unitIds})
+          AND (a.status IN ('Pending','Under Review') OR (a.status = 'Approved' AND NOT EXISTS (
+               SELECT 1 FROM leases l2 WHERE l2.application_id = a.application_id AND l2.status IN ('Active','Expired','Terminated')))))::int AS apps`, [id]);
+  const { active, in_progress: draft, apps } = r.rows[0];
+  const out = [];
+  if (active) out.push(`${active} active lease${active === 1 ? '' : 's'}`);
+  if (draft) out.push(`${draft} lease${draft === 1 ? '' : 's'} in draft or waiting for approval`);
+  if (apps) out.push(`${apps} open or approved application${apps === 1 ? '' : 's'}`);
+  return out;
 }
+const blockedMsg = (what, reasons) => `This ${what} cannot be archived yet: ${reasons.join(', ')}. Finish, cancel or terminate them first.`;
 
 // ---------------- PROPERTIES ----------------
 const propertyRules = {
@@ -51,15 +68,25 @@ const propertyRules = {
   city: { type: 'text', max: 100, required: true, label: 'City' },
   property_type: { type: 'enum', values: PROPERTY_TYPES, required: true, label: 'Property type' },
   description: { type: 'text', max: 2000, label: 'Description' },
-  owner_user_id: { type: 'id', label: 'Owner' },
 };
 
-async function ownerIsValid(ownerId) {
-  if (!ownerId) return true;
+async function refuseOwnerChange(req, res) {
+  if (!req.body || !Object.prototype.hasOwnProperty.call(req.body, 'owner_user_id')) return false;
+  const norm = (x) => (x === null || x === undefined || x === '' ? null : String(x));
+  const cur = await pool.query('SELECT owner_user_id FROM properties WHERE property_id = $1', [req.recordId]);
+  if (cur.rows[0] && norm(cur.rows[0].owner_user_id) === norm(req.body.owner_user_id)) return false;
+  await audit({ actorId: me(req).id, action: 'ACCESS_DENIED', outcome: 'DENIED', ip: req.ip, entityType: 'property',
+                entityId: req.recordId, details: { method: req.method, path: req.originalUrl, field: 'owner_user_id' } });
+  res.status(403).json({ error: me(req).role === ADMIN
+    ? 'Change the owner on the Property access page.'
+    : 'Only the Administrator can set or change the owner of a property.' });
+  return true;
+}
+
+async function activeUserWithRole(id, role) {
   const r = await pool.query(
-    `SELECT 1 FROM users u JOIN roles r ON r.role_id = u.role_id
-     WHERE u.user_id = $1 AND r.name = 'Property Owner' AND u.is_active`, [ownerId]);
-  return r.rowCount > 0;
+    `SELECT u.user_id, u.full_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = $1 AND u.is_active AND r.name = $2`, [id, role]);
+  return r.rows[0] || null;
 }
 
 router.get('/properties', requireRole(...READERS), async (req, res, next) => {
@@ -84,6 +111,7 @@ router.get('/properties', requireRole(...READERS), async (req, res, next) => {
             WHERE b.property_id = p.property_id)::int AS units,
          (SELECT COUNT(*) FROM v_unit_occupancy o JOIN buildings b ON b.building_id = o.building_id
             WHERE b.property_id = p.property_id AND o.effective_status = 'Occupied')::int AS occupied_units,
+         (SELECT ph.photo_id FROM property_photos ph WHERE ph.property_id = p.property_id AND ph.is_cover AND ph.removed_at IS NULL) AS cover_photo_id,
          COUNT(*) OVER()::int AS total
        FROM properties p WHERE ${where.join(' AND ')}
        ORDER BY p.name LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
@@ -95,54 +123,83 @@ router.get('/properties/:id', requireRole(...READERS), async (req, res, next) =>
   try {
     const p = await access.loadVisibleProperty(me(req), req.recordId);
     if (!p) return res.status(404).json({ error: 'Not found.' });
-    res.json({ data: p });
+    // The owner's name only (no email or other account details), for "Owner: ..." on the property page.
+    const o = p.owner_user_id ? await pool.query('SELECT full_name FROM users WHERE user_id = $1', [p.owner_user_id]) : null;
+    res.json({ data: { ...p, owner_name: o && o.rows[0] ? o.rows[0].full_name : null } });
   } catch (e) { next(e); }
 });
 
-router.post('/properties', requireRole(MANAGER), async (req, res, next) => {
+router.post('/properties', requireRole(ADMIN), async (req, res, next) => {
   const client = await pool.connect();
   try {
-    const { values: v, errors } = validate(req.body, propertyRules);
+    const { values: v, errors } = validate(req.body, {
+      ...propertyRules,
+      owner_user_id: { type: 'id', label: 'Owner' },
+      manager_user_id: { type: 'id', label: 'Manager' },
+    });
     if (errors.length) return bad(res, errors);
-    if (!(await ownerIsValid(v.owner_user_id))) return bad(res, ['Owner must be an active Property Owner account.']);
+    const owner = v.owner_user_id ? await activeUserWithRole(v.owner_user_id, 'Property Owner') : null;
+    if (v.owner_user_id && !owner) return bad(res, ['The owner must be an active Property Owner account.']);
+    const manager = v.manager_user_id ? await activeUserWithRole(v.manager_user_id, MANAGER) : null;
+    if (v.manager_user_id && !manager) return bad(res, ['The manager must be an active Property Manager account.']);
     await client.query('BEGIN');
     const ins = await client.query(
       `INSERT INTO properties (name, address_line, city, property_type, description, owner_user_id)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [v.name, v.address_line, v.city, v.property_type, v.description, v.owner_user_id]);
-    // The creator is automatically assigned so they can manage it
-    await client.query('INSERT INTO property_staff (user_id, property_id) VALUES ($1,$2)', [me(req).id, ins.rows[0].property_id]);
+      [v.name, v.address_line, v.city, v.property_type, v.description, owner ? owner.user_id : null]);
+    const p = ins.rows[0];
+    if (manager) await client.query('INSERT INTO property_staff (user_id, property_id) VALUES ($1,$2)', [manager.user_id, p.property_id]);
     await client.query('COMMIT');
-    await audit({ actorId: me(req).id, action: 'PROPERTY_CREATED', entityType: 'property', entityId: ins.rows[0].property_id, ip: req.ip });
-    res.status(201).json({ data: ins.rows[0] });
+    await audit({ actorId: me(req).id, action: 'PROPERTY_CREATED', entityType: 'property', entityId: p.property_id, ip: req.ip,
+                  details: { owner_user_id: owner ? String(owner.user_id) : null } });
+    if (manager) await audit({ actorId: me(req).id, action: 'PROPERTY_STAFF_ASSIGNED', entityType: 'property', entityId: p.property_id, ip: req.ip, details: { user_id: manager.user_id } });
+    // Same wording as the Property access page: the property's name and city only.
+    if (owner) await notifySafe({ type: 'General', title: 'You were added as a property owner',
+      body: `An administrator recorded you as the owner of ${p.name}, ${p.city}. You can view it under Properties.`, recipientIds: [owner.user_id], createdBy: me(req).id });
+    res.status(201).json({ data: p });
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); }
   finally { client.release(); }
 });
 
-router.put('/properties/:id', requireRole(MANAGER), async (req, res, next) => {
+router.put('/properties/:id', requireRole(ADMIN, MANAGER), async (req, res, next) => {
   try {
-    if (!(await gateWrite(req, res, req.recordId))) return;
+    if (!(await gateWrite(req, res, req.recordId, { allowAdmin: true }))) return;
+    if (await refuseOwnerChange(req, res)) return;
     const { values: v, errors } = validate(req.body, propertyRules);
     if (errors.length) return bad(res, errors);
-    if (!(await ownerIsValid(v.owner_user_id))) return bad(res, ['Owner must be an active Property Owner account.']);
     const r = await pool.query(
-      `UPDATE properties SET name=$1, address_line=$2, city=$3, property_type=$4, description=$5, owner_user_id=$6, updated_at=now()
-       WHERE property_id=$7 AND archived_at IS NULL RETURNING *`,
-      [v.name, v.address_line, v.city, v.property_type, v.description, v.owner_user_id, req.recordId]);
+      `UPDATE properties SET name=$1, address_line=$2, city=$3, property_type=$4, description=$5, updated_at=now()
+       WHERE property_id=$6 AND archived_at IS NULL RETURNING *`,
+      [v.name, v.address_line, v.city, v.property_type, v.description, req.recordId]);
     if (!r.rows[0]) return res.status(409).json({ error: 'Archived properties cannot be edited.' });
     await audit({ actorId: me(req).id, action: 'PROPERTY_UPDATED', entityType: 'property', entityId: req.recordId, ip: req.ip });
     res.json({ data: r.rows[0] });
   } catch (e) { next(e); }
 });
 
-router.post('/properties/:id/archive', requireRole(MANAGER), async (req, res, next) => {
+router.post('/properties/:id/archive', requireRole(ADMIN), async (req, res, next) => {
   try {
-    if (!(await gateWrite(req, res, req.recordId))) return;
-    if (await hasActiveLease('property', req.recordId)) {
-      return res.status(409).json({ error: 'Cannot archive a property that has active leases.' });
-    }
-    await pool.query('UPDATE properties SET archived_at = now(), updated_at = now() WHERE property_id = $1 AND archived_at IS NULL', [req.recordId]);
+    if (!(await access.loadVisibleProperty(me(req), req.recordId))) return res.status(404).json({ error: 'Not found.' });
+    await withTx(async (c) => {
+      const p = (await c.query('SELECT archived_at FROM properties WHERE property_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+      if (p.archived_at) throw httpErr(409, 'This property is already archived.');
+      const reasons = await archiveBlockers(c, 'property', req.recordId);
+      if (reasons.length) throw httpErr(409, blockedMsg('property', reasons));
+      await c.query('UPDATE properties SET archived_at = now(), updated_at = now() WHERE property_id = $1', [req.recordId]);
+    });
     await audit({ actorId: me(req).id, action: 'PROPERTY_ARCHIVED', entityType: 'property', entityId: req.recordId, ip: req.ip });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+router.post('/properties/:id/restore', requireRole(ADMIN), async (req, res, next) => {
+  try {
+    const r = await pool.query('UPDATE properties SET archived_at = NULL, updated_at = now() WHERE property_id = $1 AND archived_at IS NOT NULL RETURNING property_id', [req.recordId]);
+    if (!r.rowCount) {
+      const exists = await pool.query('SELECT 1 FROM properties WHERE property_id = $1', [req.recordId]);
+      return exists.rowCount ? res.status(409).json({ error: 'This property is not archived.' }) : res.status(404).json({ error: 'Not found.' });
+    }
+    await audit({ actorId: me(req).id, action: 'PROPERTY_RESTORED', entityType: 'property', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
@@ -250,10 +307,42 @@ router.post('/units/:id/archive', requireRole(MANAGER), async (req, res, next) =
     const u = await access.loadVisibleUnit(me(req), req.recordId);
     if (!u) return res.status(404).json({ error: 'Not found.' });
     if (!(await gateWrite(req, res, u.property_id))) return;
-    if (await hasActiveLease('unit', req.recordId)) return res.status(409).json({ error: 'Cannot archive a unit that has an active lease.' });
-    await pool.query('UPDATE units SET archived_at = now() WHERE unit_id = $1 AND archived_at IS NULL', [req.recordId]);
+    await withTx(async (c) => {
+      await c.query('SELECT 1 FROM properties WHERE property_id = $1 FOR UPDATE', [u.property_id]);   // blocks new applications meanwhile
+      const cur = (await c.query('SELECT archived_at FROM units WHERE unit_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+      if (cur.archived_at) throw httpErr(409, 'This unit is already archived.');
+      const reasons = await archiveBlockers(c, 'unit', req.recordId);
+      if (reasons.length) throw httpErr(409, blockedMsg('unit', reasons));
+      await c.query('UPDATE units SET archived_at = now() WHERE unit_id = $1', [req.recordId]);
+    });
     await audit({ actorId: me(req).id, action: 'UNIT_ARCHIVED', entityType: 'unit', entityId: req.recordId, ip: req.ip });
     res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+router.post('/units/:id/restore', requireRole(MANAGER), async (req, res, next) => {
+  try {
+    const u = await access.loadVisibleUnit(me(req), req.recordId);
+    if (!u) return res.status(404).json({ error: 'Not found.' });
+    if (!(await gateWrite(req, res, u.property_id))) return;
+    const parent = (await pool.query(
+      `SELECT b.archived_at AS b_arch, p.archived_at AS p_arch FROM buildings b JOIN properties p ON p.property_id = b.property_id WHERE b.building_id = $1`, [u.building_id])).rows[0];
+    if (parent.b_arch || parent.p_arch) return res.status(409).json({ error: 'Restore the property (or building) first.' });
+    const r = await pool.query('UPDATE units SET archived_at = NULL WHERE unit_id = $1 AND archived_at IS NOT NULL', [req.recordId]);
+    if (!r.rowCount) return res.status(409).json({ error: 'This unit is not archived.' });
+    await audit({ actorId: me(req).id, action: 'UNIT_RESTORED', entityType: 'unit', entityId: req.recordId, ip: req.ip });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+router.get('/properties/:id/archived-units', requireRole(...READERS), async (req, res, next) => {
+  try {
+    if (!(await access.loadVisibleProperty(me(req), req.recordId))) return res.status(404).json({ error: 'Not found.' });
+    const { rows } = await pool.query(
+      `SELECT u.unit_id, u.unit_number, u.unit_type, u.rental_rate, u.manual_status, u.archived_at, b.building_id, b.name AS building
+       FROM units u JOIN buildings b ON b.building_id = u.building_id
+       WHERE b.property_id = $1 AND u.archived_at IS NOT NULL ORDER BY b.name, u.unit_number`, [req.recordId]);
+    res.json({ data: rows });
   } catch (e) { next(e); }
 });
 

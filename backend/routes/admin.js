@@ -1,7 +1,4 @@
-// Administrator: accounts, roles, property-staff assignments, settings, audit log. Mounted at /api
-// The Administrator deliberately has NO routes to tenant, lease or financial records.
 const express = require('express');
-const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
@@ -10,11 +7,14 @@ const { validate, paging, toId } = require('../validators/common');
 const mfa = require('../services/mfa');
 const mfaRepo = require('../services/mfaRepo');
 const { notifySafe } = require('../services/notify');
+const { newTempPassword } = require('../services/tempPassword');
+const { rememberCurrent } = require('../services/passwordHistory');
+const { sendTempPassword } = require('../services/mailer');
 
 const router = express.Router();
 const ADMIN = 'Administrator';
 const ROLE_NAMES = ['Administrator', 'Property Owner', 'Property Manager', 'Tenant', 'Maintenance Staff', 'Leasing Officer', 'Accountant'];
-const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant'];
+const STAFF_ROLES = ['Property Manager', 'Leasing Officer', 'Accountant', 'Maintenance Staff'];
 const me = (req) => req.session.user;
 const bad = (res, errors) => res.status(400).json({ error: 'Validation failed.', details: errors });
 const notFound = (res) => res.status(404).json({ error: 'Not found.' });
@@ -27,15 +27,12 @@ router.param('id', (req, res, next, val) => {
   next();
 });
 
-// Random temporary password that satisfies the password policy
-function generatePassword() {
-  const sets = ['abcdefghjkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_=+'];
-  const all = sets.join('');
-  const chars = sets.map((s) => s[crypto.randomInt(s.length)]);
-  while (chars.length < 16) chars.push(all[crypto.randomInt(all.length)]);
-  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
-  return chars.join('');
-}
+// Audit row for a failed email; never contains the password.
+const mailFailed = (req, purpose, err, entityId = null, details = {}) => {
+  console.error('EMAIL SEND FAILED:', purpose, err.code || '', err.message);
+  return audit({ actorId: me(req).id, action: 'EMAIL_SEND_FAILED', outcome: 'FAILURE', entityType: 'user', entityId, ip: req.ip,
+    details: { purpose, error_code: err.code || null, ...details } });
+};
 // Role/status changes take effect immediately: kill the user's open sessions
 const killSessions = (userId) => pool.query(`DELETE FROM session WHERE (sess->'user'->>'id') = $1 OR (sess->'pending'->>'userId') = $1`, [String(userId)]);
 // Has this administrator already done that action to this account in the last 24 hours?
@@ -79,8 +76,9 @@ router.get('/admin/users', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Controlled provisioning: there is no public registration. The temporary password is shown once.
+// Controlled provisioning: the temporary password is emailed; the account is kept only if the email was sent.
 router.post('/admin/users', async (req, res, next) => {
+  const c = await pool.connect();
   try {
     const { values: v, errors } = validate(req.body, {
       email: { type: 'text', max: 255, required: true, label: 'Email' },
@@ -90,16 +88,24 @@ router.post('/admin/users', async (req, res, next) => {
     });
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) errors.push('Email is not valid.');
     if (errors.length) return bad(res, errors);
-    const temp = generatePassword();
-    const hash = await bcrypt.hash(temp, 12);
-    const r = await pool.query(
+    const email = v.email.toLowerCase();
+    const { password, hash } = await newTempPassword();
+    await c.query('BEGIN');
+    const r = await c.query(
       `INSERT INTO users (email, password_hash, full_name, phone, role_id, must_change_password, created_by)
        SELECT $1, $2, $3, $4, role_id, TRUE, $6 FROM roles WHERE name = $5 RETURNING user_id`,
-      [v.email.toLowerCase(), hash, v.full_name, v.phone, v.role, me(req).id]);
-    await audit({ actorId: me(req).id, action: 'USER_CREATED', entityType: 'user', entityId: r.rows[0].user_id, ip: req.ip, details: { role: v.role } });
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(201).json({ data: { user_id: r.rows[0].user_id, email: v.email.toLowerCase(), role: v.role }, temporaryPassword: temp });
-  } catch (e) { next(e); }
+      [email, hash, v.full_name, v.phone, v.role, me(req).id]);
+    try { await sendTempPassword({ to: email, fullName: v.full_name, password, reason: 'created' }); }
+    catch (err) {
+      await c.query('ROLLBACK');
+      await mailFailed(req, 'USER_CREATED', err, null, { role: v.role });
+      return res.status(502).json({ error: 'The account was not created because the email with the temporary password could not be sent. Check the email settings and try again.' });
+    }
+    await c.query('COMMIT');
+    await audit({ actorId: me(req).id, action: 'USER_CREATED', entityType: 'user', entityId: r.rows[0].user_id, ip: req.ip, details: { role: v.role, emailed: true } });
+    res.status(201).json({ data: { user_id: r.rows[0].user_id, email, role: v.role }, emailSent: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 router.put('/admin/users/:id', async (req, res, next) => {
@@ -156,22 +162,33 @@ router.post('/admin/users/:id/unlock', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// The new password is kept only if the email was sent; otherwise the old password stays.
 router.post('/admin/users/:id/reset-password', async (req, res, next) => {
+  const c = await pool.connect();
   try {
-    if (!(await loadUser(req.recordId))) return notFound(res);
+    const u = await loadUser(req.recordId);
+    if (!u) return notFound(res);
     if (await didRecently('MFA_RESET_BY_ADMIN', req.recordId, me(req).id)) {
       return res.status(409).json({ error: 'For safety, the same administrator cannot reset both the MFA and the password of an account within 24 hours.' });
     }
-    const temp = generatePassword();
-    const hash = await bcrypt.hash(temp, 12);
-    await pool.query(
+    const { password, hash } = await newTempPassword();
+    await c.query('BEGIN');
+    await rememberCurrent(c, req.recordId);   // the old password cannot be chosen again after the reset
+    await c.query(
       `UPDATE users SET password_hash = $1, must_change_password = TRUE, failed_login_count = 0, locked_until = NULL, updated_at = now() WHERE user_id = $2`,
       [hash, req.recordId]);
+    try { await sendTempPassword({ to: u.email, fullName: u.full_name, password, reason: 'reset' }); }
+    catch (err) {
+      await c.query('ROLLBACK');
+      await mailFailed(req, 'PASSWORD_RESET_BY_ADMIN', err, req.recordId);
+      return res.status(502).json({ error: 'The password was not reset because the email with the temporary password could not be sent. The old password still works. Check the email settings and try again.' });
+    }
+    await c.query('COMMIT');
     await killSessions(req.recordId);
-    await audit({ actorId: me(req).id, action: 'PASSWORD_RESET_BY_ADMIN', entityType: 'user', entityId: req.recordId, ip: req.ip });
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, temporaryPassword: temp });
-  } catch (e) { next(e); }
+    await audit({ actorId: me(req).id, action: 'PASSWORD_RESET_BY_ADMIN', entityType: 'user', entityId: req.recordId, ip: req.ip, details: { emailed: true } });
+    res.json({ ok: true, email: u.email, emailSent: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 // ---------- MFA reset (lost authenticator AND lost recovery codes) ----------
@@ -223,7 +240,7 @@ router.post('/admin/property-staff', async (req, res, next) => {
     const { values: v, errors } = validate(req.body, assignRules);
     if (errors.length) return bad(res, errors);
     const u = await loadUser(v.user_id);
-    if (!u || !u.is_active || !STAFF_ROLES.includes(u.role)) return bad(res, ['Only active property managers, leasing officers and accountants can be assigned to properties.']);
+    if (!u || !u.is_active || !STAFF_ROLES.includes(u.role)) return bad(res, ['Only active property managers, leasing officers, accountants and maintenance staff can be assigned to properties.']);
     const p = await pool.query('SELECT 1 FROM properties WHERE property_id = $1 AND archived_at IS NULL', [v.property_id]);
     if (!p.rowCount) return notFound(res);
     const r = await pool.query('INSERT INTO property_staff (user_id, property_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [v.user_id, v.property_id]);
@@ -232,14 +249,94 @@ router.post('/admin/property-staff', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 router.delete('/admin/property-staff', async (req, res, next) => {
+  const c = await pool.connect();
   try {
     const { values: v, errors } = validate(req.body, assignRules);
     if (errors.length) return bad(res, errors);
-    const r = await pool.query('DELETE FROM property_staff WHERE user_id = $1 AND property_id = $2', [v.user_id, v.property_id]);
-    if (!r.rowCount) return notFound(res);
+    await c.query('BEGIN');
+    // Same property row lock as a tenant's application (leasing.js): once this commits, a property that lost its
+    // last manager accepts no new applications. Existing applications are not touched.
+    await c.query('SELECT 1 FROM properties WHERE property_id = $1 FOR UPDATE', [v.property_id]);
+    const r = await c.query('DELETE FROM property_staff WHERE user_id = $1 AND property_id = $2', [v.user_id, v.property_id]);
+    if (!r.rowCount) { await c.query('ROLLBACK'); return notFound(res); }
+    await c.query('COMMIT');
     await audit({ actorId: me(req).id, action: 'PROPERTY_STAFF_REMOVED', entityType: 'property', entityId: v.property_id, ip: req.ip, details: { user_id: v.user_id } });
     res.json({ ok: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
+});
+
+// ---------- property access (owners, staff, readiness) ----------
+// One row per active property: owner, assigned staff and what is missing. Property and staff names only:
+// never tenants, applications, leases, bills or payments (the Administrator has no access to those).
+router.get('/admin/property-access', async (req, res, next) => {
+  try {
+    const r = await pool.query(
+      `SELECT p.property_id, p.name, p.city, p.property_type, p.owner_user_id,
+              ou.full_name AS owner_name, (ou.is_active AND orl.name = 'Property Owner') AS owner_valid,
+              COALESCE(json_agg(json_build_object('user_id', u.user_id, 'full_name', u.full_name, 'role', r.name, 'is_active', u.is_active)
+                       ORDER BY u.full_name) FILTER (WHERE u.user_id IS NOT NULL), '[]') AS staff
+       FROM properties p
+       LEFT JOIN users ou ON ou.user_id = p.owner_user_id
+       LEFT JOIN roles orl ON orl.role_id = ou.role_id
+       LEFT JOIN property_staff ps ON ps.property_id = p.property_id
+       LEFT JOIN users u ON u.user_id = ps.user_id
+       LEFT JOIN roles r ON r.role_id = u.role_id
+       WHERE p.archived_at IS NULL
+       GROUP BY p.property_id, ou.full_name, ou.is_active, orl.name
+       ORDER BY p.name`);
+    const data = r.rows.map((p) => {
+      const active = (role) => p.staff.filter((x) => x.role === role && x.is_active);
+      const managers = active('Property Manager'), leasing = active('Leasing Officer'), accountants = active('Accountant'), maintenance = active('Maintenance Staff');
+      const issues = [];
+      if (!p.owner_user_id) issues.push('No owner');
+      else if (!p.owner_valid) issues.push('Owner account is inactive or no longer a Property Owner');
+      if (!managers.length) issues.push('No active manager: not open for applications');
+      if (!leasing.length) issues.push('No leasing officer');
+      if (!accountants.length) issues.push('No accountant');
+      if (!maintenance.length) issues.push('No maintenance staff');
+      if (p.staff.some((x) => !x.is_active)) issues.push('Inactive staff still assigned');
+      if (p.staff.some((x) => x.is_active && !STAFF_ROLES.includes(x.role))) issues.push('Assigned person no longer has a staff role');
+      return { property_id: p.property_id, name: p.name, city: p.city, property_type: p.property_type,
+               owner_user_id: p.owner_user_id, owner_name: p.owner_name, owner_valid: !!p.owner_valid,
+               managers, leasing_officers: leasing, accountants, maintenance, open_for_applications: managers.length > 0, issues };
+    });
+    // Properties that need attention first, then by name.
+    data.sort((a, b) => (b.issues.length > 0) - (a.issues.length > 0) || a.name.localeCompare(b.name));
+    res.json({ data });
   } catch (e) { next(e); }
+});
+
+// Set, change or clear a property's owner. Only here: managers can no longer set the owner (properties.js).
+router.put('/admin/properties/:id/owner', async (req, res, next) => {
+  const c = await pool.connect();
+  try {
+    const raw = (req.body || {}).owner_user_id;
+    const ownerId = raw === null || raw === '' ? null : toId(raw);
+    if (raw === undefined || (raw !== null && raw !== '' && !ownerId)) return bad(res, ['Choose an owner, or "No owner".']);
+    if (ownerId) {
+      const o = await loadUser(ownerId);
+      if (!o || !o.is_active || o.role !== 'Property Owner') return bad(res, ['The owner must be an active Property Owner account.']);
+    }
+    await c.query('BEGIN');
+    const cur = (await c.query('SELECT property_id, name, city, owner_user_id, archived_at FROM properties WHERE property_id = $1 FOR UPDATE', [req.recordId])).rows[0];
+    if (!cur) { await c.query('ROLLBACK'); return notFound(res); }
+    if (cur.archived_at) { await c.query('ROLLBACK'); return res.status(409).json({ error: 'Archived properties cannot be changed.' }); }
+    const before = cur.owner_user_id ? String(cur.owner_user_id) : null;
+    if (before === (ownerId ? String(ownerId) : null)) { await c.query('ROLLBACK'); return res.json({ ok: true, changed: false }); }
+    await c.query('UPDATE properties SET owner_user_id = $1, updated_at = now() WHERE property_id = $2', [ownerId, req.recordId]);
+    await c.query('COMMIT');
+    await audit({ actorId: me(req).id, action: 'PROPERTY_OWNER_CHANGED', entityType: 'property', entityId: req.recordId, ip: req.ip,
+                  details: { from: before, to: ownerId ? String(ownerId) : null } });
+    // Notices name the property only: no tenants, leases, amounts or other confidential details.
+    const place = `${cur.name}, ${cur.city}`;
+    if (ownerId) await notifySafe({ type: 'General', title: 'You were added as a property owner',
+      body: `An administrator recorded you as the owner of ${place}. You can view it under Properties.`, recipientIds: [ownerId], createdBy: me(req).id });
+    if (before) await notifySafe({ type: 'General', title: 'Property ownership changed',
+      body: `An administrator removed you as the owner of ${place}. It no longer appears in your Properties list.`, recipientIds: [before], createdBy: me(req).id });
+    res.json({ ok: true, changed: true });
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 // ---------- settings ----------

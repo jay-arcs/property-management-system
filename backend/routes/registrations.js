@@ -1,12 +1,11 @@
-// Tenant registration: public submit / status / resubmit, and administrator review. Mounted at /api
-// Approval creates the user account AND the tenant profile in ONE transaction.
 const express = require('express');
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
 const { notifySafe } = require('../services/notify');
+const { newTempPassword } = require('../services/tempPassword');
+const { sendTempPassword } = require('../services/mailer');
 const { requireRole } = require('../middleware/auth');
 const { validate, paging, toId } = require('../validators/common');
 
@@ -29,15 +28,6 @@ async function withTx(fn) {
   finally { c.release(); }
 }
 
-// Random temporary password that satisfies the password policy (same rules as the Administrator's Create user)
-function generatePassword() {
-  const sets = ['abcdefghjkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_=+'];
-  const all = sets.join('');
-  const chars = sets.map((s) => s[crypto.randomInt(s.length)]);
-  while (chars.length < 16) chars.push(all[crypto.randomInt(all.length)]);
-  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
-  return chars.join('');
-}
 
 const submitLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: Number(process.env.REG_SUBMIT_MAX || 10), standardHeaders: true, legacyHeaders: false,
@@ -57,10 +47,6 @@ const personRules = {
   emergency_contact_phone: { type: 'text', max: 30, label: 'Emergency contact phone' },
 };
 
-// Age rule, calculated by the database so the server clock and calendar decide (never the browser).
-// "latest" is the newest birth date that is already at least MIN_AGE years old today.
-// Leap day: the database subtracts whole years; when that day does not exist (29 February) it uses 28 February,
-// so someone born on 29 February counts as 18 from 1 March in years that have no 29 February.
 async function ageRule() {
   const r = await pool.query('SELECT CURRENT_DATE::text AS today, (CURRENT_DATE - make_interval(years => $1::int))::date::text AS latest', [MIN_AGE]);
   return r.rows[0];
@@ -91,7 +77,6 @@ async function notifyAdmins(reg, again) {
 }
 
 // ======================= PUBLIC =======================
-// Lets the registration page show the rule using the SERVER's date. The server still checks every submission.
 router.get('/registrations/requirements', async (req, res, next) => {
   try {
     const { today, latest } = await ageRule();
@@ -227,8 +212,7 @@ router.post('/admin/registrations/:id/approve', requireRole(ADMIN), async (req, 
   try {
     const { values: v, errors } = validate(req.body, notesRule(false));
     if (errors.length) return bad(res, errors);
-    const temp = generatePassword();
-    const hash = await bcrypt.hash(temp, 12);
+    const { password, hash } = await newTempPassword();
     const out = await withTx(async (c) => {
       const reg = (await c.query('SELECT * FROM tenant_registrations WHERE registration_id = $1 FOR UPDATE', [req.recordId])).rows[0];
       if (!reg) throw httpErr(404, 'Not found.');
@@ -244,12 +228,21 @@ router.post('/admin/registrations/:id/approve', requireRole(ADMIN), async (req, 
       await c.query(
         `UPDATE tenant_registrations SET status='Approved', reviewed_by=$1, reviewed_at=now(), review_notes=$2, user_id=$3, updated_at=now() WHERE registration_id=$4`,
         [me(req).id, v.notes, u.rows[0].user_id, req.recordId]);
-      return { user_id: u.rows[0].user_id, email: reg.email.toLowerCase() };
+      const email = reg.email.toLowerCase();
+      try { await sendTempPassword({ to: email, fullName: reg.full_name, password, reason: 'approved' }); }
+      catch (err) { throw Object.assign(httpErr(502, 'The registration was not approved because the email with the temporary password could not be sent. Check the email settings and try again.'), { mailError: err }); }
+      return { user_id: u.rows[0].user_id, email };
     });
-    await audit({ actorId: me(req).id, action: 'REGISTRATION_APPROVED', entityType: 'registration', entityId: req.recordId, ip: req.ip, details: { user_id: out.user_id } });
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ data: out, temporaryPassword: temp });          // shown once, never stored in readable form
-  } catch (e) { next(e); }
+    await audit({ actorId: me(req).id, action: 'REGISTRATION_APPROVED', entityType: 'registration', entityId: req.recordId, ip: req.ip, details: { user_id: out.user_id, emailed: true } });
+    res.json({ data: out, emailSent: true });
+  } catch (e) {
+    if (e.mailError) {
+      console.error('EMAIL SEND FAILED: REGISTRATION_APPROVED', e.mailError.code || '', e.mailError.message);
+      await audit({ actorId: me(req).id, action: 'EMAIL_SEND_FAILED', outcome: 'FAILURE', entityType: 'registration', entityId: req.recordId, ip: req.ip,
+        details: { purpose: 'REGISTRATION_APPROVED', error_code: e.mailError.code || null } });
+    }
+    next(e);
+  }
 });
 
 function reviewAction(newStatus, auditAction) {

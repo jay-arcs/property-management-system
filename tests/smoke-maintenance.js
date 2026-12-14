@@ -1,7 +1,4 @@
-// Maintenance rules (Phase 3, step 1): title, tenant urgency vs manager priority, editing, history, assignment, locks.
-// Start the server first. Run migration 008 before this test. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
-const { client, check, summary, iso, has } = require('./helpers');
+const { client, check, summary, iso, has, readAll, takeTempPassword } = require('./helpers');
 
 (async () => {
   const tenant1 = client(), tenant2 = client(), manager = client(), maint = client(), leasing = client(), acct = client(), admin = client();
@@ -26,6 +23,7 @@ const { client, check, summary, iso, has } = require('./helpers');
   r = await admin.call('POST', '/api/admin/users', { email: `maint2.${uniq}@demo.test`, full_name: 'Second Maint ' + uniq, role: 'Maintenance Staff' });
   const maint2Id = r.data.data && r.data.data.user_id;
   check('setup: second maintenance staff account created', r.status === 201 && !!maint2Id, r.status + JSON.stringify(r.data));
+  check('setup: its temporary password was emailed', !!takeTempPassword(`maint2.${uniq}@demo.test`));
 
   console.log('Creating requests');
   r = await tenant1.call('POST', '/api/maintenance', { unit_id: U, category: 'Plumbing', description: 'Leak' });
@@ -54,7 +52,8 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('search with no match returns nothing', r.status === 200 && r.data.total === 0, r.status);
   r = await tenant2.call('GET', `/api/maintenance?search=${uniq}`);
   check("other tenant's search does not find the request", r.status === 200 && !has(r.data.data, 'request_id', R), r.status);
-  r = await tenant1.call('GET', '/api/maintenance?limit=50');
+  // CHANGED in Phase 5: every page is read (readAll); this list is not sorted newest first.
+  r = await readAll(tenant1, '/api/maintenance');
   check('tenant list marks own Pending request as editable', r.status === 200 && r.data.data.some((x) => Number(x.request_id) === Number(R) && x.can_edit === true), r.status);
 
   console.log('Tenant editing (Pending only)');
@@ -89,6 +88,23 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('priority change is in the history', r.data.data.priority === 'High' && r.data.data.history.some((x) => x.event_type === 'Priority changed'), JSON.stringify(r.data.data.history));
   r = await manager.call('PUT', `/api/maintenance/${R}`, { title: 'Kitchen sink leak: pipe under sink ' + uniq, category: 'Plumbing', description: 'Water under the sink, now dripping fast', priority: 'High' });
   check('manager edits the title while Pending without a reason (200)', r.status === 200, r.status + JSON.stringify(r.data));
+
+  console.log('Maintenance staff of the property');
+  const PID = (await manager.call('GET', `/api/maintenance/${R}`)).data.data.property_id;
+  r = await admin.call('POST', '/api/admin/property-staff', { user_id: maintId, property_id: PID });
+  check('admin assigns maintenance staff to the property (201 or already 200)', r.status === 201 || r.status === 200, r.status + JSON.stringify(r.data));
+  r = await manager.call('GET', '/api/maintenance/staff');
+  check('staff list without a property is refused (400)', r.status === 400, r.status);
+  r = await maint.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
+  check('maintenance staff cannot read the staff list (403)', r.status === 403, r.status);
+  r = await manager.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
+  check('staff list shows the property\'s maintenance staff only', r.status === 200 && has(r.data.data, 'user_id', maintId) && !has(r.data.data, 'user_id', maint2Id), JSON.stringify(r.data));
+  r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maint2Id });
+  check('assigning maintenance staff not assigned to the property is refused (400)', r.status === 400, r.status + JSON.stringify(r.data));
+  r = await admin.call('POST', '/api/admin/property-staff', { user_id: maint2Id, property_id: PID });
+  check('admin assigns the second maintenance staff member to the property (201)', r.status === 201, r.status + JSON.stringify(r.data));
+  r = await manager.call('GET', `/api/maintenance/staff?propertyId=${PID}`);
+  check('the staff list now includes the second staff member', r.status === 200 && has(r.data.data, 'user_id', maint2Id), JSON.stringify(r.data));
 
   console.log('Assignment');
   r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maintId, notes: 'Bring spare washers' });
@@ -145,6 +161,10 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('a completed request cannot be edited by the tenant (409)', r.status === 409, r.status);
   r = await manager.call('POST', `/api/maintenance/${R}/assign`, { staff_user_id: maint2Id });
   check('a completed request cannot be reassigned (409)', r.status === 409, r.status);
+  r = await admin.call('DELETE', '/api/admin/property-staff', { user_id: maint2Id, property_id: PID });
+  check('admin removes the second staff member from the property (200)', r.status === 200, r.status);
+  r = await manager.call('POST', `/api/maintenance/${RM}/assign`, { staff_user_id: maint2Id });
+  check('after removal they cannot be given new jobs there (400)', r.status === 400, r.status + JSON.stringify(r.data));
   r = await manager.call('GET', `/api/maintenance/${RM}`);
   check('the manager-created request has its own history and stays at priority High', r.status === 200 && r.data.data.priority === 'High' && r.data.data.history.length === 1, JSON.stringify(r.data));
 

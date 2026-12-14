@@ -1,14 +1,8 @@
--- Phase 3, step 2 (Complaints). Run once as the database owner (postgres) against property_mgmt.
--- Additive: no existing row is deleted or rewritten. Old complaints keep working (they show their category as the title).
-
 -- 1. New columns -----------------------------------------------------------------------------
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS title VARCHAR(150);
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS withdrawn_at TIMESTAMPTZ;
 ALTER TABLE complaints ADD COLUMN IF NOT EXISTS withdrawal_reason TEXT;
 
--- 2. Replace the status rule so that 'Withdrawn' is allowed ------------------------------------
--- The old rule has a name that PostgreSQL generated, so it is found by what it says (a list of statuses
--- that includes 'Open' and 'Under Review'). The separate rule about the resolution text is left alone.
 DO $$
 DECLARE r RECORD;
 BEGIN

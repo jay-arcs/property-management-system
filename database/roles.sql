@@ -1,9 +1,13 @@
--- Application database role (least privilege).
--- Replace CHANGE_ME_STRONG_PASSWORD with your own strong password BEFORE running this script.
--- Never commit a real password. The real value belongs only in your local .env (DB_PASSWORD).
--- If the role already exists, change its password with:  \password pms_app   (inside psql)
-CREATE ROLE pms_app LOGIN PASSWORD 'CHANGE_ME_STRONG_PASSWORD';
-GRANT CONNECT ON DATABASE property_mgmt TO pms_app;
+-- Rights of pms_app, the login the server uses. Run as postgres on the Haven database.
+-- pms_app is created only if it is missing (an existing role and its password are not changed).
+-- No password here: on a new machine set it afterwards in psql with \password pms_app
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pms_app') THEN
+    CREATE ROLE pms_app LOGIN;
+  END IF;
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO pms_app', current_database());
+END $$;
 GRANT USAGE ON SCHEMA public TO pms_app;
 
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO pms_app;

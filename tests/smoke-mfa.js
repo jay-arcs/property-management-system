@@ -1,4 +1,4 @@
-const { client, check, summary, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp } = require('./helpers');
+const { client, check, summary, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp, takeTempPassword } = require('./helpers');
 
 const QA = 'qa.admin@demo.test';
 const ROLES = ['Administrator', 'Property Owner', 'Property Manager', 'Tenant', 'Maintenance Staff', 'Leasing Officer', 'Accountant'];
@@ -39,7 +39,9 @@ const wrongCode = (secret) => {
     const email = `mfa.${slug(role)}.${uniq}.${++userCounter}@demo.test`;
     const r = await admin.call('POST', '/api/admin/users', { email, full_name: `MFA ${role}`, role });
     if (r.status !== 201) throw new Error(`Could not create ${role}: ${r.status} ${JSON.stringify(r.data)}`);
-    const u = { email, id: r.data.data.user_id, pw: r.data.temporaryPassword, role }; created.push(u); return u;
+    const u = { email, id: r.data.data.user_id, pw: takeTempPassword(email), role }; created.push(u);
+    if (!u.pw) throw new Error(`No temporary password email for ${email} (is EMAIL_MODE=outbox set in .env.test?)`);
+    return u;
   };
   let pwCounter = 0;
   const settlePassword = async (c, u) => {
@@ -212,6 +214,7 @@ const wrongCode = (secret) => {
   check('the same administrator cannot now also reset that password within 24 hours (409)', (await admin.call('POST', `/api/admin/users/${T.id}/reset-password`)).status === 409);
   const S = await createUser('Leasing Officer');
   check('administrator resets a password (200)', (await admin.call('POST', `/api/admin/users/${S.id}/reset-password`)).status === 200);
+  check('...and the new temporary password is emailed', !!takeTempPassword(S.email));
   ac = await nextCodeFor(QA, adminSecret);
   r = await admin.call('POST', `/api/admin/users/${S.id}/mfa-reset`, { password: PASSWORD, code: ac.code }); rememberStep(QA, ac.step);
   check('...and then cannot reset the MFA of the same account within 24 hours (409)', r.status === 409, r.status + JSON.stringify(r.data));

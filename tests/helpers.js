@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const totp = require('../backend/services/totp');
 
-const BASE = process.env.BASE || 'http://localhost:3000';
+const BASE = process.env.BASE || 'http://localhost:3100';
 const PASSWORD = process.argv[2];
 if (!PASSWORD) { console.error('Pass the demo password as the first argument.'); process.exit(1); }
 
@@ -21,6 +21,19 @@ async function nextCodeFor(email, secret) {
   return { code: totp.codeAt(secret, step * 30000), step };
 }
 
+let instanceCheck = null;
+function ensureTestInstance() {
+  instanceCheck ||= (async () => {
+    let d = null;
+    try { d = await (await fetch(BASE + '/api/health')).json(); } catch {}
+    if (!d || d.instance !== 'test') {
+      console.error(`STOPPED: ${BASE} is not the test instance (it reports ${d && d.instance ? `instance "${d.instance}"` : 'no instance'}). Tests run only against the test server (npm run start:test, port 3100).`);
+      process.exit(2);
+    }
+  })();
+  return instanceCheck;
+}
+
 const allLogs = [];                                
 
 function client() {
@@ -31,6 +44,7 @@ function client() {
     if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
   };
   async function call(method, p, body, opts = {}) {
+    await ensureTestInstance();
     const headers = { 'Content-Type': 'application/json' };
     if (cookie) headers.Cookie = cookie;
     if (csrf && !opts.noCsrf) headers['x-csrf-token'] = csrf;
@@ -42,6 +56,7 @@ function client() {
     return { status: res.status, data };
   }
   async function raw(method, p) {
+    await ensureTestInstance();
     const headers = {};
     if (cookie) headers.Cookie = cookie;
     const res = await fetch(BASE + p, { method, headers });
@@ -49,6 +64,7 @@ function client() {
     return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
   }
   async function upload(p, fields, file) {
+    await ensureTestInstance();
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields || {})) fd.append(k, v);
     if (file) fd.append('file', new Blob([file.data], { type: file.type }), file.name);
@@ -107,5 +123,31 @@ function check(name, cond, extra = '') {
 function summary() { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
 const iso = (offsetDays) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offsetDays); return d.toISOString().slice(0, 10); };
 const has = (list, key, id) => Array.isArray(list) && list.some((x) => Number(x[key]) === Number(id));
+async function readAll(c, path) {
+  const rows = [];
+  for (let page = 1; page < 200; page++) {
+    const r = await c.call('GET', `${path}${path.includes('?') ? '&' : '?'}limit=50&page=${page}`);
+    if (r.status !== 200) return { status: r.status, data: r.data };
+    rows.push(...r.data.data);
+    if (rows.length >= r.data.total || !r.data.data.length) break;
+  }
+  return { status: 200, data: { data: rows, total: rows.length } };
+}
 
-module.exports = { client, check, summary, iso, has, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp };
+// Test instance only (EMAIL_MODE=outbox): the newest email to this address; the file is deleted after reading.
+const OUTBOX = path.join(__dirname, '..', 'mail-outbox-test');
+function takeTempPassword(email) {
+  let files = [];
+  try { files = fs.readdirSync(OUTBOX).filter((f) => f.endsWith('.json')).sort().reverse(); } catch {}
+  for (const f of files) {
+    const file = path.join(OUTBOX, f);
+    const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (m.to !== String(email).toLowerCase()) continue;
+    fs.unlinkSync(file);
+    const x = /Temporary password: (\S+)/.exec(m.text);
+    return x ? x[1] : null;
+  }
+  return null;
+}
+
+module.exports = { client, check, summary, iso, has, readAll, PASSWORD, nextCodeFor, rememberStep, readCache, sleep, allLogs, totp, takeTempPassword };

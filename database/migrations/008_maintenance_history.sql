@@ -1,8 +1,3 @@
--- Phase 3, step 1 (Maintenance). Run once as the database owner (postgres) against property_mgmt.
--- Everything here is additive: no existing row is deleted or rewritten, except that
--- reported_urgency is filled in from the existing priority of each old request.
-
--- 1. Title and the tenant's own urgency indication ------------------------------------------
 ALTER TABLE maintenance_requests ADD COLUMN IF NOT EXISTS title VARCHAR(150);
 ALTER TABLE maintenance_requests ADD COLUMN IF NOT EXISTS reported_urgency VARCHAR(10);
 
@@ -22,9 +17,6 @@ DROP TRIGGER IF EXISTS trg_mreq_no_delete ON maintenance_requests;
 CREATE TRIGGER trg_mreq_no_delete BEFORE DELETE ON maintenance_requests
     FOR EACH ROW EXECUTE FUNCTION block_record_deletes();
 
--- 3. Shared activity history -------------------------------------------------------------------
--- One real foreign-key column per module. The CHECK below requires EXACTLY ONE of them to be filled,
--- so every history row points at a record that really exists (the database enforces it).
 CREATE TABLE IF NOT EXISTS record_history (
     history_id             BIGSERIAL PRIMARY KEY,
     maintenance_request_id BIGINT REFERENCES maintenance_requests(request_id),

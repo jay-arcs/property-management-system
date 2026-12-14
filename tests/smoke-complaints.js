@@ -1,6 +1,3 @@
-// Complaints rules (Phase 3, step 2): title, tenant edit while Open and unanswered, follow-ups, withdrawal, history, locks.
-// Start the server first. Run migration 009 before this test. Example:
-//   $env:LOGIN_RATE_MAX='500'; npm start
 const { client, check, summary, iso, has } = require('./helpers');
 
 (async () => {
@@ -22,6 +19,7 @@ const { client, check, summary, iso, has } = require('./helpers');
   r = await manager.call('POST', `/api/leases/${L}/approve`);
   check('setup: active lease created', r.status === 200, r.status + JSON.stringify(r.data));
   const leasingId = (await leasing.call('GET', '/api/auth/me')).data.user.id;
+  const managerId = (await manager.call('GET', '/api/auth/me')).data.user.id;
   const file = (extra = {}) => tenant1.call('POST', '/api/complaints', { unit_id: U, category: 'Noise', title: 'Loud music ' + uniq, description: 'Loud music at night', ...extra });
 
   console.log('Filing');
@@ -87,6 +85,9 @@ const { client, check, summary, iso, has } = require('./helpers');
   console.log('Staff work on it');
   r = await manager.call('POST', `/api/complaints/${C}/assign`, { user_id: leasingId });
   check('manager assigns the complaint (200)', r.status === 200, r.status + JSON.stringify(r.data));
+  const noticeAbout = async (who, title, text) => { const n = await who.call('GET', '/api/notices?limit=50'); return n.status === 200 && n.data.data.some((x) => x.title === title && x.body.includes(text)); };
+  check('the assigned officer is told ("Complaint assigned to you")', await noticeAbout(leasing, 'Complaint assigned to you', 'Loud music, every night ' + uniq));
+  check('the tenant gets no assignment notice', !(await noticeAbout(tenant1, 'Complaint assigned to you', 'Loud music, every night ' + uniq)));
   r = await tenant1.call('PUT', `/api/complaints/${C}`, { title: 'Late change ' + uniq, category: 'Noise', description: 'x' });
   check('tenant can no longer edit once staff are reviewing it (409)', r.status === 409, r.status);
   r = await tenant1.call('GET', `/api/complaints/${C}`);
@@ -155,6 +156,12 @@ const { client, check, summary, iso, has } = require('./helpers');
   check('the Withdrawn filter lists both withdrawn complaints', r.status === 200 && has(r.data.data, 'complaint_id', C) && has(r.data.data, 'complaint_id', C3), r.status);
   r = await file({ title: 'Billing mistake ' + uniq, category: 'Billing' });
   const C2 = r.data.data.complaint_id;
+  r = await manager.call('POST', `/api/complaints/${C2}/assign`, { user_id: leasingId });
+  check('second complaint assigned to the officer (200)', r.status === 200, r.status);
+  r = await manager.call('POST', `/api/complaints/${C2}/assign`, { user_id: managerId });
+  check('manager reassigns it to themselves (200)', r.status === 200, r.status + JSON.stringify(r.data));
+  check('the previous assignee is told ("Complaint reassigned")', await noticeAbout(leasing, 'Complaint reassigned', 'Billing mistake ' + uniq));
+  check('no notice for assigning to yourself', !(await noticeAbout(manager, 'Complaint assigned to you', 'Billing mistake ' + uniq)));
   r = await leasing.call('POST', `/api/complaints/${C2}/resolve`, { status: 'Resolved', resolution: 'x' });
   check('an officer who is not assigned cannot resolve (403)', r.status === 403, r.status);
   r = await manager.call('POST', `/api/complaints/${C2}/resolve`, { status: 'Resolved', resolution: 'Corrected on the next bill' });

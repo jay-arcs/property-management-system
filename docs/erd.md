@@ -11,6 +11,7 @@ erDiagram
     TENANTS ||--o{ LEASES : signs
     UNITS ||--o{ LEASES : "leased under"
     LEASES ||--o{ LEASE_AMENDMENTS : "amended by"
+    LEASES |o--o{ LEASES : "renewed by"
     LEASES ||--o{ RENT_BILLS : generates
     LEASES ||--o{ UTILITY_BILLS : generates
     LEASES ||--o{ PAYMENTS : receives
@@ -18,6 +19,8 @@ erDiagram
     RENT_BILLS ||--o{ PAYMENT_ALLOCATIONS : "settled by"
     UTILITY_BILLS ||--o{ PAYMENT_ALLOCATIONS : "settled by"
     LEASES ||--o{ CONTRACTS : "documented by"
+    PROPERTIES ||--o{ PROPERTY_PHOTOS : "shown in"
+    USERS ||--o{ PROPERTY_PHOTOS : uploads
     UNITS ||--o{ MAINTENANCE_REQUESTS : has
     MAINTENANCE_REQUESTS ||--o{ MAINTENANCE_ASSIGNMENTS : "assigned via"
     USERS ||--o{ MAINTENANCE_ASSIGNMENTS : "performs"
@@ -26,6 +29,7 @@ erDiagram
     NOTICES ||--o{ NOTICE_RECIPIENTS : "sent to"
     USERS ||--o{ NOTICE_RECIPIENTS : receives
     USERS ||--o{ AUDIT_LOGS : "acts in"
+    USERS ||--o{ PASSWORD_HISTORY : "used earlier"
 
     USERS {
         bigint user_id PK
@@ -33,6 +37,12 @@ erDiagram
         text password_hash
         smallint role_id FK
         boolean is_active
+    }
+    PASSWORD_HISTORY {
+        bigint history_id PK
+        bigint user_id FK
+        text password_hash
+        timestamptz created_at
     }
 
     PROPERTIES {
@@ -67,7 +77,22 @@ erDiagram
         date start_date
         date end_date
         numeric monthly_rent
-        varchar status
+        varchar status "Draft, Pending Approval, Active, Expired, Terminated, Cancelled (012)"
+        timestamptz cancelled_at
+        bigint cancelled_by FK
+        bigint renewal_of FK "the lease this one renews (013)"
+    }
+
+    LEASE_AMENDMENTS {
+        bigint amendment_id PK
+        bigint lease_id FK
+        date new_end_date
+        numeric new_monthly_rent
+        bigint requested_by FK
+        timestamptz approved_at
+        timestamptz rejected_at "012"
+        timestamptz cancelled_at "012"
+        text decision_reason "012"
     }
 
     RENT_BILLS {
@@ -101,5 +126,16 @@ erDiagram
         bigint assignment_id PK
         bigint request_id FK
         bigint staff_user_id FK
+    }
+
+    PROPERTY_PHOTOS {
+        bigint photo_id PK
+        bigint property_id FK
+        varchar stored_filename UK
+        varchar mime_type
+        boolean is_cover
+        int sort_order
+        bigint uploaded_by FK
+        timestamptz removed_at
     }
 ```

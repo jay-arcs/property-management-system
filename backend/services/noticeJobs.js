@@ -17,6 +17,7 @@ async function generateNotices() {
      FROM leases l JOIN tenants t ON t.tenant_id = l.tenant_id JOIN units un ON un.unit_id = l.unit_id
      JOIN buildings b ON b.building_id = un.building_id JOIN properties p ON p.property_id = b.property_id
      WHERE l.status = 'Active' AND l.end_date >= CURRENT_DATE
+       AND NOT EXISTS (SELECT 1 FROM leases rn WHERE rn.renewal_of = l.lease_id AND rn.status = 'Active')     -- already renewed
        AND l.end_date <= CURRENT_DATE + (SELECT value::int FROM system_settings WHERE key = 'lease_expiry_warning_days')`);
   for (const l of exp.rows) {
     count(await createNotice({ type: 'Lease Expiry', title: `Your lease ends on ${l.end_date}`,

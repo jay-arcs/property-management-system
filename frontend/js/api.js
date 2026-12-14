@@ -1,8 +1,5 @@
 let csrf = null;
 
-// A 401 that carries one of these codes means "that password or code was wrong".
-// It does NOT mean the session ended, so we must not sign the user out.
-// (MFA_LOCKED is not listed: the server sends it with status 423, and only 401 triggers the logout.)
 const KEEP_SIGNED_IN_CODES = ['MFA_INVALID', 'REAUTH_FAILED', 'MFA_SESSION_EXPIRED', 'MFA_NOT_PENDING'];
 
 export class ApiError extends Error {
@@ -40,13 +37,38 @@ export async function api(method, path, body, retried = false) {
   if (res.status === 403 && !retried && data && /CSRF/i.test(data.error || '')) { csrf = null; return api(method, path, body, true); }
   const keepSignedIn = !!(data && KEEP_SIGNED_IN_CODES.includes(data.code));
   if (res.status === 401 && !keepSignedIn && !['/api/auth/login', '/api/auth/change-password'].includes(path)) window.dispatchEvent(new CustomEvent('session-expired'));
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || 'Something went wrong.', data && data.details, data && data.code);
+  // 413 without a JSON message comes from the hosting platform (online copy: bodies over 4.5 MB), not from Haven
+  const fallback = res.status === 413 ? 'The file is too large to upload. Use a file of at most 4 MB.' : 'Something went wrong.';
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || fallback, data && data.details, data && data.code);
   return data;
 }
 export const get = (p) => api('GET', p);
 export const post = (p, b) => api('POST', p, b === undefined ? {} : b);
 export const put = (p, b) => api('PUT', p, b);
 export const del = (p, b) => api('DELETE', p, b);
+
+const ALL_PAGE_SIZE = 50;
+const ALL_MAX_ITEMS = 1000;
+export async function getAll(path) {
+  const url = new URL(path, location.origin);
+  url.searchParams.set('limit', String(ALL_PAGE_SIZE));
+  const pageUrl = (n) => { url.searchParams.set('page', String(n)); return url.pathname + url.search; };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const first = await get(pageUrl(1));
+    if (!first || typeof first.total !== 'number') return first;          // not a paged list: already complete
+    const total = first.total;
+    if (total > ALL_MAX_ITEMS) throw new ApiError(0, `This list has ${total} entries, more than can be shown here (${ALL_MAX_ITEMS}). Please contact the administrator.`);
+    const data = [...first.data];
+    let changed = false;
+    for (let n = 2; data.length < total; n++) {
+      const r = await get(pageUrl(n));
+      if (r.total !== total || !r.data.length) { changed = true; break; }   // rows were added or removed meanwhile
+      data.push(...r.data);
+    }
+    if (!changed && data.length === total) return { ...first, data, page: 1, limit: total };
+  }
+  throw new ApiError(0, 'The list changed while it was loading. Please try again.');
+}
 
 // Builds "?a=1&b=2" skipping empty values
 export function qs(obj) {

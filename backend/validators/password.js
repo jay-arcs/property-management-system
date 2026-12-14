@@ -9,4 +9,7 @@ function checkPassword(pw) {
   if (typeof pw === 'string' && pw.length > 128) problems.push('no more than 128 characters');
   return problems;
 }
-module.exports = { checkPassword };
+// A new password may not be any of the user's last 5 passwords (the current one included).
+const PASSWORD_HISTORY = 5;
+
+module.exports = { checkPassword, PASSWORD_HISTORY };

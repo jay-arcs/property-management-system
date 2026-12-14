@@ -1,5 +1,3 @@
-// Encrypts TOTP secrets at rest with AES-256-GCM. The key comes from the environment (MFA_ENCRYPTION_KEY), never from the database.
-// The "aad" value (for example the user id) is authenticated together with the data, so a ciphertext copied to another account fails to decrypt.
 const crypto = require('crypto');
 
 function loadKey() {

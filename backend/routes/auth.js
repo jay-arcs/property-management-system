@@ -4,7 +4,8 @@ const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
 const { audit } = require('../services/audit');
 const { requireAuth, issueCsrfToken } = require('../middleware/auth');
-const { checkPassword } = require('../validators/password');
+const { checkPassword, PASSWORD_HISTORY } = require('../validators/password');
+const { usedRecently, rememberCurrent } = require('../services/passwordHistory');
 const mfa = require('../services/mfa');
 
 const router = express.Router();
@@ -86,7 +87,9 @@ router.post('/logout', (req, res, next) => {
   const uid = req.session && req.session.user && req.session.user.id;
   req.session.destroy(async (err) => {
     if (err) return next(err);
-    res.clearCookie('pms.sid');
+    // The session cookie's real name (haven.sid or pms_test.sid; the start-up guard checks SESSION_COOKIE),
+    // with the same path and flags it was set with, so the browser really removes it.
+    res.clearCookie(process.env.SESSION_COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: req.secure });
     if (uid) await audit({ actorId: uid, action: 'LOGOUT', ip: req.ip });
     res.json({ ok: true });
   });
@@ -95,26 +98,37 @@ router.post('/logout', (req, res, next) => {
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.session.user, mustChangePassword: !!req.session.mustChange }));
 
 router.post('/change-password', requireAuth, async (req, res, next) => {
+  const c = await pool.connect();
   try {
     const { currentPassword, newPassword } = req.body;
     const problems = checkPassword(newPassword);
     if (problems.length) return res.status(400).json({ error: 'Password needs: ' + problems.join(', ') + '.' });
     if (newPassword === currentPassword) return res.status(400).json({ error: 'New password must be different.' });
+    const userId = req.session.user.id;
 
-    const { rows } = await pool.query('SELECT password_hash FROM users WHERE user_id = $1', [req.session.user.id]);
+    await c.query('BEGIN');   // row locked: two changes at once cannot both pass the history check
+    const { rows } = await c.query('SELECT password_hash FROM users WHERE user_id = $1 FOR UPDATE', [userId]);
     if (!rows[0] || !(await bcrypt.compare(String(currentPassword || ''), rows[0].password_hash))) {
-      await audit({ actorId: req.session.user.id, action: 'PASSWORD_CHANGE_FAILED', outcome: 'FAILURE', ip: req.ip });
+      await c.query('ROLLBACK');
+      await audit({ actorId: userId, action: 'PASSWORD_CHANGE_FAILED', outcome: 'FAILURE', ip: req.ip });
       return res.status(401).json({ error: 'Current password is incorrect.' });
     }
+    if (await usedRecently(c, userId, rows[0].password_hash, newPassword)) {
+      await c.query('ROLLBACK');
+      await audit({ actorId: userId, action: 'PASSWORD_REUSE_REFUSED', outcome: 'FAILURE', entityType: 'user', entityId: userId, ip: req.ip });
+      return res.status(400).json({ error: `You have used this password recently. Choose one that is not one of your last ${PASSWORD_HISTORY} passwords.` });
+    }
     const hash = await bcrypt.hash(newPassword, 12);
-    await pool.query(
+    await rememberCurrent(c, userId);
+    await c.query(
       `UPDATE users SET password_hash=$1, must_change_password=FALSE, password_changed_at=now(), updated_at=now()
-       WHERE user_id=$2`, [hash, req.session.user.id]);
-    await audit({ actorId: req.session.user.id, action: 'PASSWORD_CHANGED', entityType: 'user',
-                  entityId: req.session.user.id, ip: req.ip });
+       WHERE user_id=$2`, [hash, userId]);
+    await c.query('COMMIT');
+    await audit({ actorId: userId, action: 'PASSWORD_CHANGED', entityType: 'user', entityId: userId, ip: req.ip });
     req.session.mustChange = false;
     res.json({ ok: true });
-  } catch (e) { next(e); }
+  } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
+  finally { c.release(); }
 });
 
 module.exports = router;

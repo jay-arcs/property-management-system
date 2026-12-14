@@ -1,0 +1,5 @@
+# Haven online copy (Vercel). This folder is the only thing Vercel serves as static files (vercel.json,
+# outputDirectory), so the project's source, database scripts and documents are never published.
+# Every other request goes to the app (api/index.js), which serves frontend/ with the security headers.
+User-agent: *
+Disallow: /

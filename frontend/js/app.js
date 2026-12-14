@@ -1,5 +1,5 @@
 import { get, post, setCsrf } from './api.js';
-import { h, toast, announce, loading, errorState, emptyState, pageHeader } from './ui.js';
+import { h, toast, announce, loading, errorCard, clearListMemory, listHref, avatar, confirmDialog } from './ui.js';
 import { icon } from './icons.js';
 import { register, match, parseHash, go, canAccess, allRoutes } from './router.js';
 import { renderLogin } from './pages/login.js';
@@ -7,6 +7,7 @@ import { routes as dashboardRoutes } from './pages/dashboard.js';
 import { routes as propertyRoutes } from './pages/properties.js';
 import { routes as applicationRoutes } from './pages/applications.js';
 import { routes as leaseRoutes } from './pages/leases.js';
+import { routes as tenantRoutes } from './pages/tenants.js';
 import { routes as billingRoutes } from './pages/billing.js';
 import { routes as maintenanceRoutes } from './pages/maintenance.js';
 import { routes as complaintRoutes } from './pages/complaints.js';
@@ -16,7 +17,7 @@ import { routes as registrationRoutes } from './pages/registrations.js';
 import { routes as noticeRoutes } from './pages/notices.js';
 import { routes as accountRoutes } from './pages/account.js';
 
-register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...billingRoutes, ...maintenanceRoutes, ...complaintRoutes, ...inspectionRoutes, ...adminRoutes, ...registrationRoutes, ...noticeRoutes, ...accountRoutes]);
+register([...dashboardRoutes, ...propertyRoutes, ...applicationRoutes, ...leaseRoutes, ...tenantRoutes, ...billingRoutes, ...maintenanceRoutes, ...complaintRoutes, ...inspectionRoutes, ...adminRoutes, ...registrationRoutes, ...noticeRoutes, ...accountRoutes]);
 
 const app = document.getElementById('app');
 const state = { user: null, mustChange: false, unread: 0, returnTo: null,
@@ -34,6 +35,7 @@ function showLogin(message) {
   app.querySelector('input')?.focus();
 }
 function onLoggedIn(data) {
+  clearListMemory();   // a new sign-in never reuses list filters saved earlier in this tab
   state.user = data.user; state.mustChange = !!data.mustChangePassword;
   const target = state.mustChange ? '/account' : (state.returnTo && state.returnTo !== '/login' ? state.returnTo : '/dashboard');
   state.returnTo = null;
@@ -49,23 +51,33 @@ function onLoggedIn(data) {
 async function logout() {
   try { await post('/api/auth/logout'); } catch { /* already signed out */ }
   setCsrf(null); state.user = null; state.mustChange = false;
+  clearListMemory();
   history.replaceState(null, '', location.pathname);
   showLogin('You have been signed out.');
 }
 window.addEventListener('session-expired', () => {
   if (!state.user) return;
   state.returnTo = parseHash().path; state.user = null; setCsrf(null);
+  clearListMemory();
   showLogin('Your session has expired. Please sign in again.');
 });
 
 // ---------------- shell ----------------
-function initials(name) { return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join(''); }
+// Menu groups (P3), in display order. Each route's nav entry names its group; the role filter (canAccess) is unchanged,
+// and a group is only shown when the signed-in role has at least one item in it.
+const NAV_GROUPS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'leasing', label: 'Properties and leasing' },
+  { id: 'operations', label: 'Operations' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'admin', label: 'Administration' },
+];
 
 function buildShell() {
-  const nav = h('ul', { class: 'nav' });
+  const nav = h('div', { class: 'nav-groups' });
   const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'sidebar-head' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('building', { size: 20 })), h('span', { class: 'brand-text' }, 'Haven')),
+      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, icon('logo', { size: 22 })), h('span', { class: 'brand-text' }, 'Haven')),
       h('button', { type: 'button', class: 'icon-btn sidebar-close', 'aria-label': 'Close navigation', onClick: () => setDrawer(false) }, icon('x'))),
     h('nav', { 'aria-label': 'Main' }, nav),
     h('p', { class: 'sidebar-foot' }, 'Property Rental & Management'));
@@ -75,18 +87,25 @@ function buildShell() {
   const bell = h('a', { class: 'icon-btn', href: '#/notices', 'aria-label': 'Notifications' }, icon('bell'), bellBadge);
 
   const userBtn = h('button', { type: 'button', class: 'user-btn', 'aria-expanded': 'false', 'aria-controls': 'user-panel', 'aria-label': `Account menu for ${state.user.name}` },
-    h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials(state.user.name)),
+    avatar(state.user.name, state.user.role),
     h('span', { class: 'user-meta' }, state.user.name, h('small', null, state.user.role)), icon('chevronDown', { size: 16 }));
   const panel = h('div', { class: 'user-panel', id: 'user-panel', hidden: true },
-    h('div', { class: 'who' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email)),
+    h('div', { class: 'who' }, avatar(state.user.name, state.user.role, 'lg'),
+      h('div', { class: 'who-text' }, h('strong', null, state.user.name), h('div', { class: 'muted' }, state.user.email),
+        h('span', { class: 'badge badge-neutral who-role' }, state.user.role))),
     h('a', { href: '#/account' }, icon('user', { size: 18 }), 'Account and password'),
-    h('button', { type: 'button', onClick: logout }, icon('logout', { size: 18 }), 'Sign out'));
+    h('button', { type: 'button', onClick: () => confirmSignOut() }, icon('logout', { size: 18 }), 'Sign out'));
   const menu = h('div', { class: 'user-menu' }, userBtn, panel);
   const closeMenu = (refocus) => { panel.hidden = true; userBtn.setAttribute('aria-expanded', 'false'); if (refocus) userBtn.focus(); };
   userBtn.addEventListener('click', () => { const open = panel.hidden; panel.hidden = !open; userBtn.setAttribute('aria-expanded', String(open)); });
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(false); });
   panel.addEventListener('click', (e) => { if (e.target.closest('a,button')) closeMenu(false); });
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { e.stopPropagation(); closeMenu(true); } });
+  // Ask before signing out (an expired session still signs out without asking)
+  async function confirmSignOut() {
+    const ok = await confirmDialog({ title: 'Sign out?', message: 'You will need your password and authenticator code to sign in again.', confirmLabel: 'Sign out' });
+    if (ok) logout(); else userBtn.focus();
+  }
 
   const main = h('main', { id: 'main', tabindex: '-1' });
   const root = h('div', { class: 'shell', id: 'shell', 'data-collapsed': store.get('haven.collapsed') === 'true' ? 'true' : 'false', 'data-nav-open': 'false' },
@@ -98,14 +117,57 @@ function buildShell() {
   mobile.addEventListener('change', syncToggle);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shell && shell.root.dataset.navOpen === 'true') { setDrawer(false); shell.toggle.focus(); } });
   renderNav();
+  navTip(sidebar, nav);
   startUnreadPolling();
+}
+
+// Label bubble for the collapsed menu: shown beside an icon on hover or keyboard focus. It is placed on the page
+// (position: fixed), so the scrolling sidebar does not cut it off. Screen readers already read the link's own label,
+// so the bubble is hidden from them. Escape, scrolling, clicking or leaving the icon hides it.
+function navTip(sidebar, nav) {
+  document.querySelectorAll('.nav-tip').forEach((old) => old.remove());   // the frame can be built again after a new sign-in
+  const tip = h('div', { class: 'nav-tip', 'aria-hidden': 'true' });
+  document.body.append(tip);
+  let current = null;
+  const hide = () => { current = null; tip.classList.remove('is-visible'); };
+  const show = (a) => {
+    if (!shell || shell.root.dataset.collapsed !== 'true' || mobile.matches) return;
+    const label = a.querySelector('.nav-label');
+    if (!label) return;
+    current = a;
+    tip.textContent = label.textContent;
+    const r = a.getBoundingClientRect();
+    tip.style.top = `${r.top + r.height / 2}px`;
+    tip.style.left = `${r.right + 12}px`;
+    tip.classList.add('is-visible');
+  };
+  nav.addEventListener('mouseover', (e) => { const a = e.target.closest('a'); if (a && a !== current) show(a); });
+  nav.addEventListener('mouseleave', hide);
+  nav.addEventListener('focusin', (e) => { const a = e.target.closest('a'); if (a) show(a); });
+  nav.addEventListener('focusout', hide);
+  nav.addEventListener('click', hide);
+  sidebar.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+  window.addEventListener('hashchange', hide);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) hide(); });
+  shell.hideTip = hide;
 }
 
 function renderNav() {
   if (!shell) return;
   const items = state.mustChange ? [] : allRoutes().filter((r) => r.nav && canAccess(r.path, state.user));
-  shell.nav.replaceChildren(...items.map((r) => h('li', null,
-    h('a', { href: '#' + r.path, title: r.nav.label, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label)))));
+  const known = new Set(NAV_GROUPS.map((g) => g.id));
+  const groups = [...NAV_GROUPS, { id: 'other', label: 'More' }]
+    .map((g) => ({ ...g, items: items.filter((r) => (known.has(r.nav.group) ? r.nav.group : 'other') === g.id) }))
+    .filter((g) => g.items.length);
+  shell.nav.replaceChildren(...groups.map((g) => {
+    const hid = 'nav-h-' + g.id;
+    return h('div', { class: 'nav-group' },
+      h('p', { class: 'nav-heading', id: hid }, g.label),
+      h('ul', { class: 'nav', 'aria-labelledby': hid }, g.items.map((r) => h('li', null,
+        // No title attribute: the collapsed menu shows its own label bubble (navTip below) instead of the browser tooltip.
+        h('a', { href: '#' + r.path, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label))))));
+  }));
   markCurrent();
 }
 function markCurrent() {
@@ -131,6 +193,7 @@ function onToggle() {
   if (mobile.matches) setDrawer(shell.root.dataset.navOpen !== 'true');
   else {
     const collapsed = shell.root.dataset.collapsed !== 'true';
+    if (shell.hideTip) shell.hideTip();
     shell.root.dataset.collapsed = String(collapsed);
     store.set('haven.collapsed', String(collapsed));
     shell.toggle.setAttribute('aria-expanded', String(!collapsed));
@@ -152,7 +215,15 @@ function stopUnreadPolling() { if (unreadTimer) clearInterval(unreadTimer); unre
 window.addEventListener('notices-changed', refreshUnread);
 
 // ---------------- routing ----------------
-const infoPage = (title, text) => h('div', null, pageHeader({ title }), emptyState({ title, text, action: h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Go to dashboard') }));
+const infoPage = (title, text, back) => errorCard({ kind: /denied/i.test(title) ? 'denied' : 'notFound', title, text, back });
+// For a detail page such as /complaints/:id that could not be shown: a Back link to its list, only if this role may open that list.
+function listBackFor(route) {
+  if (!route || !route.path.includes('/:')) return null;
+  const list = route.path.slice(0, route.path.indexOf('/:'));
+  const listRoute = allRoutes().find((r) => r.path === list);
+  if (!listRoute || !canAccess(list, state.user)) return null;
+  return { href: listHref(list), label: 'Back to ' + listRoute.title.toLowerCase() };
+}
 
 async function renderRoute(opts = {}) {
   if (!state.user) { showLogin(); return; }
@@ -176,10 +247,10 @@ async function renderRoute(opts = {}) {
     const ctx = { user: state.user, params: found.params, query, state, navigate: go, reload: () => renderRoute({ quiet: true }), setTitle: (t) => { title = t; } };
     try { content = await found.route.render(ctx); }
     catch (e) {
-      if (e.status === 404) { title = 'Not found'; content = infoPage('Not found', 'We could not find what you were looking for. It may not exist, or you may not have access to it.'); }
-      else if (e.status === 403) { title = 'Access denied'; content = infoPage('Access denied', e.message); }
+      if (e.status === 404) { title = 'Not found'; content = infoPage('Not found', 'We could not find what you were looking for. It may not exist, or you may not have access to it.', listBackFor(found.route)); }
+      else if (e.status === 403) { title = 'Access denied'; content = infoPage('Access denied', e.message, listBackFor(found.route)); }
       else if (e.status === 401) return;   // session-expired handler shows the sign-in page
-      else content = errorState(e, () => renderRoute());
+      else content = errorCard({ title: 'We could not load this page', text: e && e.message ? e.message : 'Please check your connection and try again.', retry: () => renderRoute(), back: listBackFor(found.route) });
     }
   }
   if (token !== renderToken || !state.user) return;

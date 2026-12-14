@@ -1,11 +1,11 @@
 {
   "name": "property-rental-system",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Haven: property rental and management system (Node.js, Express, PostgreSQL)",
+  "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start:test": "node backend/server.js --instance=test"
   },
   "keywords": [],
   "author": "",
@@ -20,7 +20,11 @@
     "express-session": "^1.19.0",
     "helmet": "^8.3.0",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.6",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "marked": "^18.4.1"
   }
 }
