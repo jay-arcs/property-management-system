@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Browser files (ES modules). Tells Vercel's build not to convert them to CommonJS: they run in the browser, not in Node.",
+  "type": "module"
+}
