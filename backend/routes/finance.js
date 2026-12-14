@@ -345,6 +345,114 @@ router.post('/payments/:id/reverse', requireRole(ACCT), async (req, res, next) =
   } catch (e) { next(e); }
 });
 
+// ===================== SECURITY DEPOSITS (migration 016) =====================
+// The lease states the deposit; deposit_transactions records what was received, refunded, kept or carried over.
+// The database checks the totals (never more received than the deposit, never more returned than is held).
+const DEPOSIT_KINDS = ['Received', 'Refunded', 'Kept', 'Carried over'];
+const DEPOSIT_STATUSES = ['Not received', 'Partially received', 'Held', 'Partly returned', 'Settled', 'No deposit'];
+const depositSelect = `
+  SELECT db.lease_id, db.required, db.received, db.carried_in, db.refunded, db.kept, db.carried_out, db.held, db.due, db.status,
+         l.status AS lease_status, l.start_date, l.end_date, l.renewal_of,
+         tu.full_name AS tenant_name, un.unit_number, p.property_id, p.name AS property,
+         (SELECT rn.lease_id FROM leases rn WHERE rn.renewal_of = l.lease_id AND rn.approved_at IS NOT NULL AND rn.status <> 'Cancelled' LIMIT 1) AS renewal_lease_id
+  FROM v_deposit_balances db ${joinsFor('db')}`;
+
+async function findDeposit(user, leaseId) {
+  const v = leaseVisibility(user, 2);
+  const r = await pool.query(`${depositSelect} WHERE db.lease_id = $1 AND ${v.sql}`, [leaseId, ...v.params]);
+  return r.rows[0] || null;
+}
+
+router.get('/deposits', requireRole(...BILL_READERS), async (req, res, next) => {
+  try {
+    const { page, limit, offset } = paging(req.query);
+    const vis = leaseVisibility(me(req), 1);
+    const params = [...vis.params];
+    const where = [vis.sql];
+    if (req.query.status) {
+      if (!DEPOSIT_STATUSES.includes(req.query.status)) return bad(res, ['Unknown status.']);
+      params.push(req.query.status); where.push(`db.status = $${params.length}`);
+    }
+    if (req.query.leaseId) {
+      const id = toId(req.query.leaseId); if (!id) return bad(res, ['Invalid leaseId.']);
+      params.push(id); where.push(`db.lease_id = $${params.length}`);
+    }
+    addSearch(req, params, where);
+    params.push(limit, offset);
+    const { rows } = await pool.query(
+      `${depositSelect.replace('SELECT ', 'SELECT COUNT(*) OVER()::int AS total, ')}
+       WHERE ${where.join(' AND ')} ORDER BY l.start_date DESC, db.lease_id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+    res.json({ data: rows.map(({ total, ...r }) => r), page, limit, total: rows[0] ? rows[0].total : 0 });
+  } catch (e) { next(e); }
+});
+
+// One lease's deposit and every record of it (also a deposit carried over from the lease it renews).
+router.get('/deposits/:id', requireRole(...BILL_READERS), async (req, res, next) => {
+  try {
+    const d = await findDeposit(me(req), req.recordId);
+    if (!d) return notFound(res);
+    const acct = me(req).role === ACCT;   // who recorded it stays internal to accounting, as with payments
+    const t = await pool.query(
+      `SELECT d.txn_id, d.lease_id, d.kind, d.amount, d.method, d.reference_no, d.txn_date, d.reason, d.to_lease_id,
+              d.recorded_at, d.reversed_at, d.reversal_reason${acct ? ', u.full_name AS recorded_by_name' : ''},
+              (d.to_lease_id = $1) AS incoming
+       FROM deposit_transactions d JOIN users u ON u.user_id = d.recorded_by
+       WHERE d.lease_id = $1 OR d.to_lease_id = $1 ORDER BY d.txn_date, d.txn_id`, [req.recordId]);
+    res.json({ data: { ...d, transactions: t.rows } });
+  } catch (e) { next(e); }
+});
+
+router.post('/deposits/:id/transactions', requireRole(ACCT), async (req, res, next) => {
+  try {
+    const { values: v, errors } = validate(req.body, {
+      kind: { type: 'enum', values: DEPOSIT_KINDS, required: true, label: 'Type' },
+      amount: { type: 'money', required: true, label: 'Amount' },
+      method: { type: 'enum', values: METHODS, label: 'Method' },
+      reference_no: { type: 'text', max: 60, label: 'Reference number' },
+      txn_date: { type: 'date', required: true, label: 'Date' },
+      reason: { type: 'text', max: 1000, label: 'Reason' },
+    });
+    const cash = v.kind === 'Received' || v.kind === 'Refunded';
+    if (cash && !v.method) errors.push('Method is required.');
+    if (v.kind === 'Kept' && !v.reason) errors.push('Reason is required when part of the deposit is kept.');
+    if (v.amount && toCents(v.amount) <= 0) errors.push('Amount must be greater than zero.');
+    if (v.txn_date && v.txn_date > await dbToday()) errors.push('Date cannot be in the future.');
+    if (errors.length) return bad(res, errors);
+
+    const d = await findDeposit(me(req), req.recordId);
+    if (!d) return res.status(404).json({ error: 'Lease not found.' });
+    if ((v.kind === 'Refunded' || v.kind === 'Kept') && !['Expired', 'Terminated'].includes(d.lease_status)) {
+      return res.status(409).json({ error: 'A deposit is refunded or kept only after the lease has ended or been terminated.' });
+    }
+    if (v.kind === 'Carried over' && !d.renewal_lease_id) {
+      return res.status(409).json({ error: 'This lease has no approved renewal to carry the deposit over to.' });
+    }
+    const r = await pool.query(
+      `INSERT INTO deposit_transactions (lease_id, kind, amount, method, reference_no, txn_date, reason, to_lease_id, recorded_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING txn_id`,
+      [req.recordId, v.kind, v.amount, cash ? v.method : null, cash ? v.reference_no : null, v.txn_date, v.reason,
+       v.kind === 'Carried over' ? d.renewal_lease_id : null, me(req).id]);   // DB trigger checks the totals
+    await audit({ actorId: me(req).id, action: 'DEPOSIT_' + v.kind.toUpperCase().replace(' ', '_'), entityType: 'deposit_transactions',
+                  entityId: r.rows[0].txn_id, ip: req.ip, details: { lease_id: req.recordId, amount: v.amount } });
+    res.status(201).json({ data: { txn_id: r.rows[0].txn_id } });
+  } catch (e) { next(e); }
+});
+
+router.post('/deposit-transactions/:id/reverse', requireRole(ACCT), async (req, res, next) => {
+  try {
+    const { values: v, errors } = validate(req.body, { reason: { type: 'text', max: 500, required: true, label: 'Reason' } });
+    if (errors.length) return bad(res, errors);
+    const vis = leaseVisibility(me(req), 2);
+    const r = await pool.query(
+      `SELECT d.reversed_at FROM deposit_transactions d ${joinsFor('d')} WHERE d.txn_id = $1 AND ${vis.sql}`, [req.recordId, ...vis.params]);
+    if (!r.rows[0]) return notFound(res);
+    if (r.rows[0].reversed_at) return res.status(409).json({ error: 'This deposit record is already reversed.' });
+    await pool.query('UPDATE deposit_transactions SET reversed_at = now(), reversal_reason = $1 WHERE txn_id = $2 AND reversed_at IS NULL', [v.reason, req.recordId]);
+    await audit({ actorId: me(req).id, action: 'DEPOSIT_REVERSED', entityType: 'deposit_transactions', entityId: req.recordId, ip: req.ip, details: { reason: v.reason } });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
 // ===================== REPORTS =====================
 function csvCell(val) {
   let s = val === null || val === undefined ? '' : String(val);
@@ -359,18 +467,33 @@ router.get('/reports/payments', requireRole(ACCT), async (req, res, next) => {
     if (q.errors.length) return bad(res, q.errors);
     const f = propertyFilter(me(req), 1);
     const params = [...f.params];
-    const where = [f.sql];
-    if (q.values.from) { params.push(q.values.from); where.push(`pay.paid_on >= $${params.length}`); }
-    if (q.values.to) { params.push(q.values.to); where.push(`pay.paid_on <= $${params.length}`); }
-    if (req.query.includeReversed !== 'true') where.push('pay.reversed_at IS NULL');
+    // The same filters apply to payments (pay) and to deposit records (d); both use the joinsFor aliases.
+    const fromIdx = q.values.from ? params.push(q.values.from) : 0;
+    const toIdx = q.values.to ? params.push(q.values.to) : 0;
+    const filters = (alias, dateCol) => {
+      const w = [f.sql];
+      if (fromIdx) w.push(`${alias}.${dateCol} >= $${fromIdx}`);
+      if (toIdx) w.push(`${alias}.${dateCol} <= $${toIdx}`);
+      if (req.query.includeReversed !== 'true') w.push(`${alias}.reversed_at IS NULL`);
+      return w.join(' AND ');
+    };
     const csv = req.query.format === 'csv';
     const { page, limit, offset } = paging(req.query);
-    const cols = `pay.payment_id, pay.paid_on, p.name AS property, un.unit_number, tu.full_name AS tenant_name,
-                  pay.amount, pay.method, pay.reference_no, ru.full_name AS recorded_by_name, pay.reversed_at`;
-    const base = `FROM payments pay ${joinsFor('pay')} JOIN users ru ON ru.user_id = pay.recorded_by WHERE ${where.join(' AND ')}`;
+    // CHANGED (016): security deposit records are listed with payments; "type" tells them apart.
+    // Refunded amounts are money paid out; Kept and Carried over move no cash.
+    const base = `FROM (
+        SELECT 'Payment'::text AS type, pay.payment_id, NULL::bigint AS deposit_txn_id, pay.paid_on, p.name AS property, un.unit_number,
+               tu.full_name AS tenant_name, pay.amount, pay.method, pay.reference_no, ru.full_name AS recorded_by_name, pay.reversed_at
+        FROM payments pay ${joinsFor('pay')} JOIN users ru ON ru.user_id = pay.recorded_by WHERE ${filters('pay', 'paid_on')}
+        UNION ALL
+        SELECT 'Deposit ' || lower(d.kind), NULL::bigint, d.txn_id, d.txn_date, p.name, un.unit_number,
+               tu.full_name, d.amount, d.method, d.reference_no, ru.full_name, d.reversed_at
+        FROM deposit_transactions d ${joinsFor('d')} JOIN users ru ON ru.user_id = d.recorded_by WHERE ${filters('d', 'txn_date')}
+      ) x`;
+    const cols = 'x.type, x.payment_id, x.deposit_txn_id, x.paid_on, x.property, x.unit_number, x.tenant_name, x.amount, x.method, x.reference_no, x.recorded_by_name, x.reversed_at';
     if (csv) {
-      const { rows } = await pool.query(`SELECT ${cols} ${base} ORDER BY pay.paid_on, pay.payment_id LIMIT 5000`, params);
-      const header = ['payment_id', 'paid_on', 'property', 'unit_number', 'tenant_name', 'amount', 'method', 'reference_no', 'recorded_by_name', 'reversed_at'];
+      const { rows } = await pool.query(`SELECT ${cols} ${base} ORDER BY x.paid_on, x.payment_id NULLS LAST, x.deposit_txn_id LIMIT 5000`, params);
+      const header = ['type', 'payment_id', 'deposit_txn_id', 'paid_on', 'property', 'unit_number', 'tenant_name', 'amount', 'method', 'reference_no', 'recorded_by_name', 'reversed_at'];
       const lines = [header.join(',')].concat(rows.map((r) => header.map((h) => csvCell(r[h])).join(',')));
       await audit({ actorId: me(req).id, action: 'REPORT_EXPORTED', ip: req.ip, details: { report: 'payments', rows: rows.length } });
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -379,7 +502,7 @@ router.get('/reports/payments', requireRole(ACCT), async (req, res, next) => {
     }
     params.push(limit, offset);
     const { rows } = await pool.query(
-      `SELECT COUNT(*) OVER()::int AS total, ${cols} ${base} ORDER BY pay.paid_on DESC, pay.payment_id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+      `SELECT COUNT(*) OVER()::int AS total, ${cols} ${base} ORDER BY x.paid_on DESC, x.payment_id DESC NULLS LAST, x.deposit_txn_id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
     res.json({ data: rows.map(({ total, ...r }) => r), page, limit, total: rows[0] ? rows[0].total : 0 });
   } catch (e) { next(e); }
 });
@@ -413,13 +536,30 @@ router.get('/reports/collections', requireRole(ACCT), async (req, res, next) => 
        WHERE bal.status <> 'Voided' AND bal.due_date BETWEEN $1::date AND $2::date AND ${f.sql}${pf}`, params)).rows[0].s;
     const outCents = toCents(await outstanding('v_rent_bill_balances')) + toCents(await outstanding('v_utility_bill_balances'));
 
+    // CHANGED (016): security deposits. They are shown apart from "collected": a deposit is the tenant's money
+    // held for them, not rent or utility income. Received, refunded and kept count records dated in the period;
+    // "held" is what is held today, whatever the period.
+    const dep = (await pool.query(
+      `SELECT COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'Received'), 0)::text AS received,
+              COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'Refunded'), 0)::text AS refunded,
+              COALESCE(SUM(d.amount) FILTER (WHERE d.kind = 'Kept'), 0)::text     AS kept
+       FROM deposit_transactions d ${joinsFor('d')}
+       WHERE d.reversed_at IS NULL AND d.txn_date BETWEEN $1::date AND $2::date AND ${f.sql}${pf}`, params)).rows[0];
+    const fh = propertyFilter(me(req), 1);
+    const heldParams = [...fh.params];
+    const heldPf = pf ? ` AND p.property_id = $${heldParams.push(params[params.length - 1])}` : '';
+    const held = (await pool.query(
+      `SELECT COALESCE(SUM(db.held), 0)::text AS held, COALESCE(SUM(db.due) FILTER (WHERE l.status = 'Active'), 0)::text AS due
+       FROM v_deposit_balances db ${joinsFor('db')} WHERE ${fh.sql}${heldPf}`, heldParams)).rows[0];
+
     const months = {};
     const put = (res_, key) => res_.rows.forEach((r) => { (months[r.month] = months[r.month] || { month: r.month, rent_billed: '0.00', utility_billed: '0.00', collected: '0.00' })[key] = r.amount; });
     put(rent, 'rent_billed'); put(util, 'utility_billed'); put(coll, 'collected');
     const rows = Object.values(months).sort((a, b) => a.month.localeCompare(b.month));
     const sum = (key) => fromCents(rows.reduce((s, r) => s + toCents(r[key]), 0));
     await audit({ actorId: me(req).id, action: 'REPORT_VIEWED', ip: req.ip, details: { report: 'collections' } });
-    res.json({ from, to, rows, totals: { rent_billed: sum('rent_billed'), utility_billed: sum('utility_billed'), collected: sum('collected'), outstanding: fromCents(outCents) } });
+    res.json({ from, to, rows, totals: { rent_billed: sum('rent_billed'), utility_billed: sum('utility_billed'), collected: sum('collected'), outstanding: fromCents(outCents),
+      deposits_received: dep.received, deposits_refunded: dep.refunded, deposits_kept: dep.kept, deposits_held: held.held, deposits_due: held.due } });
   } catch (e) { next(e); }
 });
 

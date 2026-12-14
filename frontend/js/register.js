@@ -47,6 +47,7 @@ function layout(...nodes) {
     points: ['Send your details with this form.', 'An administrator reviews them.', 'Sign in with the temporary password we email you, then choose your own.'],
     photo: 'register',
     numbered: true,
+    alignTop: true, // the form is long, so the brand panel stays one window tall and in view while it scrolls
     card: h('div', { class: 'auth-card wide' }, ...nodes),
   }));
   const heading = app.querySelector('h2');

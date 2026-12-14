@@ -728,5 +728,56 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## Registration page layout and unit status for leases not yet started (2026-12-14)
+**Request 1:** on the tenant registration page, raise the heading and steps and remove the empty space in the brand panel.
+**Changed:** `authLayout.js` takes `alignTop`; `register.js` turns it on; `app.css`: on screens 900 px and wider the registration brand panel is one window tall and stays in view (sticky) while the form scrolls, content centred, photo up to 520 px, photo hidden on windows under 760 px tall. Sign-in page and phone layout unchanged.
+**Request 2:** Sunrise Residences A-102 had an active lease (the tenant saw it) but showed Vacant to Administrator, Manager, Owner, Leasing Officer and Accountant.
+**Cause:** approving a lease makes it Active at once, but `v_unit_occupancy` counted a unit as Occupied only while today is between the lease's start and end dates. Lease 1 (A-102) runs 2027-01-01 to 2027-12-31 (owner's check on 2026-12-14), so the unit showed Vacant until move-in. It could not be rented to someone else meanwhile (`unitHeldSql` already blocked it).
+**Changed:** migration `015_unit_occupancy_future_lease.sql`: `v_unit_occupancy` shows Reserved when the unit's active lease has not started yet; Occupied rule unchanged (it becomes Occupied on the start date by itself). Rollback `015_rollback_unit_occupancy_future_lease.sql`. `haven_full.sql` rebuilt; DATABASE.md (BR-15, migration list) and SYSADMIN.md updated.
+**Backups (owner):** both databases dumped with pg_dump to `G:\My Drive\PMS-Backups` (`*_before_migration015_*.dump`).
+**Migration 015:** applied by the owner to `property_mgmt_test` and `property_mgmt`.
+**Test result (owner-reported):** `node tests/run-all.js $pw --mfa` with `LOGIN_RATE_MAX` and `MFA_RATE_MAX` raised in the test server window only: all 26 tests passed. An earlier run without the raised limits stopped at 429 (rate limit), not at a code failure. A-102 now shows Reserved.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## Security deposits in the accountant's reports (2026-12-14)
+**Request:** the professor asked that the accountant's Reports page also report security deposits (for example a tenant's 24,000 deposit), like other transactions. Owner chose: record deposits as real transactions, including refunds.
+**Before:** a lease only stated the deposit amount (`leases.deposit`); nothing recorded that the money was received or returned, so it could not appear in any report.
+**Built:**
+- Migration `016_security_deposits.sql` (BR-43): table `deposit_transactions` (Received, Refunded, Kept, Carried over; method for cash movements, reason required for Kept, target renewal for Carried over); trigger `trg_check_deposit_txn` (approved leases only; never more received than the deposit; never more refunded, kept or carried over than is held; carry over only to the approved renewal and not above its deposit); trigger `trg_protect_deposit_txn` (no edit or delete; reversal only, and not if it would leave more returned than received); view `v_deposit_balances` (deposit, received, carried in, refunded, kept, carried out, held, due, status). `pms_app` gets SELECT, INSERT, UPDATE (no DELETE). Rollback `016_rollback_security_deposits.sql`. `haven_full.sql` rebuilt.
+- `finance.js`: `GET /api/deposits`, `GET /api/deposits/:id` (Tenant own, Accountant, Property Manager), `POST /api/deposits/:id/transactions` and `POST /api/deposit-transactions/:id/reverse` (Accountant). Refund and Kept only after the lease is Expired or Terminated. Audit actions `DEPOSIT_RECEIVED`, `DEPOSIT_REFUNDED`, `DEPOSIT_KEPT`, `DEPOSIT_CARRIED_OVER`, `DEPOSIT_REVERSED`.
+- Reports: the payments report (and CSV) now lists deposit records with a Type column ("Payment", "Deposit received", "Deposit refunded", ...); the collections report adds deposits received, refunded and kept in the period, deposits held now and still due on active leases. Deposits are shown apart from "Collected" (the money is held for the tenant, not income).
+- Front end: Billing has a "Security deposits" tab (Tenant, Accountant, Property Manager) with Receive, Refund, Keep, Carry over, Details and Reverse for the accountant; Reports has a "Security deposits" section and the "Payments and deposits report". New badge colours for the deposit statuses.
+- Test `tests/smoke-deposits.js` added to `run-all.js`. Docs: DATABASE.md (BR-43, tables, views, migration list), `meanings.js`, `api-meanings.js`, WEB.md API reference regenerated (142 endpoints), SECURITY.md audit events, SYSADMIN.md rollback range.
+**Checks by Claude:** on a throwaway PostgreSQL 18 cluster in the scratch folder (not the project databases): `haven_full.sql` loads; 016 runs twice without error; SQL checks of every rule; the real `finance.js` routes run against it with stand-in sessions: 31 of 31 API checks passed (roles, totals, reversal, renewal carry-over, reports, CSV). The cluster was removed afterwards.
+**Backups (owner):** both databases dumped with pg_dump to `G:\My Drive\PMS-Backups` (`*_before_migration016_*.dump`).
+**Migration 016:** applied by the owner to `property_mgmt_test` and `property_mgmt`.
+**Test result (owner-reported):** full run `node tests/run-all.js $pw --mfa`: 24 of 27 passed at first. `smoke-deposits` had 1 failure in the test itself (the CSV was read with the JSON helper; fixed to use `raw`), and `smoke-registration` and `smoke-e2e` stopped at 429 because `REG_SUBMIT_MAX` and `REG_STATUS_MAX` were not raised in the test server window. Rerun of those three with all limits raised: all passed.
+**After migration (Claude, read-only as pms_app):** `db-catalog.js` (32 tables) and `build-db-doc.js` regenerated the generated sections of DATABASE.md; no missing meanings. `v_deposit_balances` on `property_mgmt` shows Cindy Tenant, A-102: deposit 24,000.00, received 24,000.00, status Held (1 deposit record, entered by the owner as the accountant).
+**Not done:** the PDFs (DATABASE.pdf, WEB.pdf, SECURITY.pdf) were not rebuilt.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## Online copy on Vercel (2026-12-15)
+**Request:** deploy the system online on Vercel. Owner chose: Vercel (not Render or Railway), with photos and contracts kept in Postgres.
+**Problem:** Vercel runs short-lived serverless functions. The server needed a `.env` file, a port, local HTTPS certificates and an `uploads/` folder, ran an hourly `setInterval` job, and accepted 5 and 10 MB uploads. Vercel has none of these and refuses bodies over 4.5 MB.
+**Built:**
+- Third instance **cloud** in the start-up guard (`config/instance.js`, `config/env.js`). It is selected only by `PMS_INSTANCE=cloud` in the real environment (a `.env` cannot switch it on) and has no settings file, port, certificate or upload folder. It requires `NODE_ENV=production`, `FILE_STORAGE=database`, `DB_SSL=true`, `CRON_SECRET` (32+ characters), an https `APP_URL`, and a database marked `PMS_INSTANCE=cloud`.
+- `backend/app.js` builds the app with all the start-up checks from `server.js`, which now only listens. `api/index.js` is the Vercel entry point: if a check fails, it answers 503 and logs the reasons, and tries again on the next request. `vercel.json`: every request goes to the app, Singapore region, daily cron. Vercel serves only `deploy/vercel-public/` (robots.txt) as static files, so the source and documents are never published. `.vercelignore` added.
+- `/api/cron/daily` (cloud only, `Authorization: Bearer CRON_SECRET`, compared in constant time): lease expiry, reminder notices, removal of expired sessions. `leaseJobs.runLeaseJobs()` is shared with the hourly job.
+- `services/fileStore.js`: `FILE_STORAGE=disk` (the default; main and test unchanged) or `database`. Reads use `file_data` when present, otherwise the folder, and the SHA-256 is still checked on every read. The cloud upload limit is 4 MB for photos and contracts; the local limits are unchanged.
+- Migration `017_files_in_database.sql` (BR-44): `file_data BYTEA` on `property_photos` and `contracts` (storage EXTERNAL). The stored bytes must match `size_bytes`, and a photo's bytes can never change (trigger function updated). Rollback `017_rollback_files_in_database.sql`. `haven_full.sql` rebuilt; `meanings.js`, DATABASE.md (BR-44, migration list), SYSADMIN.md (6.2a, rollback range) and README updated; new guide `docs/3-sysadmin/DEPLOY_VERCEL.md`.
+- `db/pool.js`: `DB_SSL=true` turns on SSL with certificate checking; the cloud uses 3 connections per function copy. `create-initial-accounts.js` also accepts the cloud instance. `frontend/js/api.js`: a 413 without a JSON message (sent by Vercel) shows "too large" instead of "Something went wrong".
+**Checks by Claude:** `unit-instance` 48 of 48 (17 new cloud checks), `unit-https` 12 of 12. Then a throwaway PostgreSQL 18 cluster with SSL in the scratch folder (not the project databases): `haven_full.sql` loads; 017 runs twice; rolling back 017 and applying it again both work. The real `api/index.js` ran in cloud mode, connected as `pms_app` over verified SSL, and passed 13 of 13 HTTP checks: health; a page with CSP and HSTS; `/backend/server.js` answers 404; cron gives 401 without a secret or with a wrong one, and 200 with the right one; sign-in with the session in Postgres; a photo upload stored in `file_data` and read back byte for byte; a caption change; the 4 MB limit gives 413. A database marked `main` was refused as cloud (503, reason logged). The trigger refused a direct UPDATE of `file_data`. The cluster was removed afterwards.
+**Test result (owner-reported, after migration 017 on the test database):** 26 of 27 passed. `smoke-finance` failed 1 check: "accountant payment report includes payment" (status 200, payment missing). **Cause:** the test read only page 1 of the report (10 rows, newest first). Since 016 the report also lists deposit records, and earlier runs had left more than 10 rows dated today, which pushed the test's payment (dated yesterday) to page 2. It was a weakness in the test, not a fault in the app. **Fix:** `smoke-finance.js` now reads every page (50 a page) for that check and for "unassigned accountant report excludes this payment" (which could pass by accident for the same reason).
+**Rerun (owner-reported):** `smoke-finance` 60 of 60 passed, so all 27 tests pass.
+**Migration 017:** applied by the owner to `property_mgmt_test` and `property_mgmt`. Main server restarted with the new code; `health-check.js --report` gave Overall OK. A first check, run less than a second after the restart, failed on the web server only, because it had not started listening yet.
+**Not done:** nothing is deployed to Vercel yet (owner: Neon database, settings and import, see DEPLOY_VERCEL.md). The PDFs were not rebuilt.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Next
 Final checks and the demonstration.

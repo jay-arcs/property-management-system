@@ -1,0 +1,13 @@
+# Never sent to Vercel by "vercel deploy" (a Git deploy only sees committed files anyway)
+.env
+.env.*
+certs/
+uploads/
+uploads-*/
+backups/
+logs/
+mail-outbox-test/
+tests/
+docs/
+scripts/
+node_modules/

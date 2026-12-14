@@ -128,7 +128,11 @@ module.exports = {
   'GET /api/payments': 'List payments',
   'GET /api/payments/:id': 'One payment and where it was allocated',
   'POST /api/payments/:id/reverse': 'Reverse a payment with a reason',
-  'GET /api/reports/payments': 'Payments report (also as CSV)',
+  'GET /api/deposits': 'List security deposits with what was received, returned and held',
+  'GET /api/deposits/:id': 'One lease\'s security deposit and its records',
+  'POST /api/deposits/:id/transactions': 'Record a deposit received, refunded, kept or carried over to the renewal',
+  'POST /api/deposit-transactions/:id/reverse': 'Reverse a deposit record with a reason',
+  'GET /api/reports/payments': 'Payments and deposits report (also as CSV)',
   'GET /api/reports/collections': 'Billed against collected, by month',
   'GET /api/reports/overdue': 'Overdue bills',
 

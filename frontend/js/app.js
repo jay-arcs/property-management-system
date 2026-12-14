@@ -117,7 +117,40 @@ function buildShell() {
   mobile.addEventListener('change', syncToggle);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shell && shell.root.dataset.navOpen === 'true') { setDrawer(false); shell.toggle.focus(); } });
   renderNav();
+  navTip(sidebar, nav);
   startUnreadPolling();
+}
+
+// Label bubble for the collapsed menu: shown beside an icon on hover or keyboard focus. It is placed on the page
+// (position: fixed), so the scrolling sidebar does not cut it off. Screen readers already read the link's own label,
+// so the bubble is hidden from them. Escape, scrolling, clicking or leaving the icon hides it.
+function navTip(sidebar, nav) {
+  document.querySelectorAll('.nav-tip').forEach((old) => old.remove());   // the frame can be built again after a new sign-in
+  const tip = h('div', { class: 'nav-tip', 'aria-hidden': 'true' });
+  document.body.append(tip);
+  let current = null;
+  const hide = () => { current = null; tip.classList.remove('is-visible'); };
+  const show = (a) => {
+    if (!shell || shell.root.dataset.collapsed !== 'true' || mobile.matches) return;
+    const label = a.querySelector('.nav-label');
+    if (!label) return;
+    current = a;
+    tip.textContent = label.textContent;
+    const r = a.getBoundingClientRect();
+    tip.style.top = `${r.top + r.height / 2}px`;
+    tip.style.left = `${r.right + 12}px`;
+    tip.classList.add('is-visible');
+  };
+  nav.addEventListener('mouseover', (e) => { const a = e.target.closest('a'); if (a && a !== current) show(a); });
+  nav.addEventListener('mouseleave', hide);
+  nav.addEventListener('focusin', (e) => { const a = e.target.closest('a'); if (a) show(a); });
+  nav.addEventListener('focusout', hide);
+  nav.addEventListener('click', hide);
+  sidebar.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+  window.addEventListener('hashchange', hide);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) hide(); });
+  shell.hideTip = hide;
 }
 
 function renderNav() {
@@ -132,7 +165,8 @@ function renderNav() {
     return h('div', { class: 'nav-group' },
       h('p', { class: 'nav-heading', id: hid }, g.label),
       h('ul', { class: 'nav', 'aria-labelledby': hid }, g.items.map((r) => h('li', null,
-        h('a', { href: '#' + r.path, title: r.nav.label, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label))))));
+        // No title attribute: the collapsed menu shows its own label bubble (navTip below) instead of the browser tooltip.
+        h('a', { href: '#' + r.path, 'data-path': r.path }, icon(r.nav.icon), h('span', { class: 'nav-label' }, r.nav.label))))));
   }));
   markCurrent();
 }
@@ -159,6 +193,7 @@ function onToggle() {
   if (mobile.matches) setDrawer(shell.root.dataset.navOpen !== 'true');
   else {
     const collapsed = shell.root.dataset.collapsed !== 'true';
+    if (shell.hideTip) shell.hideTip();
     shell.root.dataset.collapsed = String(collapsed);
     store.set('haven.collapsed', String(collapsed));
     shell.toggle.setAttribute('aria-expanded', String(!collapsed));

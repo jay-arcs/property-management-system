@@ -55,6 +55,9 @@ npm start
 ```
 Then open https://localhost:3000. Plain `http://` does not work: the server speaks HTTPS only. Session cookies are marked `Secure`, so the browser sends them only over HTTPS. HSTS is sent only with `NODE_ENV=production` (on localhost it would affect every other local site).
 
+## Online copy (Vercel)
+An online copy can run on Vercel with a hosted PostgreSQL database, as a separate **cloud** instance with its own settings and secrets. See [docs/3-sysadmin/DEPLOY_VERCEL.md](docs/3-sysadmin/DEPLOY_VERCEL.md).
+
 ## Tests
 The automated tests run against a separate test copy of the system, never against the real database:
 - database `property_mgmt_test`, with the comment `PMS_INSTANCE=test`

@@ -47,11 +47,11 @@ async function createOne(email, fullName, role) {
 (async () => {
   const settings = guard.checkSettings(process.env, { root: env.ROOT, requested: env.requested });
   if (!settings.ok) stop(settings.errors.join(' '));
-  if (settings.name !== 'main') stop('this script is only for the main instance (run it without --instance).');
-  const db = await guard.verifyDatabase(pool, 'main');
+  if (!['main', 'cloud'].includes(settings.name)) stop('this script is only for the main instance (run it without --instance) or the cloud instance.');
+  const db = await guard.verifyDatabase(pool, settings.name);
   if (!db.ok) stop(db.errors.join(' '));
   const cfg = mailer.checkConfig();
-  if (cfg.errors.length || cfg.warnings.length || mailer.mode() !== 'gmail') stop('set EMAIL_USER and EMAIL_APP_PASSWORD in .env (and no EMAIL_MODE) first.');
+  if (cfg.errors.length || cfg.warnings.length || mailer.mode() !== 'gmail') stop(`set EMAIL_USER and EMAIL_APP_PASSWORD in ${env.source} (and no EMAIL_MODE) first.`);
   try { await mailer.verify(); } catch (e) { stop(`Gmail refused the login (${e.code || e.message}). Check EMAIL_USER and EMAIL_APP_PASSWORD.`); }
 
   const rows = [];

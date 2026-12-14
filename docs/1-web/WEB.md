@@ -441,11 +441,11 @@ The tables in sections 6.5 to 6.12 are generated from the route files by `docs/t
 | Dashboard and notices | 6 | – | – | 4 | 2 |
 | Properties, buildings, units and photos | 21 | – | – | – | 21 |
 | Tenants, applications, leases and contracts | 31 | – | – | – | 31 |
-| Billing, payments and reports | 16 | – | – | – | 16 |
+| Billing, payments and reports | 20 | – | – | – | 20 |
 | Maintenance, inspections and complaints | 24 | – | – | – | 24 |
-| **Total** | **138** | **9** | **4** | **10** | **115** |
+| **Total** | **142** | **9** | **4** | **10** | **119** |
 
-By method: 53 GET, 71 POST, 13 PUT, 1 DELETE.
+By method: 55 GET, 73 POST, 13 PUT, 1 DELETE.
 <!-- END GENERATED: api-summary -->
 
 ### 6.4 Worked examples
@@ -550,8 +550,8 @@ The payment and its allocations are saved in one transaction. A database trigger
 | GET | `/auth/csrf` | Get the CSRF token for this session | Anyone (not signed in) | auth.js:21 |
 | POST | `/auth/login` | Check email and password; then MFA is required (rate limited) | Anyone (not signed in) | auth.js:23 |
 | POST | `/auth/logout` | Sign out and destroy the session | Anyone (not signed in) | auth.js:86 |
-| GET | `/auth/me` | Who is signed in, and must they change their password | Any signed-in user | auth.js:96 |
-| POST | `/auth/change-password` | Change own password (policy and history checked) | Any signed-in user | auth.js:98 |
+| GET | `/auth/me` | Who is signed in, and must they change their password | Any signed-in user | auth.js:98 |
+| POST | `/auth/change-password` | Change own password (policy and history checked) | Any signed-in user | auth.js:100 |
 | GET | `/auth/mfa/setup` | QR code to set up the authenticator app | Signing in (password accepted) | mfa.js:73 |
 | POST | `/auth/mfa/enroll` | Confirm the first code; turn MFA on; show recovery codes (rate limited) | Signing in (password accepted) | mfa.js:82 |
 | POST | `/auth/mfa/verify` | Finish sign-in with a 6-digit code (rate limited) | Signing in (password accepted) | mfa.js:93 |
@@ -687,9 +687,13 @@ The payment and its allocations are saved in one transaction. A database trigger
 | GET | `/payments` | List payments | Accountant, Tenant | finance.js:299 |
 | GET | `/payments/:id` | One payment and where it was allocated | Accountant, Tenant | finance.js:322 |
 | POST | `/payments/:id/reverse` | Reverse a payment with a reason | Accountant | finance.js:333 |
-| GET | `/reports/payments` | Payments report (also as CSV) | Accountant | finance.js:356 |
-| GET | `/reports/collections` | Billed against collected, by month | Accountant | finance.js:388 |
-| GET | `/reports/overdue` | Overdue bills | Manager, Accountant | finance.js:426 |
+| GET | `/deposits` | List security deposits with what was received, returned and held | Manager, Accountant, Tenant | finance.js:366 |
+| GET | `/deposits/:id` | One lease's security deposit and its records | Manager, Accountant, Tenant | finance.js:390 |
+| POST | `/deposits/:id/transactions` | Record a deposit received, refunded, kept or carried over to the renewal | Accountant | finance.js:405 |
+| POST | `/deposit-transactions/:id/reverse` | Reverse a deposit record with a reason | Accountant | finance.js:441 |
+| GET | `/reports/payments` | Payments and deposits report (also as CSV) | Accountant | finance.js:464 |
+| GET | `/reports/collections` | Billed against collected, by month | Accountant | finance.js:511 |
+| GET | `/reports/overdue` | Overdue bills | Manager, Accountant | finance.js:566 |
 
 ### 6.12 Maintenance, inspections and complaints
 

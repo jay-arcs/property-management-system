@@ -38,12 +38,12 @@ Haven keeps the records of a rental business with several properties:
 <!-- BEGIN GENERATED: object-summary -->
 | Object | Count |
 |---|---|
-| Tables | 31 |
-| Views | 6 (`v_expired_leases`, `v_expiring_leases`, `v_pending_maintenance`, `v_rent_bill_balances`, `v_unit_occupancy`, `v_utility_bill_balances`) |
-| Primary keys / foreign keys / unique constraints | 31 / 68 / 11 |
-| CHECK constraints / exclusion constraints | 65 / 1 |
-| Extra indexes (not counting key indexes) | 39 |
-| Triggers / trigger and helper functions | 21 / 18 |
+| Tables | 32 |
+| Views | 7 (`v_deposit_balances`, `v_expired_leases`, `v_expiring_leases`, `v_pending_maintenance`, `v_rent_bill_balances`, `v_unit_occupancy`, `v_utility_bill_balances`) |
+| Primary keys / foreign keys / unique constraints | 32 / 71 / 11 |
+| CHECK constraints / exclusion constraints | 73 / 1 |
+| Extra indexes (not counting key indexes) | 42 |
+| Triggers / trigger and helper functions | 23 / 21 |
 | Extensions | btree_gist 1.8, plpgsql 1.0 |
 <!-- END GENERATED: object-summary -->
 
@@ -107,7 +107,7 @@ Each rule below is enforced by the database itself, so it holds even if a page o
 | BR-12 | A property is identified by its name and address together; no two properties may share both. | Unique `properties_name_address_line_key` | schema |
 | BR-13 | Building names are unique within a property, and a building has at least one floor if floors are given. | Unique `(property_id, name)`; CHECK `buildings_floors_check` | schema |
 | BR-14 | Unit numbers are unique within a building; the rental rate cannot be negative, and the floor area must be positive. | Unique `(building_id, unit_number)`; CHECKs on `units` | schema |
-| BR-15 | Whether a unit is occupied is never typed in: it follows from its active lease. Staff may only set Available, Reserved or Under Maintenance. | View `v_unit_occupancy`; CHECK `units_manual_status_check` | schema |
+| BR-15 | Whether a unit is occupied is never typed in: it follows from its active lease. A unit whose active lease has not started yet shows as Reserved. Staff may only set Available, Reserved or Under Maintenance. | View `v_unit_occupancy`; CHECK `units_manual_status_check` | schema, 015 |
 | BR-16 | Properties, buildings and units are archived, not deleted, so old leases and bills still point to them. | `archived_at` columns; `pms_app` has no DELETE on these tables | schema |
 | BR-17 | Managers and other staff work only on the properties they are assigned to. | Table `property_staff`; app checks every request | schema, 004 |
 | BR-18 | Photos must be JPEG, PNG or WebP and at most 5 MB. A property has at most one cover photo, and a cover cannot be removed. Photos are hidden, not deleted, and their file details never change. | CHECKs on `property_photos`; index `ux_one_cover_per_property`; trigger `trg_protect_property_photos` | 011 |
@@ -150,6 +150,8 @@ Each rule below is enforced by the database itself, so it holds even if a page o
 | BR-40 | An automatic notice (such as a lease-expiry reminder) is created only once. | Index `ux_notices_dedupe` on `dedupe_key` | 003 |
 | BR-41 | Leases ending within the warning period (60 days by default, changeable by the administrator) are listed as expiring. | `system_settings.lease_expiry_warning_days`; view `v_expiring_leases` | schema |
 | BR-42 | The web server's login has the least rights it needs: no table can be dropped, and rows can be deleted from only 4 tables, none of which holds business records. | Grants in `roles.sql` and the migrations | schema, 004, 005 |
+| BR-43 | A security deposit is recorded as money: received, refunded, kept (with a reason) or carried over to the approved renewal. Never more is received than the lease deposit, and never more is returned than is held. Refunds and amounts kept only after the lease has ended. Records are never edited or deleted, only reversed. | Table `deposit_transactions`; triggers `trg_check_deposit_txn`, `trg_protect_deposit_txn`; view `v_deposit_balances`; app | 016 |
+| BR-44 | A photo or contract file may be kept in the database (column `file_data`) instead of on disk; this is how the online copy (cloud instance) stores files. When kept, the bytes must be exactly the recorded size, and a photo's bytes can never change (contracts cannot change at all). The SHA-256 is checked on every read either way. | CHECKs `chk_photo_file_size`, `chk_contract_file_size`; trigger `trg_protect_property_photos`; app (`FILE_STORAGE`) | 017 |
 
 ## 4. Entity relationship diagram
 
@@ -233,6 +235,7 @@ Notation: **bold** = primary key, *italic* = foreign key (→ referenced table).
 - utility_bills (**utility_bill_id**, *lease_id* → leases, utility_type, period_start, period_end, due_date, amount, voided_at, *created_by* → users, created_at)
 - payments (**payment_id**, *lease_id* → leases, amount, method, reference_no, paid_on, *recorded_by* → users, recorded_at, reversed_at, reversal_reason)
 - payment_allocations (**allocation_id**, *payment_id* → payments, *rent_bill_id* → rent_bills, *utility_bill_id* → utility_bills, amount)
+- deposit_transactions (**txn_id**, *lease_id* → leases, kind, amount, method, reference_no, txn_date, reason, *to_lease_id* → leases, *recorded_by* → users, recorded_at, reversed_at, reversal_reason)
 
 **Maintenance, inspections and complaints**
 
@@ -254,7 +257,7 @@ Notation: **bold** = primary key, *italic* = foreign key (→ referenced table).
 ## 6. Data dictionary
 
 <!-- BEGIN GENERATED: data-dictionary -->
-Generated from the live database structure (PostgreSQL 18.6, 31 tables, read on 2026-12-13). Null = "no" means the value is required. "App rights" are the privileges of the `pms_app` login the web server uses.
+Generated from the live database structure (PostgreSQL 18.6, 32 tables, read on 2026-12-14). Null = "no" means the value is required. "App rights" are the privileges of the `pms_app` login the web server uses.
 
 ### 6.1 Accounts and security
 
@@ -783,6 +786,42 @@ App rights: INSERT, SELECT, UPDATE.
 - Trigger `trg_alloc_immutable` → `block_allocation_changes()`
 - Trigger `trg_check_allocation` → `check_allocation()`
 
+#### deposit_transactions
+
+Security deposit records of a lease: received, refunded, kept or carried over to the renewal. Never more received than the lease deposit, never more returned than is held. Permanent: a mistake is reversed, never edited or deleted (migration 016).
+
+| Column | Type | Null | Default | Key | Meaning |
+|---|---|---|---|---|---|
+| `txn_id` | bigint | no | auto number | PK | Record number |
+| `lease_id` | bigint | no |  | FK → leases | Lease whose deposit it is |
+| `kind` | varchar(15) | no |  |  | Received, Refunded, Kept or Carried over |
+| `amount` | numeric(12,2) | no |  |  | Amount |
+| `method` | varchar(20) | yes |  |  | Cash, Bank Transfer, Check or Other (only for Received and Refunded) |
+| `reference_no` | varchar(60) | yes |  |  | Bank or receipt reference |
+| `txn_date` | date | no |  |  | Date (not in the future) |
+| `reason` | text | yes |  |  | Why part of the deposit was kept (required for Kept), or a note |
+| `to_lease_id` | bigint | yes |  | FK → leases | Renewal the deposit was carried over to (only for Carried over) |
+| `recorded_by` | bigint | no |  | FK → users | Accountant who recorded it |
+| `recorded_at` | timestamptz | no | now() |  | When it was recorded |
+| `reversed_at` | timestamptz | yes |  |  | When it was reversed |
+| `reversal_reason` | text | yes |  |  | Why it was reversed |
+
+App rights: INSERT, SELECT, UPDATE.
+
+- Check `deposit_transactions_amount_check`: `CHECK ((amount > (0)))`
+- Check `deposit_transactions_check`: `CHECK (((reversed_at IS NULL) = (reversal_reason IS NULL)))`
+- Check `deposit_transactions_check1`: `CHECK ((((kind) = ANY (ARRAY['Received', 'Refunded'])) = (method IS NOT NULL)))`
+- Check `deposit_transactions_check2`: `CHECK ((((kind) <> 'Kept') OR (length(btrim(COALESCE(reason, ''))) > 0)))`
+- Check `deposit_transactions_check3`: `CHECK ((((kind) = 'Carried over') = (to_lease_id IS NOT NULL)))`
+- Check `deposit_transactions_kind_check`: `CHECK (((kind) = ANY (ARRAY['Received', 'Refunded', 'Kept', 'Carried over'])))`
+- Check `deposit_transactions_method_check`: `CHECK (((method) = ANY (ARRAY['Cash', 'Bank Transfer', 'Check', 'Other'])))`
+- Check `deposit_transactions_txn_date_check`: `CHECK ((txn_date <= CURRENT_DATE))`
+- Index `ix_deposit_txn_date`: `btree (txn_date)`
+- Index `ix_deposit_txn_lease`: `btree (lease_id)`
+- Index `ix_deposit_txn_to`: `btree (to_lease_id) WHERE (to_lease_id IS NOT NULL)`
+- Trigger `trg_check_deposit_txn` → `check_deposit_txn()`
+- Trigger `trg_protect_deposit_txn` → `protect_deposit_txn()`
+
 ### 6.5 Maintenance, inspections and complaints
 
 #### maintenance_requests
@@ -1066,8 +1105,8 @@ All scripts are in the `database/` folder and are kept in Git.
 | `haven_full.sql` | The complete database in one file: `schema.sql`, `roles.sql` and the 14 migrations, in order. It refuses to run on a database that already has tables. Generated by `database/tools/build-full-sql.js`. | `psql -U postgres -d property_mgmt -v ON_ERROR_STOP=1 --single-transaction -f database/haven_full.sql` on a new, empty database |
 | `schema.sql` | The original tables, views, triggers and the seven roles. | Part of `haven_full.sql` |
 | `roles.sql` | Creates the `pms_app` login if it is missing (no password in the file) and gives it its rights. | Part of `haven_full.sql` |
-| `migrations/001` to `014` | Each later change, in order (list below). Every migration can run twice without harm (`IF NOT EXISTS`, `DROP … IF EXISTS`). | `psql … --single-transaction -f database/migrations/0NN_….sql`, after a backup |
-| `rollback/008` to `014` | Undo the matching migration, if it ever has to be withdrawn. | Same as a migration |
+| `migrations/001` to `016` | Each later change, in order (list below). Every migration can run twice without harm (`IF NOT EXISTS`, `DROP … IF EXISTS`). | `psql … --single-transaction -f database/migrations/0NN_….sql`, after a backup |
+| `rollback/008` to `016` | Undo the matching migration, if it ever has to be withdrawn. | Same as a migration |
 | `tools/reset_data.sql` | Empties every data table (keeps `roles` and `system_settings`) for a clean demonstration. It lists what it removes and checks the database marker first. | As `postgres`, after a backup |
 | `tools/backup_setup.sql` | One-time setup for backups: creates the `pms_backup` login and turns on WAL summaries. | As `postgres`, once |
 
@@ -1087,6 +1126,9 @@ All scripts are in the `database/` folder and are kept in Git.
 | 012 | Leases can be returned to draft or cancelled; amendments can be rejected or cancelled (BR-25, BR-26) |
 | 013 | Lease renewal (BR-27) |
 | 014 | Password history (BR-07) |
+| 015 | A unit whose active lease has not started yet shows as Reserved, not Vacant (BR-15) |
+| 016 | Security deposits recorded as money: received, refunded, kept, carried over (BR-43) |
+| 017 | Photo and contract files may be kept in the database, for the online copy on Vercel (BR-44) |
 
 **Rules for changing the database.** A migration is applied first to `property_mgmt_test`, then the full test run is made, then a backup of `property_mgmt` is taken, and only then is the migration applied to `property_mgmt`. `haven_full.sql` is rebuilt after each new migration, so a new server always gets the same structure.
 

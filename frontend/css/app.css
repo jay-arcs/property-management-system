@@ -458,6 +458,41 @@ a:hover {
   margin: auto 0;
 }
 
+/* Long pages (tenant registration): on wide screens the brand panel is exactly one window tall
+   and stays in view while the form scrolls, so there is no long empty column beside the form. */
+@media (min-width: 900px) {
+  .auth-brand--top {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    padding-block: var(--space-8);
+    gap: var(--space-6);
+  }
+
+  .auth-brand--top .auth-brand-body {
+    margin: auto 0;
+    max-width: 520px;
+  }
+
+  .auth-brand--top .auth-lead {
+    max-width: 44ch;
+  }
+
+  .auth-brand--top .auth-photo {
+    max-width: 520px;
+  }
+}
+
+/* Short windows: leave the photo out so the panel still fits without scrolling. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .auth-brand--top .auth-photo {
+    display: none;
+  }
+}
+
 .auth-brand h1 {
   font-size: var(--text-2xl);
   font-weight: 800;
@@ -823,6 +858,86 @@ a:hover {
 
 .shell[data-collapsed="true"] .sidebar-head {
   justify-content: center;
+}
+
+/* Collapsed menu, hover and keyboard focus: a lighter tile, a teal icon that grows slightly, and a teal bar
+   on the outer edge. The page you are on keeps its glowing tile. */
+.nav a {
+  position: relative;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.nav a svg {
+  transition: transform .15s ease, color .15s ease;
+}
+
+.shell[data-collapsed="true"] .nav a::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-2));
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--teal-300);
+  transform: translateY(-50%);
+  transition: height .15s ease;
+}
+
+.shell[data-collapsed="true"] .nav a:hover:not([aria-current="page"]),
+.shell[data-collapsed="true"] .nav a:focus-visible:not([aria-current="page"]) {
+  background: var(--on-dark-hover);
+  color: var(--teal-300);
+}
+
+.shell[data-collapsed="true"] .nav a:hover:not([aria-current="page"])::before,
+.shell[data-collapsed="true"] .nav a:focus-visible:not([aria-current="page"])::before {
+  height: 60%;
+}
+
+.shell[data-collapsed="true"] .nav a:hover svg,
+.shell[data-collapsed="true"] .nav a:focus-visible svg {
+  transform: scale(1.12);
+}
+
+/* Label bubble beside a collapsed-menu icon (placed by navTip() in app.js) */
+.nav-tip {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--navy-900);
+  color: var(--white);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-4px, -50%);
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+}
+
+.nav-tip::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-radius: 2px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.nav-tip.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
 }
 
 .scrim {
@@ -2838,7 +2953,8 @@ a.stat-card.card-highlight:hover {
 
   .btn-primary,
   .btn-danger,
-  .badge {
+  .badge,
+  .nav-tip {
     border: 1px solid CanvasText;
   }
 

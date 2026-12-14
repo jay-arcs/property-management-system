@@ -59,6 +59,28 @@ const refused = (r, text) => { assert.strictEqual(r.ok, false, 'expected a refus
     for (const k of ['database', 'marker', 'uploadDir', 'cookie', 'port', 'file']) assert.notStrictEqual(INSTANCES.main[k], INSTANCES.test[k], k);
   });
 
+  console.log('Cloud instance (Vercel)');
+  const cloudGood = { PMS_INSTANCE: 'cloud', NODE_ENV: 'production', DB_NAME: 'property_mgmt', DB_SSL: 'true', FILE_STORAGE: 'database',
+                      SESSION_COOKIE: 'haven.sid', SESSION_SECRET: 'c'.repeat(64), CRON_SECRET: 'd'.repeat(40), APP_URL: 'https://haven.example.app' };
+  const cloud = (changes = {}, requested = 'cloud') => checkSettings({ ...cloudGood, ...changes }, { root, cwd: root, requested, readOther: () => { throw new Error('cloud must not read another settings file'); } });
+  await test('correct cloud settings are accepted', () => assert.strictEqual(cloud().ok, true, JSON.stringify(cloud().errors)));
+  await test('cloud settings in a local .env (started as main) are refused', () => refused(cloud({}, null), 'started as the main instance'));
+  await test('cloud without NODE_ENV=production is refused', () => refused(cloud({ NODE_ENV: 'development' }), 'NODE_ENV=production'));
+  await test('cloud with files on disk is refused', () => refused(cloud({ FILE_STORAGE: 'disk' }), 'FILE_STORAGE=database'));
+  await test('cloud with no FILE_STORAGE is refused', () => refused(cloud({ FILE_STORAGE: undefined }), 'FILE_STORAGE=database'));
+  await test('cloud without DB_SSL=true is refused', () => refused(cloud({ DB_SSL: undefined }), 'DB_SSL=true'));
+  await test('cloud with a short CRON_SECRET is refused', () => refused(cloud({ CRON_SECRET: 'short' }), 'CRON_SECRET'));
+  await test('cloud with an http:// APP_URL is refused', () => refused(cloud({ APP_URL: 'http://haven.example.app' }), 'APP_URL'));
+  await test('cloud with a short session secret is refused', () => refused(cloud({ SESSION_SECRET: 'short' }), 'SESSION_SECRET'));
+  await test('cloud with the test cookie name is refused', () => refused(cloud({ SESSION_COOKIE: 'pms_test.sid' }), 'SESSION_COOKIE'));
+  await test('cloud on the test database name is refused', () => refused(cloud({ DB_NAME: 'property_mgmt_test' }), 'DB_NAME=property_mgmt'));
+  await test('cloud with the test email outbox is refused', () => refused(cloud({ EMAIL_MODE: 'outbox' }), 'outbox'));
+  await test('local instance with an unknown FILE_STORAGE is refused', () => refused(settings('main', { FILE_STORAGE: 'cloud' }), 'FILE_STORAGE'));
+  await test('local instance may keep files in the database', () => assert.strictEqual(settings('test', { FILE_STORAGE: 'database' }).ok, true));
+  await test('cloud database with the cloud marker is accepted', async () => assert.strictEqual((await verifyDatabase(fakePool('property_mgmt', 'PMS_INSTANCE=cloud'), 'cloud')).ok, true));
+  await test('the local main database (main marker) is refused as cloud', async () => refused(await verifyDatabase(fakePool('property_mgmt', 'PMS_INSTANCE=main'), 'cloud'), 'not marked'));
+  await test('the cloud database is refused as main', async () => refused(await verifyDatabase(fakePool('property_mgmt', 'PMS_INSTANCE=cloud'), 'main'), 'not marked'));
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

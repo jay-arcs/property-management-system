@@ -246,10 +246,14 @@ Changes follow the change management policy (Document D): **Request â†’ Review â
 | Check | `node scripts/health-check.js --report`; sign in and try the changed function |
 | Documentation | `docs/DEVELOPMENT_LOG.md` and the Git commit record what changed and why |
 
+### 6.2a Online copy (Vercel)
+
+An online copy can run on Vercel as a third instance, `cloud`, with a hosted PostgreSQL database. It is separate from the main and test instances: its own database (comment `PMS_INSTANCE=cloud`), its own secrets, files kept in the database (migration 017), and a daily Vercel Cron job instead of the hourly background job. Setup, settings and limits: [DEPLOY_VERCEL.md](DEPLOY_VERCEL.md).
+
 ### 6.3 Rolling back
 
 - **Code:** stop the task, `git checkout <previous commit>`, `npm ci`, start the task.
-- **Database:** run the matching file in `database/rollback/` (for migrations 008 to 014), or restore the dump taken before the change (section 10).
+- **Database:** run the matching file in `database/rollback/` (for migrations 008 to 017), or restore the dump taken before the change (section 10).
 
 ## 7. Service management
 

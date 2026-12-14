@@ -51,10 +51,10 @@ export const stripSpaces = (v) => String(v || '').replace(/\s+/g, '');
 export const shortValue = (v) => { const s = v === null || v === undefined || v === '' ? 'none' : String(v); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
 
 const TONES = {
-  success: ['Paid', 'Active', 'Approved', 'Completed', 'Resolved', 'Occupied', 'Available'],
-  warn: ['Pending', 'Pending Approval', 'Under Review', 'Assigned', 'Reserved', 'Scheduled', 'Partially Paid', 'Unpaid', 'Unread'],
+  success: ['Paid', 'Active', 'Approved', 'Completed', 'Resolved', 'Occupied', 'Available', 'Held'],
+  warn: ['Pending', 'Pending Approval', 'Under Review', 'Assigned', 'Reserved', 'Scheduled', 'Partially Paid', 'Unpaid', 'Unread', 'Not received', 'Partially received'],
   danger: ['Overdue', 'Rejected', 'Terminated', 'Urgent', 'Failed', 'Denied', 'FAILURE', 'DENIED', 'Locked'],
-  info: ['In Progress', 'Open', 'Vacant', 'High'],
+  info: ['In Progress', 'Open', 'Vacant', 'High', 'Partly returned'],
 };
 const TONE_ICON = { success: 'checkCircle', warn: 'clock', danger: 'alert', info: 'info', neutral: 'minus' };
 export function statusBadge(status) {

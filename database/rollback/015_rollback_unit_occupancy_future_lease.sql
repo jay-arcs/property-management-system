@@ -1,0 +1,12 @@
+-- Undo 015. Puts back the earlier v_unit_occupancy: a unit whose active lease has not started yet
+-- shows as Vacant again. No table or data is changed.
+CREATE OR REPLACE VIEW v_unit_occupancy AS
+SELECT un.unit_id, un.building_id, un.unit_number,
+       CASE
+         WHEN EXISTS (SELECT 1 FROM leases l WHERE l.unit_id = un.unit_id AND l.status = 'Active'
+                      AND CURRENT_DATE BETWEEN l.start_date AND l.end_date) THEN 'Occupied'
+         WHEN un.manual_status = 'Under Maintenance' THEN 'Under Maintenance'
+         WHEN un.manual_status = 'Reserved' THEN 'Reserved'
+         ELSE 'Vacant'
+       END AS effective_status
+FROM units un WHERE un.archived_at IS NULL;

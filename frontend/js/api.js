@@ -37,7 +37,9 @@ export async function api(method, path, body, retried = false) {
   if (res.status === 403 && !retried && data && /CSRF/i.test(data.error || '')) { csrf = null; return api(method, path, body, true); }
   const keepSignedIn = !!(data && KEEP_SIGNED_IN_CODES.includes(data.code));
   if (res.status === 401 && !keepSignedIn && !['/api/auth/login', '/api/auth/change-password'].includes(path)) window.dispatchEvent(new CustomEvent('session-expired'));
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || 'Something went wrong.', data && data.details, data && data.code);
+  // 413 without a JSON message comes from the hosting platform (online copy: bodies over 4.5 MB), not from Haven
+  const fallback = res.status === 413 ? 'The file is too large to upload. Use a file of at most 4 MB.' : 'Something went wrong.';
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || fallback, data && data.details, data && data.code);
   return data;
 }
 export const get = (p) => api('GET', p);

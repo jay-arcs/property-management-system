@@ -18,10 +18,10 @@ const billName = (b) => `${b.bill_type === 'Utility' ? b.utility_type + ' ' : 'R
 // ======================= billing page =======================
 async function renderBilling(ctx) {
   const q = ctx.query, acct = isAcct(ctx.user), tenant = ctx.user.role === 'Tenant';
-  const tabs = acct || tenant ? ['rent', 'utility', 'payments'] : ['rent', 'utility'];
+  const tabs = acct || tenant ? ['rent', 'utility', 'payments', 'deposits'] : ['rent', 'utility', 'deposits'];
   const tab = tabs.includes(q.tab) ? q.tab : 'rent';
   const page = Math.max(1, parseInt(q.page, 10) || 1);
-  const labels = { rent: 'Rent bills', utility: 'Utility bills', payments: 'Payments' };
+  const labels = { rent: 'Rent bills', utility: 'Utility bills', payments: 'Payments', deposits: 'Security deposits' };
 
   // Lease filter: staff always; a tenant only with two or more leases (for example after a renewal)
   const leases = await getAll('/api/leases').then((r) => r.data, () => []);
@@ -30,7 +30,9 @@ async function renderBilling(ctx) {
       label: `${tenant ? '' : l.tenant_name + ', '}unit ${l.unit_number}, ${l.property} (${fmtDate(l.start_date)} – ${fmtDate(l.end_date)})` })) }] : [];
   const leaseId = leaseField.length ? q.leaseId : undefined;
   const nav = tabNav({ label: 'Billing sections', items: tabs.map((t) => ({ href: '#/billing' + qs({ tab: t, leaseId }), label: labels[t], current: t === tab })) });
-  const body = tab === 'payments' ? await paymentsTab(ctx, q, page, leaseField, leaseId) : await billsTab(ctx, tab, q, page, leaseField, leaseId);
+  const body = tab === 'payments' ? await paymentsTab(ctx, q, page, leaseField, leaseId)
+    : tab === 'deposits' ? await depositsTab(ctx, q, page, leaseField, leaseId)
+    : await billsTab(ctx, tab, q, page, leaseField, leaseId);
 
   // These load leases first, so they ignore a second click while loading (no second dialog).
   const actions = acct ? [
@@ -102,6 +104,112 @@ async function paymentsTab(ctx, q, page, leaseField, leaseId) {
     acct ? alertBox('info', 'Payments here are recorded by accounting staff. They are not verified online. A mistake is fixed by reversing the payment and entering a new one.') : null,
     filters, listTools(resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), res.data.length),
     table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ tab: 'payments', search: q.search, leaseId, page: n })) }));
+}
+
+// ======================= security deposits (migration 016) =======================
+const DEPOSIT_STATUSES = ['Not received', 'Partially received', 'Held', 'Partly returned', 'Settled', 'No deposit'];
+const ENDED = ['Expired', 'Terminated'];
+const returned = (d) => fromCents(toCents(d.refunded) + toCents(d.kept) + toCents(d.carried_out));
+const depositName = (d) => `the deposit of ${d.tenant_name}, unit ${d.unit_number}`;
+
+async function depositsTab(ctx, q, page, leaseField, leaseId) {
+  const acct = isAcct(ctx.user), tenant = ctx.user.role === 'Tenant';
+  const res = await get('/api/deposits' + qs({ status: q.status, search: tenant ? undefined : q.search, leaseId, page, limit: 10 }));
+  const filters = filterBar({ label: 'Filter deposits', path: '/billing', query: q, keep: { tab: 'deposits' }, fields: [
+    ...(tenant ? [] : [{ name: 'search', label: 'Search', kind: 'search', placeholder: 'Tenant, unit or property' }]),
+    ...leaseField,
+    { name: 'status', label: 'Status', kind: 'select', allLabel: 'All statuses', options: DEPOSIT_STATUSES },
+  ] });
+  const filtered = isFiltered(q, [...(tenant ? ['status'] : ['status', 'search']), ...(leaseField.length ? ['leaseId'] : [])]);
+  const noun = ['deposit', 'deposits'];
+  const table = res.data.length ? dataTable({
+    caption: 'Security deposits',
+    columns: [
+      ...(tenant ? [] : [{ label: 'Tenant', key: 'tenant_name' }]),
+      { label: 'Unit', render: (d) => `${d.unit_number}, ${d.property}` },
+      { label: 'Lease', render: (d) => h('span', null, `${fmtDate(d.start_date)} – ${fmtDate(d.end_date)} `, statusBadge(d.lease_status)) },
+      { label: 'Deposit', align: 'end', render: (d) => money(d.required) },
+      { label: 'Received', align: 'end', render: (d) => money(fromCents(toCents(d.received) + toCents(d.carried_in))) },
+      { label: 'Returned or kept', align: 'end', render: (d) => money(returned(d)) },
+      { label: 'Held', align: 'end', render: (d) => h('strong', null, money(d.held)) },
+      { label: 'Status', render: (d) => statusBadge(d.status) },
+      { label: 'Actions', actions: true, align: 'end', render: (d) => h('div', { class: 'cell-actions' },
+        actionButton({ label: 'Details', kind: 'ghost', size: 'sm', ariaLabel: `Details of ${depositName(d)}`, onClick: () => depositDetails(ctx, d) }),
+        acct && Number(d.due) > 0 ? actionButton({ label: 'Receive', kind: 'ghost', size: 'sm', ariaLabel: `Record ${depositName(d)} received`, onClick: () => depositAction(ctx, d, 'Received') }) : null,
+        acct && Number(d.held) > 0 && ENDED.includes(d.lease_status) ? actionButton({ label: 'Refund', kind: 'ghost', size: 'sm', ariaLabel: `Refund ${depositName(d)}`, onClick: () => depositAction(ctx, d, 'Refunded') }) : null,
+        acct && Number(d.held) > 0 && ENDED.includes(d.lease_status) ? actionButton({ label: 'Keep', kind: 'ghost', size: 'sm', ariaLabel: `Keep part of ${depositName(d)}`, onClick: () => depositAction(ctx, d, 'Kept') }) : null,
+        acct && Number(d.held) > 0 && d.renewal_lease_id ? actionButton({ label: 'Carry over', kind: 'ghost', size: 'sm', ariaLabel: `Carry ${depositName(d)} over to the renewal`, onClick: () => depositAction(ctx, d, 'Carried over') }) : null) },
+    ], rows: res.data })
+    : listEmpty({ filtered, total: res.total, path: '/billing', query: q, keep: { tab: 'deposits' }, noun,
+        title: 'No deposits yet', text: tenant ? 'The deposit of your lease will appear here once the lease is approved.' : 'Deposits appear here once a lease is approved.' });
+  return h('div', null,
+    acct ? alertBox('info', 'Record the deposit when you receive it. After the lease ends, refund it, keep part of it (with a reason), or carry it over to an approved renewal. Records cannot be edited, only reversed.') : null,
+    filters, listTools(resultsCount({ total: res.total, page, limit: res.limit, filtered, noun }), res.data.length),
+    table, pager({ page, limit: res.limit, total: res.total, onPage: (n) => go('/billing' + qs({ ...q, tab: 'deposits', page: n })) }));
+}
+
+function depositAction(ctx, d, kind) {
+  const cash = kind === 'Received' || kind === 'Refunded';
+  const max = kind === 'Received' ? d.due : d.held;
+  const TEXT = {
+    Received: { title: 'Record deposit received', submit: 'Record deposit', intro: `${d.tenant_name}, unit ${d.unit_number}. Deposit ${money(d.required)}; still to receive ${money(d.due)}.` },
+    Refunded: { title: 'Refund deposit', submit: 'Record refund', intro: `${d.tenant_name}, unit ${d.unit_number}. Held now: ${money(d.held)}. Record the money given back to the tenant.` },
+    Kept: { title: 'Keep part of the deposit', submit: 'Record amount kept', intro: `${d.tenant_name}, unit ${d.unit_number}. Held now: ${money(d.held)}. Record an amount kept, for example for damage or unpaid bills, and refund the rest.` },
+    'Carried over': { title: 'Carry deposit over to the renewal', submit: 'Carry over', intro: `${d.tenant_name}, unit ${d.unit_number}. Held now: ${money(d.held)}. The amount moves to the approved renewal of this lease; no money changes hands.` },
+  }[kind];
+  formDialog({
+    title: TEXT.title, submitLabel: TEXT.submit, intro: TEXT.intro,
+    fields: [
+      { name: 'amount', label: 'Amount (PHP)', type: 'number', required: true, min: 0.01, max, step: '0.01' },
+      ...(cash ? [{ name: 'method', label: kind === 'Received' ? 'Payment method' : 'Refund method', type: 'select', required: true, options: METHODS },
+        { name: 'reference_no', label: 'Reference number', maxlength: 60, hint: 'Optional. Bank transfer or receipt number.' }] : []),
+      { name: 'txn_date', label: kind === 'Received' ? 'Date received' : 'Date', type: 'date', required: true, max: localToday() },
+      ...(kind === 'Kept' || kind === 'Refunded' ? [{ name: 'reason', label: kind === 'Kept' ? 'Reason' : 'Note', type: 'textarea', required: kind === 'Kept', maxlength: 1000,
+        hint: kind === 'Kept' ? 'Shown to the tenant. For example: broken window, unpaid water bill.' : 'Optional.' }] : []),
+    ],
+    initial: { amount: max, method: 'Cash', txn_date: localToday() },
+    onSubmit: async (v) => { await post(`/api/deposits/${d.lease_id}/transactions`, { ...v, kind }); toast('Deposit record saved.'); ctx.reload(); },
+  });
+}
+
+const DEPOSIT_KIND_LABEL = { Received: 'Received', Refunded: 'Refunded', Kept: 'Kept', 'Carried over': 'Carried over to renewal' };
+async function depositDetails(ctx, row) {
+  let d;
+  try { d = (await get(`/api/deposits/${row.lease_id}`)).data; } catch (e) { toast(e.message, 'error'); return; }
+  const acct = isAcct(ctx.user);
+  const list = d.transactions.length ? dataTable({ caption: 'Deposit records', columns: [
+    { label: 'Date', render: (t) => fmtDate(t.txn_date) },
+    { label: 'Type', render: (t) => (t.incoming ? 'Carried over from earlier lease' : DEPOSIT_KIND_LABEL[t.kind]) },
+    { label: 'Amount', align: 'end', render: (t) => money(t.amount) },
+    { label: 'Method', render: (t) => t.method || '—' },
+    { label: 'Reference or reason', render: (t) => t.reference_no || t.reason || '—' },
+    ...(acct ? [{ label: 'Recorded by', key: 'recorded_by_name' }] : []),
+    { label: 'Status', render: (t) => (t.reversed_at ? h('span', { title: t.reversal_reason }, statusBadge('Reversed')) : statusBadge('Recorded')) },
+    ...(acct ? [{ label: 'Actions', actions: true, align: 'end', render: (t) => (!t.reversed_at && !t.incoming
+      ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': `Reverse ${t.kind.toLowerCase()} record of ${fmtDate(t.txn_date)}, ${money(t.amount)}`, onClick: () => { closeDialog(); reverseDeposit(ctx, t); } }, 'Reverse')
+      : null) }] : []),
+  ], rows: d.transactions }) : emptyState({ title: 'Nothing recorded yet', text: 'No money has been recorded for this deposit.' });
+  openDialog({ title: 'Security deposit', wide: true, actions: [h('button', { type: 'button', class: 'btn btn-secondary', onClick: closeDialog }, 'Close'), printButton('Print')],
+    content: h('div', null,
+      h('dl', { class: 'kv mb-4' },
+        h('div', null, h('dt', null, 'Tenant'), h('dd', null, d.tenant_name)),
+        h('div', null, h('dt', null, 'Unit'), h('dd', null, `${d.unit_number}, ${d.property}`)),
+        h('div', null, h('dt', null, 'Lease'), h('dd', null, `${fmtDate(d.start_date)} – ${fmtDate(d.end_date)} (${d.lease_status})`)),
+        h('div', null, h('dt', null, 'Deposit'), h('dd', null, money(d.required))),
+        h('div', null, h('dt', null, 'Received'), h('dd', null, money(fromCents(toCents(d.received) + toCents(d.carried_in))))),
+        h('div', null, h('dt', null, 'Refunded'), h('dd', null, money(d.refunded))),
+        h('div', null, h('dt', null, 'Kept'), h('dd', null, money(d.kept))),
+        Number(d.carried_out) > 0 ? h('div', null, h('dt', null, 'Carried over'), h('dd', null, money(d.carried_out))) : null,
+        h('div', null, h('dt', null, 'Held now'), h('dd', null, h('strong', null, money(d.held)))),
+        h('div', null, h('dt', null, 'Status'), h('dd', null, statusBadge(d.status)))),
+      h('h3', { class: 'mb-2' }, 'Records'), list) });
+}
+
+function reverseDeposit(ctx, t) {
+  formDialog({ title: 'Reverse this deposit record?', submitLabel: 'Reverse record', danger: true,
+    intro: `The ${t.kind.toLowerCase()} record of ${money(t.amount)} on ${fmtDate(t.txn_date)} is cancelled. The record is kept.`,
+    fields: [{ name: 'reason', label: 'Reason', type: 'textarea', required: true, maxlength: 500 }],
+    onSubmit: async (v) => { await post(`/api/deposit-transactions/${t.txn_id}/reverse`, v); toast('Deposit record reversed.'); ctx.reload(); } });
 }
 
 // Results line with a Print button beside it
@@ -273,19 +381,25 @@ async function renderReports(ctx) {
   return h('div', null,
     pageHeader({ title: 'Reports', description: `Billing and collections from ${fmtDate(col.from)} to ${fmtDate(col.to)}.` }),
     filters,
-    section('Collections summary', h('ul', { class: 'stat-grid' }, stat('Rent billed', t.rent_billed), stat('Utilities billed', t.utility_billed), stat('Collected', t.collected), stat('Still outstanding', t.outstanding, 'On bills due in this period')), chart),
+    section('Collections summary', h('ul', { class: 'stat-grid' }, stat('Rent billed', t.rent_billed), stat('Utilities billed', t.utility_billed), stat('Collected', t.collected, 'Rent and utility payments'), stat('Still outstanding', t.outstanding, 'On bills due in this period')), chart),
+    // CHANGED (016): security deposits, kept apart from rent and utility income (the money is held for the tenant).
+    section('Security deposits', h('ul', { class: 'stat-grid' },
+      stat('Deposits received', t.deposits_received, 'In this period'), stat('Deposits refunded', t.deposits_refunded, 'In this period'),
+      stat('Deposits kept', t.deposits_kept, 'In this period, for damage or unpaid bills'), stat('Deposits held now', t.deposits_held, `${money(t.deposits_due)} still to receive on active leases`)),
+      h('p', { class: 'mt-3' }, h('a', { href: '#/billing?tab=deposits' }, 'See every deposit'))),
     section('Overdue bills', over.data.length ? h('div', null, h('p', { class: 'results-count' }, `${over.count} overdue bill${over.count === 1 ? '' : 's'}, ${money(over.total_outstanding)} outstanding in total. Overdue bills are listed whatever the period.`),
       dataTable({ caption: 'Overdue bills', columns: [
         { label: 'Type', render: (r) => (r.bill_type === 'Utility' ? r.detail : 'Rent') }, { label: 'Tenant', key: 'tenant_name' }, { label: 'Unit', render: (r) => `${r.unit_number}, ${r.property}` },
         { label: 'Due', render: (r) => fmtDate(r.due_date) }, { label: 'Days overdue', align: 'end', key: 'days_overdue' }, { label: 'Balance', align: 'end', render: (r) => h('strong', null, money(r.outstanding)) },
       ], rows: over.data })) : emptyState({ title: 'Nothing overdue', text: 'All bills on your properties are paid or not yet due.' })),
-    section('Payments report', h('div', { class: 'btn-row mb-3' },
-      h('a', { class: 'btn btn-secondary btn-sm', href: csvHref }, icon('download', { size: 16 }), 'Download CSV', h('span', { class: 'sr-only' }, ' of payments in this period'))),
-      resultsCount({ total: pay.total, page, limit: pay.limit, filtered: false, noun: ['payment in this period', 'payments in this period'] }),
-      pay.data.length ? dataTable({ caption: 'Payments in period', columns: [
-        { label: 'Date', render: (p) => fmtDate(p.paid_on) }, { label: 'Tenant', key: 'tenant_name' }, { label: 'Unit', render: (p) => `${p.unit_number}, ${p.property}` },
-        { label: 'Amount', align: 'end', render: (p) => money(p.amount) }, { label: 'Method', key: 'method' }, { label: 'Reference', key: 'reference_no' }, { label: 'Recorded by', key: 'recorded_by_name' },
-      ], rows: pay.data }) : listEmpty({ path: '/reports', query: q, noun: ['payment', 'payments'], title: 'No payments in this period', text: 'Try a wider date range.' }),
+    section('Payments and deposits report', h('div', { class: 'btn-row mb-3' },
+      h('a', { class: 'btn btn-secondary btn-sm', href: csvHref }, icon('download', { size: 16 }), 'Download CSV', h('span', { class: 'sr-only' }, ' of payments and deposits in this period'))),
+      resultsCount({ total: pay.total, page, limit: pay.limit, filtered: false, noun: ['transaction in this period', 'transactions in this period'] }),
+      pay.data.length ? dataTable({ caption: 'Payments and deposits in period', columns: [
+        { label: 'Date', render: (p) => fmtDate(p.paid_on) }, { label: 'Type', key: 'type' }, { label: 'Tenant', key: 'tenant_name' }, { label: 'Unit', render: (p) => `${p.unit_number}, ${p.property}` },
+        { label: 'Amount', align: 'end', render: (p) => (p.type === 'Deposit refunded' ? `−${money(p.amount)}` : money(p.amount)) },
+        { label: 'Method', render: (p) => p.method || '—' }, { label: 'Reference', key: 'reference_no' }, { label: 'Recorded by', key: 'recorded_by_name' },
+      ], rows: pay.data }) : listEmpty({ path: '/reports', query: q, noun: ['transaction', 'transactions'], title: 'No payments or deposits in this period', text: 'Try a wider date range.' }),
       pager({ page, limit: pay.limit, total: pay.total, onPage: (n) => go('/reports' + qs({ ...q, page: n })) })));
 }
 

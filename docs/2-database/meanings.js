@@ -11,7 +11,7 @@ const GROUPS = [
   { id: 'accounts', title: 'Accounts and security', tables: ['roles', 'users', 'session', 'mfa_recovery_codes', 'password_history', 'tenant_registrations', 'audit_logs', 'system_settings'] },
   { id: 'properties', title: 'Properties and units', tables: ['properties', 'property_staff', 'buildings', 'units', 'property_photos'] },
   { id: 'leasing', title: 'Tenants and leasing', tables: ['tenants', 'rental_applications', 'leases', 'lease_amendments', 'contracts'] },
-  { id: 'billing', title: 'Billing and payments', tables: ['rent_bills', 'utility_bills', 'payments', 'payment_allocations'] },
+  { id: 'billing', title: 'Billing and payments', tables: ['rent_bills', 'utility_bills', 'payments', 'payment_allocations', 'deposit_transactions'] },
   { id: 'operations', title: 'Maintenance, inspections and complaints', tables: ['maintenance_requests', 'maintenance_assignments', 'maintenance_notes', 'inspections', 'complaints', 'complaint_responses', 'record_history'] },
   { id: 'notices', title: 'Notices', tables: ['notices', 'notice_recipients'] },
 ];
@@ -60,7 +60,8 @@ const TABLES = {
     photo_id: 'Photo number', property_id: 'Property shown', stored_filename: 'Random file name chosen by the server; unique', original_filename: 'Name of the uploaded file',
     mime_type: 'image/jpeg, image/png or image/webp (checked from the file content)', size_bytes: 'File size, at most 5 MB', sha256: 'SHA-256 checksum of the file',
     caption: 'Caption', sort_order: 'Display order', is_cover: 'TRUE for the one cover photo of the property', uploaded_by: 'Who uploaded it', uploaded_at: 'When it was uploaded',
-    removed_at: 'When it was hidden', removed_by: 'Who hid it' } },
+    removed_at: 'When it was hidden', removed_by: 'Who hid it',
+    file_data: 'The image itself when files are kept in the database (cloud instance, FILE_STORAGE=database); empty when the file is on disk' } },
   tenants: { purpose: 'Tenant profile; exactly one per tenant user account.', cols: {
     tenant_id: 'Tenant number', user_id: 'The tenant\'s user account (unique)', birth_date: 'Birth date', address_prev: 'Previous address',
     emergency_contact_name: 'Emergency contact name', emergency_contact_phone: 'Emergency contact phone' } },
@@ -84,7 +85,8 @@ const TABLES = {
   contracts: { purpose: 'Signed contract files of a lease, with version numbers. Permanent: cannot be changed or deleted.', cols: {
     contract_id: 'Contract file number', lease_id: 'Lease', title: 'Document title', stored_filename: 'Random file name chosen by the server; unique', original_filename: 'Name of the uploaded file',
     mime_type: 'application/pdf, image/png or image/jpeg (checked from the file content)', size_bytes: 'File size, at most 10 MB', sha256: 'SHA-256 checksum of the file',
-    version_no: 'Version of this document for the lease', signed_at: 'Date signed', uploaded_by: 'Who uploaded it', uploaded_at: 'When it was uploaded' } },
+    version_no: 'Version of this document for the lease', signed_at: 'Date signed', uploaded_by: 'Who uploaded it', uploaded_at: 'When it was uploaded',
+    file_data: 'The file itself when files are kept in the database (cloud instance, FILE_STORAGE=database); empty when the file is on disk' } },
   rent_bills: { purpose: 'Monthly rent bill of a lease. Voided, never deleted; locked once a payment is applied.', cols: {
     rent_bill_id: 'Bill number', lease_id: 'Lease billed', period_start: 'First day of the period (one bill per lease and period)', period_end: 'Last day of the period',
     due_date: 'Due date', amount: 'Amount due', voided_at: 'When the bill was voided', created_by: 'Accountant who created it' } },
@@ -97,6 +99,10 @@ const TABLES = {
     reversed_at: 'When it was reversed', reversal_reason: 'Why it was reversed' } },
   payment_allocations: { purpose: 'How a payment is split over bills. Each row pays one rent bill or one utility bill. Permanent.', cols: {
     allocation_id: 'Allocation number', payment_id: 'Payment', rent_bill_id: 'Rent bill paid (or empty)', utility_bill_id: 'Utility bill paid (or empty)', amount: 'Part of the payment applied' } },
+  deposit_transactions: { purpose: 'Security deposit records of a lease: received, refunded, kept or carried over to the renewal. Never more received than the lease deposit, never more returned than is held. Permanent: a mistake is reversed, never edited or deleted (migration 016).', cols: {
+    txn_id: 'Record number', lease_id: 'Lease whose deposit it is', kind: 'Received, Refunded, Kept or Carried over', amount: 'Amount', method: 'Cash, Bank Transfer, Check or Other (only for Received and Refunded)',
+    reference_no: 'Bank or receipt reference', txn_date: 'Date (not in the future)', reason: 'Why part of the deposit was kept (required for Kept), or a note', to_lease_id: 'Renewal the deposit was carried over to (only for Carried over)',
+    recorded_by: 'Accountant who recorded it', recorded_at: 'When it was recorded', reversed_at: 'When it was reversed', reversal_reason: 'Why it was reversed' } },
   maintenance_requests: { purpose: 'A repair request for a unit. Never deleted.', cols: {
     request_id: 'Request number', unit_id: 'Unit', submitted_by: 'Who reported it', category: 'Plumbing, Electrical, Appliance, Structural, Pest or Other',
     priority: 'Priority set by staff: Low, Normal, High or Urgent', description: 'Description of the problem', status: 'Pending, Assigned, In Progress, Completed or Cancelled',

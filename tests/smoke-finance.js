@@ -143,10 +143,23 @@ const { client, check, summary, iso, has, readAll } = require('./helpers');
   check('tenant cannot see payment report (403)', r.status === 403, r.status);
   r = await leasing.call('GET', '/api/reports/collections');
   check('leasing officer cannot see collections report (403)', r.status === 403, r.status);
-  r = await acctOther.call('GET', '/api/reports/payments');
-  check('unassigned accountant report excludes this payment', r.status === 200 && !has(r.data.data, 'payment_id', P1), r.status);
-  r = await acct.call('GET', `/api/reports/payments?from=${iso(-10)}&to=${iso(0)}`);
-  check('accountant payment report includes payment', r.status === 200 && has(r.data.data, 'payment_id', P1), r.status);
+  // Every page of the report (newest first, at most 50 a page): rows left by earlier runs, payments and
+  // deposit records dated today, can push this test's payment off the first page.
+  const allReportRows = async (who, query) => {
+    const rows = [];
+    for (let page = 1; page <= 200; page++) {
+      const x = await who.call('GET', `/api/reports/payments?${query}${query ? '&' : ''}limit=50&page=${page}`);
+      if (x.status !== 200) return { status: x.status, rows };
+      rows.push(...x.data.data);
+      if (rows.length >= x.data.total || !x.data.data.length) break;
+    }
+    return { status: 200, rows };
+  };
+  r = await allReportRows(acctOther, '');
+  check('unassigned accountant report excludes this payment', r.status === 200 && !has(r.rows, 'payment_id', P1), r.status);
+  r = await allReportRows(acct, `from=${iso(-10)}&to=${iso(0)}`);
+  check('accountant payment report includes payment', r.status === 200 && has(r.rows, 'payment_id', P1), r.status);
+  r = { status: r.status, data: { data: r.rows } };       // the next check reads r.data.data
   check('reversed payments hidden from report by default', !has(r.data.data, 'payment_id', P2));
   r = await acct.call('GET', `/api/reports/payments?from=${iso(-10)}&to=${iso(0)}&format=csv`);
   check('CSV export works (200)', r.status === 200, r.status);

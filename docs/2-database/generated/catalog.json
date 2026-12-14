@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-13T14:56:21.438Z",
+ "generatedAt": "2026-12-14T16:36:30.866Z",
  "server": {
   "version": "18.6",
   "db": "property_mgmt"
@@ -58,6 +58,13 @@
    "comment": null
   },
   {
+   "sig": "check_deposit_txn()",
+   "name": "check_deposit_txn",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
    "sig": "check_lease_application()",
    "name": "check_lease_application",
    "lang": "plpgsql",
@@ -79,6 +86,13 @@
    "comment": null
   },
   {
+   "sig": "deposit_totals(bigint)",
+   "name": "deposit_totals",
+   "lang": "sql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
    "sig": "lease_workflow()",
    "name": "lease_workflow",
    "lang": "plpgsql",
@@ -88,6 +102,13 @@
   {
    "sig": "protect_applications()",
    "name": "protect_applications",
+   "lang": "plpgsql",
+   "security_definer": false,
+   "comment": null
+  },
+  {
+   "sig": "protect_deposit_txn()",
+   "name": "protect_deposit_txn",
    "lang": "plpgsql",
    "security_definer": false,
    "comment": null
@@ -143,6 +164,10 @@
   }
  ],
  "views": [
+  {
+   "name": "v_deposit_balances",
+   "columns": "lease_id, required, received, carried_in, refunded, kept, carried_out, held, due, status"
+  },
   {
    "name": "v_expired_leases",
    "columns": "lease_id, tenant_id, unit_id, application_id, start_date, end_date, monthly_rent, deposit, rent_due_day, status, prepared_by, approved_by, approved_at, terminated_at, termination_reason, created_at"
@@ -885,6 +910,260 @@
      "name": "trg_contracts_immutable",
      "func": "block_record_changes",
      "def": "CREATE TRIGGER trg_contracts_immutable BEFORE DELETE OR UPDATE ON public.contracts FOR EACH ROW EXECUTE FUNCTION block_record_changes()"
+    }
+   ],
+   "appPrivileges": "INSERT,SELECT,UPDATE"
+  },
+  {
+   "name": "deposit_transactions",
+   "comment": null,
+   "columns": [
+    {
+     "name": "txn_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": "nextval('deposit_transactions_txn_id_seq'::regclass)",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "lease_id",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "kind",
+     "type": "character varying(15)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "amount",
+     "type": "numeric(12,2)",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "method",
+     "type": "character varying(20)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reference_no",
+     "type": "character varying(60)",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "txn_date",
+     "type": "date",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "to_lease_id",
+     "type": "bigint",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "recorded_by",
+     "type": "bigint",
+     "not_null": true,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "recorded_at",
+     "type": "timestamp with time zone",
+     "not_null": true,
+     "default": "now()",
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reversed_at",
+     "type": "timestamp with time zone",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    },
+    {
+     "name": "reversal_reason",
+     "type": "text",
+     "not_null": false,
+     "default": null,
+     "comment": null,
+     "identity": false
+    }
+   ],
+   "constraints": [
+    {
+     "name": "deposit_transactions_amount_check",
+     "type": "CHECK",
+     "def": "CHECK ((amount > (0)::numeric))",
+     "columns": [
+      "amount"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check",
+     "type": "CHECK",
+     "def": "CHECK (((reversed_at IS NULL) = (reversal_reason IS NULL)))",
+     "columns": [
+      "reversed_at",
+      "reversal_reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check1",
+     "type": "CHECK",
+     "def": "CHECK ((((kind)::text = ANY ((ARRAY['Received'::character varying, 'Refunded'::character varying])::text[])) = (method IS NOT NULL)))",
+     "columns": [
+      "kind",
+      "method"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check2",
+     "type": "CHECK",
+     "def": "CHECK ((((kind)::text <> 'Kept'::text) OR (length(btrim(COALESCE(reason, ''::text))) > 0)))",
+     "columns": [
+      "kind",
+      "reason"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_check3",
+     "type": "CHECK",
+     "def": "CHECK ((((kind)::text = 'Carried over'::text) = (to_lease_id IS NOT NULL)))",
+     "columns": [
+      "kind",
+      "to_lease_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_kind_check",
+     "type": "CHECK",
+     "def": "CHECK (((kind)::text = ANY ((ARRAY['Received'::character varying, 'Refunded'::character varying, 'Kept'::character varying, 'Carried over'::character varying])::text[])))",
+     "columns": [
+      "kind"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "deposit_transactions_method_check",
+     "type": "CHECK",
+     "def": "CHECK (((method)::text = ANY ((ARRAY['Cash'::character varying, 'Bank Transfer'::character varying, 'Check'::character varying, 'Other'::character varying])::text[])))",
+     "columns": [
+      "method"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_pkey",
+     "type": "PRIMARY KEY",
+     "def": "PRIMARY KEY (txn_id)",
+     "columns": [
+      "txn_id"
+     ],
+     "refTable": null
+    },
+    {
+     "name": "deposit_transactions_recorded_by_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (recorded_by) REFERENCES users(user_id)",
+     "columns": [
+      "recorded_by"
+     ],
+     "refTable": "users"
+    },
+    {
+     "name": "deposit_transactions_to_lease_id_fkey",
+     "type": "FOREIGN KEY",
+     "def": "FOREIGN KEY (to_lease_id) REFERENCES leases(lease_id)",
+     "columns": [
+      "to_lease_id"
+     ],
+     "refTable": "leases"
+    },
+    {
+     "name": "deposit_transactions_txn_date_check",
+     "type": "CHECK",
+     "def": "CHECK ((txn_date <= CURRENT_DATE))",
+     "columns": [
+      "txn_date"
+     ],
+     "refTable": null
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ix_deposit_txn_date",
+     "def": "CREATE INDEX ix_deposit_txn_date ON public.deposit_transactions USING btree (txn_date)",
+     "uniq": false
+    },
+    {
+     "name": "ix_deposit_txn_lease",
+     "def": "CREATE INDEX ix_deposit_txn_lease ON public.deposit_transactions USING btree (lease_id)",
+     "uniq": false
+    },
+    {
+     "name": "ix_deposit_txn_to",
+     "def": "CREATE INDEX ix_deposit_txn_to ON public.deposit_transactions USING btree (to_lease_id) WHERE (to_lease_id IS NOT NULL)",
+     "uniq": false
+    }
+   ],
+   "triggers": [
+    {
+     "name": "trg_check_deposit_txn",
+     "func": "check_deposit_txn",
+     "def": "CREATE TRIGGER trg_check_deposit_txn BEFORE INSERT ON public.deposit_transactions FOR EACH ROW EXECUTE FUNCTION check_deposit_txn()"
+    },
+    {
+     "name": "trg_protect_deposit_txn",
+     "func": "protect_deposit_txn",
+     "def": "CREATE TRIGGER trg_protect_deposit_txn BEFORE DELETE OR UPDATE ON public.deposit_transactions FOR EACH ROW EXECUTE FUNCTION protect_deposit_txn()"
     }
    ],
    "appPrivileges": "INSERT,SELECT,UPDATE"
