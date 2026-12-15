@@ -1,6 +1,3 @@
--- Rights of pms_app, the login the server uses. Run as postgres on the Haven database.
--- pms_app is created only if it is missing (an existing role and its password are not changed).
--- No password here: on a new machine set it afterwards in psql with \password pms_app
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pms_app') THEN

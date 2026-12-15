@@ -755,7 +755,22 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Migration 016:** applied by the owner to `property_mgmt_test` and `property_mgmt`.
 **Test result (owner-reported):** full run `node tests/run-all.js $pw --mfa`: 24 of 27 passed at first. `smoke-deposits` had 1 failure in the test itself (the CSV was read with the JSON helper; fixed to use `raw`), and `smoke-registration` and `smoke-e2e` stopped at 429 because `REG_SUBMIT_MAX` and `REG_STATUS_MAX` were not raised in the test server window. Rerun of those three with all limits raised: all passed.
 **After migration (Claude, read-only as pms_app):** `db-catalog.js` (32 tables) and `build-db-doc.js` regenerated the generated sections of DATABASE.md; no missing meanings. `v_deposit_balances` on `property_mgmt` shows Cindy Tenant, A-102: deposit 24,000.00, received 24,000.00, status Held (1 deposit record, entered by the owner as the accountant).
-**Not done:** the PDFs (DATABASE.pdf, WEB.pdf, SECURITY.pdf) were not rebuilt.
+**PDFs:** rebuilt on 2026-12-15 with the change below.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## Collapsed menu hover and cover page clean-up (2026-12-15)
+**Collapsed menu:** on hover or keyboard focus an icon gets a lighter tile, a teal icon that grows slightly and a teal bar on the outer edge; a navy label bubble (`navTip()` in `app.js`, `.nav-tip` in `app.css`) replaces the browser tooltip (the links' `title` attribute was removed). Hidden from screen readers (the link label is already read); hidden on leave, click, scroll, Escape and when the menu is expanded; border in forced-colours mode. Expanded menu and phone drawer unchanged.
+**Cover pages:** the fill-in lines (Prepared by, Student number, Course and section, Instructor, Date submitted) were removed from every document cover: `build-pdf.js` no longer makes them (code, styles and the `blanks: no` option removed; the line in DATABASE.md front matter removed). WEB.pdf, DATABASE.pdf, SYSADMIN.pdf and SECURITY.pdf rebuilt.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## New database architecture diagram (2026-12-15)
+**Request:** easier architecture diagrams; for the database, a layout like the owner's example (users on top, the database boundary, table groups, storage), in Haven's colours with icons and short descriptions. The owner compared three versions and chose the layered one.
+**Changed:** `docs/tools/diagrams-db.js` now draws the layered design as `db-architecture.svg` (users and their two steps; PostgreSQL boundary with sign-in and sessions, access control, notices and audit log; `property_mgmt` as a grid of the 6 table groups plus rules, views and the test database, linked by the main foreign keys; file storage and backups). Counts come from `catalog.json`. `db-architecture.png` re-exported from it. The billing ERD layout now includes `deposit_transactions` (all database diagrams regenerated). DATABASE.md section 2 and `DB_ARCHITECTURE_EXPLAINED.md` rewritten to follow the new diagram; DATABASE.pdf rebuilt. The two comparison files (`db-architecture-simple.svg`, `db-architecture-layered.svg`) removed.
+**System architecture:** redrawn on 2026-12-16 (entry below).
 **Commit:** (by the owner) | **Pushed:** by the owner
 
 ---
@@ -776,7 +791,138 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Migration 017:** applied by the owner to `property_mgmt_test` and `property_mgmt`. Main server restarted with the new code; `health-check.js --report` gave Overall OK. A first check, run less than a second after the restart, failed on the web server only, because it had not started listening yet.
 **Deployment (owner, 2026-12-15):** Neon database `property_mgmt` (Singapore) loaded from `haven_full.sql` without errors, `pms_app` password set, marked `PMS_INSTANCE=cloud`, time zone Asia/Manila. Vercel project imported and environment variables set. The first production build showed Vercel's 404: GitHub's `main` was still at pull request #5 (2026-12-09), 54 commits behind the branch. After merging the branch into `main` and turning off Vercel Authentication (Deployment Protection), `https://property-management-system-haven-3ce2.vercel.app/api/health` answered `{"status":"ok","db":"ok","instance":"cloud"}`. **Check by Claude from outside:** `/`, `/app.html`, `/robots.txt` 200; `/backend/server.js`, `/database/haven_full.sql`, `/.env` 404; `/api/cron/daily` 401 without the secret; CSP, HSTS and nosniff headers present. The Neon owner password was shown in the chat; the owner was asked to reset it.
 **Blank page online (fix):** the sign-in and registration pages stayed blank. **Cause:** while packaging the function, Vercel's Node builder converted every bundled `.js` file from ES modules to CommonJS, because the root `package.json` says `"type": "commonjs"`. That included the browser scripts in `frontend/` (added through `includeFiles`). The live `js/api.js` began with `"use strict"; Object.defineProperty(exports, ...)`, which a browser cannot run. **Fix:** `frontend/package.json` with `"type": "module"`. The builder skips `.js` files whose nearest `package.json` says `module` (checked in the `@vercel/node` source). Browsers and the local server ignore the file, and no Node code loads `frontend/`.
-**Not done (after deployment):** first accounts on the cloud database; a manual run of the daily cron job. Earlier note, before deployment: nothing is deployed to Vercel yet (owner: Neon database, settings and import, see DEPLOY_VERCEL.md). The PDFs were not rebuilt.
+**Copying the local records online:** the professor will use the online address, so the owner chose to copy the main instance's records to the cloud database instead of starting it empty. Added `scripts/copy-to-cloud.js`. It is a check only unless given `--copy`. It requires the local database to be marked main and the cloud one cloud, both to have the same tables and columns, and the cloud to have no users (`--overwrite` to force). It dumps the local rows (data only, as `pms_app`, without sessions). In one psql transaction as the Neon owner, it empties the cloud tables, switches off the rule triggers (foreign keys and CHECKs stay on), loads the rows, stores each photo and contract from `uploads/` in `file_data` after a SHA-256 check, and switches the triggers back on. Afterwards it compares the row counts, the SHA-256 of every stored file and the trigger state. The temporary dump is always deleted. DEPLOY_VERCEL.md section 4b. After the copy, Vercel's `MFA_ENCRYPTION_KEY` must be the one from `.env`.
+**Checks by Claude:** two throwaway PostgreSQL 18 clusters in the scratch folder (a "local" one marked main, and an SSL "cloud" one owned by a non-superuser role like `neondb_owner`), with the script run from a scratch copy of the project and a test `.env`. Test data included a reversed payment, a deposit, a photo and a contract with files, a session and an audit row. The check-only run changed nothing. `--copy`: every table matched, both files were stored with the right SHA-256, no trigger was left off, the reversed payment stayed reversed, the session was not copied, `pms_app` could read everything, new rows continued the numbering, and the triggers refused file and payment edits again. A second `--copy` refused (users present). With a fault planted in the cloud, the load failed and everything was rolled back (users unchanged, no trigger left off), and the dump was deleted. The owner's databases were not used.
+**Copy (owner, 2026-12-15):** backup `property_mgmt_before_cloud_copy_*.dump` in `G:\My Drive\PMS-Backups`. Check run: both databases recognised, 32 tables, 7 users, 301 audit rows, 3 files (5.5 MB), no file problems. `--copy` done. Vercel `MFA_ENCRYPTION_KEY` set to the main instance's key, then redeployed. **Check by Claude after redeploy:** health `instance: cloud`, db ok; data and photo endpoints answer 401 without sign-in; login without a CSRF token is refused (403).
+**Not done (after deployment):** a sign-in online by the owner; manual run of the daily cron; earlier note: first accounts on the cloud database; a manual run of the daily cron job. Earlier note, before deployment: nothing is deployed to Vercel yet (owner: Neon database, settings and import, see DEPLOY_VERCEL.md). The PDFs were not rebuilt.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## New system architecture diagram: the live site on Vercel (2026-12-16)
+**Request:** the system architecture went through three versions on the same day. All were replaced before being committed.
+1. The layered style of the database diagram.
+2. A left-to-right service view in the style of an example cloud architecture diagram (coloured service tiles, dashed boundaries, logic and data layers), with more detail.
+3. Final: the owner pointed out that the live system is now on Vercel, so the diagram must show that deployment instead of the PC server.
+
+**Changed:**
+- `docs/tools/diagrams-sys.js`: `architecture()` draws `system-architecture.svg` (1730 x 1165, title "Haven system architecture (online, on Vercel)") with the helpers `tile()`, `region()`, `vtext()` and the `TILE` colours. It shows:
+  - users, the browser and the authenticator app;
+  - the Vercel box (Hobby plan, `sin1`), with Vercel Cron, environment variables, the edge network and function logs;
+  - the serverless function `api/index.js`: security headers, session, CSRF check and role checks, frontend pages, the daily job, notices and the audit log, and the logic layer (8 route areas with their files);
+  - source and deployment: the owner's PC, then GitHub, then the deployment;
+  - Neon: `property_mgmt` with the tables and views, sessions, photos and contracts in `file_data`, the audit log and the restore history, plus the one-time `copy-to-cloud.js` copy;
+  - Gmail SMTP.
+- `system-architecture.png` exported for slides.
+- `svg.js`:
+  - `icon2` and `ibox` moved here from `diagrams-db.js`; `db-architecture.svg` is byte-for-byte unchanged;
+  - new icons: `calendar`, `code`, `pen`, `globe`, `triangle`, `branch`.
+- `build-pdf.js`: a wide figure that stands alone (not under an h3) is capped at 165 mm high, so it fits its landscape page.
+- SYSADMIN.md:
+  - Section 2 is renamed "System architecture"; the figure is marked wide (its own landscape page) and the text is rewritten for the Vercel deployment (colour key, the request path, platform parts, Neon, source and deployment).
+  - Section 2.1 is renamed "Network (the owner's PC)".
+  - Section 1 and the 1.1 scope table now include the online instance.
+  - SYSADMIN.pdf rebuilt.
+- The comparison files `diagrams-simple.js` and `system-architecture-simple.svg` were removed.
+
+**Then:** the rest of SYSADMIN.md was updated for Vercel too (entry below).
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## SYSADMIN.md updated for the online system (2026-12-16)
+**Request:** update the rest of the system administration document for Vercel.
+
+**Changed:** every section from 2.1 to 14 now covers the online system (Vercel and Neon) first, then the owner's PC. The PC is described as the development and test server, and its text is kept as it was; section numbers and cross-references were updated.
+
+New online content, section by section:
+- **2.1 Network:** addresses, what can be reached, what is hidden.
+- **3.1 Platform limits:** plans, region, 30-second requests, 4.5 MB body limit, cron once a day, Neon 0.5 GB and sleep after 5 minutes, 3 connections per copy.
+- **3.3 Load:** measured online figures added.
+- **3.4 Recommendations for real use:** this replaces the old self-hosted server recommendation. It covers:
+  - Vercel Pro, because Hobby is non-commercial;
+  - a paid Neon plan;
+  - a custom domain;
+  - shared rate limits;
+  - object storage for files;
+  - a Node.js `engines` field in `package.json`;
+  - two-step sign-in on the platform accounts.
+- **4.1 Platform settings:** in place of the operating system.
+- **5.1 Online accounts; 5.3 Database logins:** now include `neondb_owner` and the Neon `pms_app`.
+- **5.4 Application users:** a note on the separate online users.
+- **6.1 and 6.2 Deployment:** first deployment, and deploying a change (migration on Neon first, then merge to `main`).
+- **6.5 Rolling back:** Instant Rollback.
+- **7.1 Service management:** status, taking the site off the Internet, redeploy, cron.
+- **8.1 Logs:** function logs, build logs, Neon monitoring.
+- **9.1 Backups:** Neon restore history, plus a weekly `pg_dump` by the owner to `G:\My Drive\PMS-Backups\cloud\`.
+- **10.1 and 10.2 Recovery:** targets, and procedures A to E (503, bad deployment, data damaged, provider lost, secret leaked). The PC procedures are re-lettered F to L.
+- **11.1 Monitoring; 12.1 Updates.**
+- **13 Maintenance calendar:** two columns, online and PC.
+- **14.1 Evidence:** see below.
+
+Section 1 and the 1.1 scope table were updated. SYSADMIN.pdf rebuilt (28 pages, 1 landscape).
+
+**Evidence (Claude, 16 December 2026, 01:16 Manila, read-only requests to the public site):**
+- `/api/health` returned `ok/ok/cloud` in 0.29 s, from `sin1`.
+- Headers present: HSTS, CSP, nosniff, `X-Frame-Options`.
+- The cron address without the secret answered 401; `/.env` and `/backend/server.js` answered 404; `robots.txt` answered 200.
+
+**Not done yet (the owner):**
+- The first weekly dump of the online database (section 9.1).
+- A test restore of that dump.
+- Online recovery targets: not measured yet; the document says so.
+- Online values marked to be read in the Vercel and Neon consoles (database size, restore window).
+- Document D (SECURITY.md) was updated afterwards (entry below).
+
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## Database and security documents updated for the online system (2026-12-16)
+**Request:** update the database documents and Document D for Vercel. The owner also asked whether the database needs changes.
+
+**Answer on the database:** no changes to the database itself. Neon was built from `haven_full.sql`, which already includes migration 017 (`file_data`), so the online and PC databases have the same structure. Only the documents and the storage part of the architecture diagram needed updating.
+
+**Changed (database):**
+- `diagrams-db.js` `architecture()`: the subtitle names both places; the database header says "PC: PostgreSQL 18.6 · online: Neon"; the test database box is marked PC-only. The storage cylinder is wider and covers both: PC (uploads folder, nightly backups, restore tested) and online (`file_data`, Neon restore history plus a weekly dump). `db-architecture.svg` and `.png` regenerated.
+- DATABASE.md:
+  - 1 and 1.2: two places, Neon, files row.
+  - 2: the marker includes `cloud`; a PC/online table for files and backups; online logins `pms_app` and `neondb_owner`; where passwords are kept; the internal level.
+  - 8: stale counts fixed (17 migrations; `migrations/001` to `017`; `rollback/008` to `017`); `haven_full.sql` is also used for Neon; migrations are applied to Neon too.
+  - New 9.4 "The online database (Neon)": restore history, weekly dump, restore steps. Its status says it has not been restore-tested yet.
+  - DATABASE.pdf rebuilt.
+- `DB_ARCHITECTURE_EXPLAINED.md`: the two places; the marker; test database on the PC only; section 4 as a PC/online table; the deposit example; the presentation script; glossary (Neon, point-in-time restore).
+
+**Changed (security, Document D):**
+- `risks.js`:
+  - New risks: R-25 platform account takeover (residual High until 2-step verification, ACT-6); R-26 direct access to the online database (Medium); R-27 provider outage or plan change (accepted, Medium); R-28 online data lost beyond the restore window (Medium).
+  - R-19 (server down) is now **Transfer**: hosting is with Vercel and Neon; residual Low.
+  - R-22 residual is now Medium: the site is on the Internet, and rate limits count per function copy.
+  - Controls updated in R-06, R-07, R-11 (now "Owner's PC"), R-12, R-13, R-14, R-16, R-17, R-20, R-23.
+  - Generated tables and heat maps rebuilt: 28 risks; with controls 2 High, 11 Medium, 15 Low; 22 mitigated, 4 accepted, 1 avoided, 1 transferred.
+- SECURITY.md:
+  - Introduction, scope and roles.
+  - Assets: A-01 and A-03 are now the PC (availability Medium); A-04 and A-08 to A-14 updated; new A-17 online database, A-18 Vercel project, A-19 platform accounts, A-20 Neon restore history.
+  - Treatment options and accepted risks: R-27 replaces R-19.
+  - Action plan: ACT-5 marked done (15 December 2026); new ACT-6 (2-step verification on the platform accounts), ACT-7 (paid plans and a domain before real use) and ACT-8 (first online dump and test restore).
+  - Policies 7.2, 7.3, 7.5, 7.6, 7.9 and 7.10.
+  - Incident process 8.3; scenarios A to F, with the Document C procedure letters updated (online A to E, PC F to L).
+  - Disaster recovery plan 9.1 to 9.4.
+  - Audit logging 10.3.
+- `diagrams-sec.js`: the asset, prevent, detect and recover texts updated.
+- SECURITY.pdf rebuilt.
+
+**Update (same day):** the owner confirmed that 2-step verification is on for Vercel, Neon and GitHub. R-25 residual is lowered to Medium (3), and ACT-6 is marked done. With controls: 1 High (R-11, BitLocker), 12 Medium, 15 Low. SECURITY.pdf and SYSADMIN.pdf rebuilt.
+**ACT-8 done (same day):**
+- **The dump:** the owner took the first online dump, `G:\My Drive\PMS-Backups\cloud\property_mgmt_cloud_2026-12-16.dump`, 6,521,240 bytes, 32 TABLE DATA entries. It was dumped from **Neon PostgreSQL 18.7**.
+- **The restore test:** Claude restored it into a throwaway PostgreSQL 18.6 cluster in the scratch folder, without touching the PC or Neon databases, then deleted the cluster and every copy. The results:
+  - Structure: the same as a fresh `haven_full.sql` build across 807 items, except 2 definitions written in an equivalent notation.
+  - Data: 513 rows; the files match their SHA-256 fingerprints.
+  - The protection triggers still refuse changes, and the 27 sequences are correct.
+  - The load took 1.3 seconds.
+- **Finding:** plain `pg_restore` into ordinary PostgreSQL fails, because Neon adds a `pg_attver` setting to every column and default rights for `cloud_admin` and `neon_superuser`. The tested fix: `pg_restore --no-owner -f`, drop those 298 lines, then load with `psql -1`. The PowerShell version was tested as well. It is documented in SYSADMIN 9.1, with the Evidence in 14.1, and in DATABASE 9.4.
+- **Documents updated:** Neon's version in SYSADMIN 3.1 and DATABASE 1.2; SECURITY ACT-8, R-28, 7.5, 9.3 and 9.4. All three PDFs rebuilt.
+
 **Commit:** (by the owner) | **Pushed:** by the owner
 
 ---

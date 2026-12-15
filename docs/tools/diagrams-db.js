@@ -17,76 +17,93 @@ const count = (type) => cat.tables.reduce((n, t) => n + t.constraints.filter((k)
 const triggers = cat.tables.reduce((n, t) => n + t.triggers.length, 0);
 
 // ---------- 1. Database architecture ----------
+// Layered (chosen by the owner, 2026-12-15): users at the top, the PostgreSQL boundary with the checks on the way in,
+// the table groups and their main links, and file storage and backups at the bottom.
+// Icons and icon boxes shared with the system architecture diagram (svg.js)
+const icon2 = S.icon, ibox = S.ibox;
+
 function architecture() {
-  const W = 1240, x0 = 30, iw = W - 60;
-  let s = S.text(x0, 36, 'Haven database architecture (PostgreSQL ' + cat.server.version + ')', { size: 20, bold: true });
-  s += S.text(x0, 58, 'Who connects, through which checks a request passes, and where the data and its backups are kept.', { size: 13, cls: 'm' });
+  const W = 1200, BW = 300, CX = [270, 625, 980], L = (i) => CX[i] - BW / 2;
+  let s = S.text(30, 36, 'Haven database architecture', { size: 22, bold: true });
+  s += S.text(30, 58, `PostgreSQL: who uses the data, the checks on the way in, the ${cat.tables.length} tables, and where files and backups are kept. The same design runs on the owner's PC and online (Neon).`, { size: 13.5, cls: 'm' });
 
-  // Clients
-  const cy = 80, cw = 280, gap = (iw - 4 * cw) / 3;
-  const clients = [
-    ['server', 'Haven web server', ['Node.js / Express (port 3000)', 'login: pms_app', 'read, add, update; almost no delete']],
-    ['user', 'Database administrator', ['psql, by the owner only', 'login: postgres (superuser)', 'migrations, setup, restore']],
-    ['clock', 'Backup scripts', ['Task Scheduler, daily 20:00', 'pms_backup: physical backups', 'pms_app: pg_dump of property_mgmt']],
-    ['gear', 'Automated tests', ['test server (port 3100)', 'login: pms_app', 'only property_mgmt_test']],
+  // Users at the top, each with two steps
+  const users = [
+    ['Public users', '(tenants and applicants)', ['form', 'Registration and sign-in', ['register online, then', 'sign in with a password']], ['key', 'Authenticator code (MFA)', ['6-digit code from an', 'app, every sign-in']]],
+    ['Staff users', '(Administrator, Owner, Manager, Leasing Officer, Maintenance)', ['browser', 'Role dashboards (web app)', ['each role sees only', 'its own menus and records']], ['server', 'Haven API (Node.js)', ['parameterised SQL', 'through the pms_app login']]],
+    ['Accountant', '(billing and reports)', ['chart', 'Reports page', ['collections, overdue bills,', 'payments and deposits']], ['receipt', 'CSV export and print', ['downloads for the', 'chosen period']]],
   ];
-  clients.forEach(([ic, t, sub], i) => { s += S.card(x0 + i * (cw + gap), cy, cw, 96, { title: t, sub, ic }); });
-  // Server frame (drawn last-known height after the layers are placed)
-  const fy = 232;
-  clients.forEach((c, i) => {
-    const ax = x0 + i * (cw + gap) + cw / 2;
-    s += S.arrow([[ax, cy + 96], [ax, fy - 2]], { label: i === 2 ? 'TCP, replication protocol' : 'TCP, SCRAM-SHA-256', at: [ax, cy + 116] });
+  users.forEach(([who, roles, a, b], i) => {
+    s += S.text(CX[i], 92, who, { size: 15.5, bold: true, anchor: 'middle', fill: COLOR.teal2 });
+    s += S.text(CX[i], 110, roles, { size: 11, anchor: 'middle', cls: 'm' });
+    s += S.arrow([[CX[i], 116], [CX[i], 134]]);
+    s += ibox(L(i), 136, BW, 66, { title: a[1], sub: a[2], ic: a[0] === 'form' ? 'contract' : a[0], fill: COLOR.bg, stroke: COLOR.navy3 });
+    s += S.arrow([[CX[i], 202], [CX[i], 222]]);
+    s += ibox(L(i), 224, BW, 66, { title: b[1], sub: b[2], ic: b[0], fill: COLOR.bg, stroke: COLOR.navy3 });
   });
-  let inner = S.icon('db', x0 + 4, fy + 10, 30, COLOR.navy) + S.text(x0 + 42, fy + 31, 'PostgreSQL 18 server   ·   Windows service postgresql-x64-18   ·   localhost:5432', { size: 14.5, bold: true });
+  s += S.arrow([[L(1) + BW + 2, 257], [L(2) - 2, 257]], { both: true });
 
-  // Layers, stacked with a cursor
-  let y = fy + 50;
-  const L = (h, title, items, head) => {
-    let r = S.band(x0 + 10, y, iw - 20, h, title, { head });
-    const n = items.length, w = (iw - 40 - (n - 1) * 14) / n;
-    items.forEach(([t, sub], i) => { r += S.card(x0 + 20 + i * (w + 14), y + 34, w, h - 44, { title: t, sub, size: 12 }); });
-    y += h + 12;
-    return r;
-  };
-  inner += L(112, '1  Access control: who may connect, and what each login may do', [
-    ['pg_hba.conf', ['which hosts and logins may connect', 'passwords stored and checked as scram-sha-256']],
-    ['Logins and privileges', ['pms_app: SELECT/INSERT/UPDATE; DELETE only', 'on 4 tables; no DDL; audit log add-only']],
-    ['Instance marker', ['database comment PMS_INSTANCE=main/test,', 'settable only by postgres; checked at start']],
-  ], COLOR.navy2);
-  inner += L(112, '2  Query processing and transactions', [
-    ['Parser and planner', ['parameterised SQL from the server', '($1, $2 ...): no SQL injection']],
-    ['Executor', ['uses indexes: primary, unique,', 'partial and expression indexes']],
-    ['Transaction manager (MVCC)', ['BEGIN ... COMMIT, row locks FOR UPDATE,', 'all-or-nothing changes (ACID)']],
-  ], COLOR.navy3);
-  inner += L(112, '3  Integrity rules inside the database (they hold even if the application has a bug)', [
-    [`${count('PRIMARY KEY') + count('FOREIGN KEY') + count('UNIQUE')} keys`, [`${count('PRIMARY KEY')} primary, ${count('FOREIGN KEY')} foreign, ${count('UNIQUE')} unique`, 'plus unique indexes (email, cover photo ...)']],
-    [`${count('CHECK')} CHECK rules`, ['allowed values, amounts > 0, dates in order,', 'status and its dates always agree']],
-    ['1 exclusion rule', ['no two Active leases on the same unit', 'for overlapping dates (btree_gist)']],
-    [`${triggers} triggers`, ['locks, add-only records, workflows,', 'renewal and age checks']],
-  ], COLOR.teal);
-  // Databases
-  inner += S.band(x0 + 10, y, iw - 20, 150, '4  Databases (same structure, separate data)', { head: COLOR.teal2 });
-  inner += S.rect(x0 + 20, y + 34, 760, 106, { fill: COLOR.tealSoft, stroke: COLOR.teal }) + S.icon('db', x0 + 30, y + 44, 32);
-  inner += S.text(x0 + 72, y + 58, 'property_mgmt  (main, real data)', { size: 14, bold: true });
-  inner += S.text(x0 + 72, y + 76, `${cat.tables.length} tables in 6 groups, ${cat.views.length} views, ${cat.functions.length} functions:`, { size: 12, cls: 'm' });
-  GROUPS.forEach((g, i) => {
-    const gx = x0 + 72 + (i % 2) * 340, gy = y + 96 + Math.floor(i / 2) * 17;
-    inner += S.text(gx, gy, '• ' + g.title + ` (${g.tables.length})`, { size: 11.5 });
-  });
-  inner += S.card(x0 + 796, y + 34, iw - 836, 106, { title: 'property_mgmt_test', sub: ['copy of the structure for the', 'automated tests; never holds', 'real data'], ic: 'db' });
-  y += 162;
-  inner += L(112, '5  Storage on disk (C:\\Program Files\\PostgreSQL\\18\\data)', [
-    ['Data files and indexes', ['base/: one file per table and index;', 'shared buffers cache them in memory']],
-    ['Write-ahead log (WAL)', ['pg_wal/: every change is written here', 'first, so a crash loses no commit']],
-    ['WAL summaries', ['summarize_wal = on: records changed', 'blocks for incremental backups']],
-  ], COLOR.navy2);
-  const fh = y - fy;
-  s += S.rect(x0 - 10, fy, iw + 20, fh, { fill: '#fff', stroke: COLOR.navy, dash: '7 5', sw: 1.6, rx: 12 }) + inner;
-  // Backups
-  const by = fy + fh + 50;
-  s += S.arrow([[W / 2, fy + fh - 12], [W / 2, by]], { label: 'pg_basebackup (full / incremental)  ·  pg_dump', at: [W / 2, fy + fh + 22], color: COLOR.teal, marker: 'arrT' });
-  s += S.card(x0 + 250, by, iw - 500, 74, { title: 'Backups: G:\\My Drive\\PMS-Backups\\scheduled', sub: ['weekly full + daily incremental, checksums, 4 weeks kept;', 'synced off this PC by Google Drive; restore tested by the drill'], ic: 'cloud', fill: COLOR.ok, stroke: COLOR.okFg });
-  return S.doc(W, by + 94, s, 'Haven database architecture');
+  // PostgreSQL boundary
+  const top = 322, innerTop = 462, rows = [512, 646, 780], RH = 96, innerBot = rows[2] + RH + 28, bot = innerBot + 26;
+  s += S.rect(30, top, W - 60, bot - top, { fill: 'none', stroke: COLOR.navy2, dash: '7 5', sw: 1.6, rx: 14 });
+  'POSTGRESQL'.split('').forEach((ch, i) => { s += S.text(62, top + 120 + i * 50, ch, { size: 30, anchor: 'middle', fill: COLOR.teal }); });
+
+  // Checks on the way in
+  s += S.arrow([[CX[0], 290], [CX[0], 348]]);
+  s += S.arrow([[CX[1], 290], [CX[1], 348]]);
+  s += ibox(L(0), 350, BW, 78, { title: 'Sign-in and sessions', sub: ['password (bcrypt) + MFA code,', 'session kept in the database'], ic: 'key', fill: COLOR.tealSoft, stroke: COLOR.teal, iconColor: COLOR.teal2 });
+  s += ibox(L(1), 350, BW, 78, { title: 'Access control', sub: ['role checked on every request;', 'staff see assigned properties only'], ic: 'lock', fill: COLOR.tealSoft, stroke: COLOR.teal, iconColor: COLOR.teal2 });
+  s += ibox(L(2), 350, BW, 78, { title: 'Notices and audit log', sub: ['who did what and when;', 'the log can never be changed'], ic: 'log', fill: COLOR.tealSoft, stroke: COLOR.teal, iconColor: COLOR.teal2 });
+  s += S.arrow([[L(0) + BW + 2, 389], [L(1) - 2, 389]], { both: true });
+  s += S.arrow([[L(1) + BW + 2, 389], [L(2) - 2, 389]], { both: true });
+
+  // The database and its table groups
+  s += S.rect(100, innerTop, W - 150, innerBot - innerTop, { fill: COLOR.bg, stroke: COLOR.navy2, sw: 1.4, rx: 12 });
+  s += S.text(118, innerTop + 26, `property_mgmt  ·  ${cat.tables.length} tables in 6 groups  ·  ${cat.views.length} views`, { size: 13, bold: true, fill: COLOR.navy2 });
+  s += S.text(W - 68, innerTop + 26, `PC: PostgreSQL ${cat.server.version}  ·  online: Neon`, { size: 13, bold: true, anchor: 'end', fill: COLOR.navy2 });
+  s += S.arrow([[CX[1], 428], [CX[1], rows[0] - 2]]);
+
+  const n = (id) => GROUPS.find((g) => g.id === id).tables.length;
+  const rules = ['PRIMARY KEY', 'FOREIGN KEY', 'UNIQUE', 'CHECK', 'EXCLUSION'].reduce((a, t) => a + cat.tables.reduce((m, tb) => m + tb.constraints.filter((k) => k.type === t).length, 0), 0);
+  const triggers = cat.tables.reduce((a, t) => a + t.triggers.length, 0);
+  const grid = [
+    [['bell', 'Notices', `${n('notices')} tables`, ['announcements and who', 'has read them']],
+     ['shield', 'Accounts and security', `${n('accounts')} tables`, ['users, roles, MFA codes,', 'password history, audit log']],
+     ['building', 'Properties and units', `${n('properties')} tables`, ['properties, buildings, units,', 'assigned staff, photos']]],
+    [['wrench', 'Maintenance and complaints', `${n('operations')} tables`, ['repair requests, inspections,', 'complaints, change history']],
+     ['contract', 'Tenants and leasing', `${n('leasing')} tables`, ['tenants, applications, leases,', 'amendments, signed contracts']],
+     ['receipt', 'Billing and payments', `${n('billing')} tables`, ['rent and utility bills, payments,', 'security deposits']]],
+    [['flask', 'Test database', 'same tables', ['property_mgmt_test, on the PC', 'only: test data, never real records']],
+     ['shield', 'Rules in the database', `${rules + triggers} rules`, [`${rules} keys and CHECKs, ${triggers} triggers;`, 'e.g. no overlapping leases']],
+     ['chart', 'Ready-made views', `${cat.views.length} views`, ['bill balances, occupancy,', 'deposits, expiring leases']]],
+  ];
+  grid.forEach((row, r) => row.forEach(([ic, t, count, sub], c) => {
+    const dim = r === 2;
+    s += ibox(L(c), rows[r], BW, RH, { title: t, sub: [count, ...sub], ic, strip: dim ? COLOR.navy3 : COLOR.teal, iconColor: dim ? COLOR.navy3 : COLOR.teal2 });
+  }));
+  // Links between the groups (the main foreign keys)
+  const mid = (r) => rows[r] + RH / 2;
+  s += S.arrow([[L(0) + BW + 2, mid(0)], [L(1) - 2, mid(0)]], { both: true });                 // users <-> notices
+  s += S.arrow([[L(1) + BW + 2, mid(0)], [L(2) - 2, mid(0)]], { both: true });                 // owners and staff <-> properties
+  s += S.arrow([[CX[1] - 40, rows[0] + RH + 2], [CX[1] - 40, rows[1] - 2]]);                    // users -> tenants
+  s += S.arrow([[CX[2], rows[0] + RH + 2], [CX[2], rows[0] + RH + 17], [CX[1] + 40, rows[0] + RH + 17], [CX[1] + 40, rows[1] - 2]]);   // units -> leases
+  s += S.arrow([[L(1) - 2, mid(1)], [L(0) + BW + 2, mid(1)]], { both: true });                 // leases <-> maintenance
+  s += S.arrow([[L(1) + BW + 2, mid(1)], [L(2) - 2, mid(1)]], { both: true });                 // leases <-> billing
+  s += S.arrow([[CX[2], rows[1] + RH + 2], [CX[2], rows[2] - 2]]);                              // billing -> views
+  s += S.arrow([[CX[1], rows[2] - 2], [CX[1], rows[1] + RH + 2]], { dash: '5 4' });            // rules check every save
+
+  // Files and backups (cylinder)
+  const cyT = bot + 56, cyW = 560, cyH = 122, cx = CX[1], rx = cyW / 2, ry = 18;
+  s += S.arrow([[cx, innerBot + 2], [cx, cyT - ry - 3]], { both: true });
+  s += `<path d="M${cx - rx},${cyT} v${cyH} a${rx},${ry} 0 0 0 ${cyW},0 v-${cyH}" fill="${COLOR.ok}" stroke="${COLOR.okFg}" stroke-width="1.6"/>`
+    + `<ellipse cx="${cx}" cy="${cyT}" rx="${rx}" ry="${ry}" fill="${COLOR.ok}" stroke="${COLOR.okFg}" stroke-width="1.6"/>`;
+  s += S.icon('cloud', cx - rx + 34, cyT + 42, 40, COLOR.okFg);
+  s += S.text(cx - rx + 92, cyT + 50, 'File storage and backups', { size: 15.5, bold: true, fill: COLOR.okFg });
+  s += S.text(cx - rx + 92, cyT + 72, 'PC: photos and contracts in the uploads folder; nightly', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 89, 'backups to Google Drive, 4 weeks kept, restore tested (31 s)', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 108, 'Online (Neon): files in the database (file_data);', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 125, "Neon's restore history plus a weekly dump", { size: 12.5, cls: 'm' });
+  return S.doc(W, cyT + cyH + ry + 30, s, 'Haven database architecture');
 }
 
 // ---------- 2. ERDs ----------
@@ -94,7 +111,7 @@ const LAYOUTS = {
   accounts: [['roles', 'system_settings', 'session'], ['users'], ['mfa_recovery_codes', 'password_history', 'tenant_registrations', 'audit_logs']],
   properties: [['ghost:users'], ['properties', 'property_staff', 'property_photos'], ['buildings'], ['units']],
   leasing: [['ghost:units', 'ghost:users'], ['tenants', 'rental_applications', 'contracts'], ['leases', 'lease_amendments'], ['ghost:users', 'ghost:units']],
-  billing: [['ghost:leases', 'ghost:users'], ['rent_bills', 'utility_bills'], ['payment_allocations'], ['payments'], ['ghost:leases', 'ghost:users']],
+  billing: [['ghost:leases', 'ghost:users'], ['rent_bills', 'utility_bills', 'deposit_transactions'], ['payment_allocations'], ['payments'], ['ghost:leases', 'ghost:users']],
   operations: [['ghost:units', 'ghost:users'], ['maintenance_requests', 'maintenance_assignments', 'maintenance_notes'],
     ['record_history', 'ghost:users', 'ghost:rental_applications', 'ghost:leases', 'ghost:lease_amendments'], ['complaints', 'complaint_responses', 'inspections'], ['ghost:tenants', 'ghost:units', 'ghost:users']],
   notices: [['ghost:users'], ['notices', 'notice_recipients']],

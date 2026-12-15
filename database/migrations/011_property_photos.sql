@@ -1,6 +1,3 @@
--- 011: property photo gallery (S8). Run as postgres with -v ON_ERROR_STOP=1 --single-transaction,
--- on property_mgmt and on property_mgmt_test.
-
 CREATE TABLE IF NOT EXISTS property_photos (
     photo_id          BIGSERIAL PRIMARY KEY,
     property_id       BIGINT NOT NULL REFERENCES properties(property_id),

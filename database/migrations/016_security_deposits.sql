@@ -1,14 +1,3 @@
--- 016: security deposits as recorded money (BR-43). Run as postgres with -v ON_ERROR_STOP=1 --single-transaction,
--- on property_mgmt and on property_mgmt_test. Adds one table, its rules and one view; no existing table is changed.
---
--- Until now a lease only stated the deposit amount (leases.deposit); nothing recorded that the money was received
--- or returned. Each row here is one movement of a lease's deposit:
---   Received      money received from the tenant (cash in)
---   Refunded      money given back to the tenant (cash out)
---   Kept          part or all of the deposit kept, for example for damage or unpaid bills (reason required)
---   Carried over  the deposit moved to the approved renewal of the lease (no cash moves)
--- Rows are never edited or deleted: a mistake is reversed (with a reason) and entered again, like payments.
-
 CREATE TABLE IF NOT EXISTS deposit_transactions (
     txn_id          BIGSERIAL PRIMARY KEY,
     lease_id        BIGINT NOT NULL REFERENCES leases(lease_id),

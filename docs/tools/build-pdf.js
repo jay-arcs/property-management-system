@@ -20,7 +20,8 @@ if (!process.argv[2] || !fs.existsSync(input)) {
   console.error('Usage: node docs/tools/build-pdf.js <file.md>');
   process.exit(2);
 }
-const browser = BROWSERS.find((b) => fs.existsSync(b));
+// PDF_BROWSER may name another Chrome/Chromium (for example on Linux); the Windows paths are tried otherwise.
+const browser = [process.env.PDF_BROWSER, ...BROWSERS].find((b) => b && fs.existsSync(b));
 if (!browser) { console.error('Microsoft Edge or Google Chrome was not found.'); process.exit(2); }
 
 // Front matter: simple "key: value" lines between --- markers.
@@ -68,8 +69,6 @@ const body = marked.parse(src)
   .replace(/<table>(\s*<thead>\s*<tr>\s*<th>Method<\/th>)/g, '<table class="api">$1')
   .replace(/<td>((?:BR|R|A|ACT)-\d+)<\/td>/g, '<td class="nw">$1</td>');
 
-const blanks = ['Prepared by', 'Student number', 'Course and section', 'Instructor', 'Date submitted']
-  .map((b) => `<tr><th>${b}</th><td></td></tr>`).join('');
 const contents = toc.map((t) => `<li class="toc-${t.depth}"><a href="#${t.id}">${t.html}</a></li>`).join('\n');
 
 const html = `<!DOCTYPE html>
@@ -94,9 +93,6 @@ body { margin: 0; }
 .cover .subject { text-transform: uppercase; letter-spacing: .12em; font-size: 10pt; color: var(--teal-700); font-weight: 700; margin: 0 0 6px; }
 .cover h1 { font-size: 26pt; line-height: 1.2; color: var(--navy-900); margin: 0; }
 .cover .subtitle { font-size: 16pt; color: var(--navy-700); margin: 10px 0 0; }
-.cover table { margin-top: 60px; width: 100%; border-collapse: collapse; font-size: 11pt; }
-.cover th { text-align: left; width: 38%; padding: 14px 0 4px; font-weight: 600; border: 0; background: none; color: var(--text); }
-.cover td { background: none !important; border: 0; border-bottom: 1px solid var(--text); padding: 14px 0 4px; }
 nav.toc { break-after: page; }
 nav.toc h2 { break-before: auto; }
 nav.toc ol { list-style: none; padding: 0; margin: 0; }
@@ -119,6 +115,7 @@ tbody tr:nth-child(even) td { background: var(--row); }
 figure { margin: 10px 0 14px; text-align: center; break-inside: avoid; }
 figure img { max-width: 100%; max-height: 225mm; }
 .wide { page: wide; }
+figure.wide img { max-height: 165mm; }
 .wide figure img { max-height: 135mm; }
 .wide h3 { margin-top: 0; }
 .wide p { margin: 4px 0 0; }
@@ -144,7 +141,7 @@ h4 + p { margin-top: 0; }
   <p class="subject">${esc(meta.subject || '')}</p>
   <h1>${esc(meta.title || '')}</h1>
   <p class="subtitle">${esc(meta.subtitle || '')}</p>
-</div><table>${blanks}</table></section>
+</div></section>
 <nav class="toc"><h2 id="contents">Contents</h2><ol>${contents}</ol></nav>
 ${body}
 </body></html>`;
@@ -157,6 +154,7 @@ fs.writeFileSync(printPage, html);
 try {
   const r = spawnSync(browser, [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-pdf-header-footer', '--allow-file-access-from-files',
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
     `--user-data-dir=${profile}`, `--print-to-pdf=${output}`, new URL('file:///' + printPage.replace(/\\/g, '/')).href,
   ], { stdio: 'ignore', timeout: 120000 });
   if (r.error) throw r.error;
