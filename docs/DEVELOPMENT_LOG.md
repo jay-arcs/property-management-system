@@ -755,7 +755,14 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 **Migration 016:** applied by the owner to `property_mgmt_test` and `property_mgmt`.
 **Test result (owner-reported):** full run `node tests/run-all.js $pw --mfa`: 24 of 27 passed at first. `smoke-deposits` had 1 failure in the test itself (the CSV was read with the JSON helper; fixed to use `raw`), and `smoke-registration` and `smoke-e2e` stopped at 429 because `REG_SUBMIT_MAX` and `REG_STATUS_MAX` were not raised in the test server window. Rerun of those three with all limits raised: all passed.
 **After migration (Claude, read-only as pms_app):** `db-catalog.js` (32 tables) and `build-db-doc.js` regenerated the generated sections of DATABASE.md; no missing meanings. `v_deposit_balances` on `property_mgmt` shows Cindy Tenant, A-102: deposit 24,000.00, received 24,000.00, status Held (1 deposit record, entered by the owner as the accountant).
-**Not done:** the PDFs (DATABASE.pdf, WEB.pdf, SECURITY.pdf) were not rebuilt.
+**PDFs:** rebuilt on 2026-12-15 with the change below.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
+## Collapsed menu hover and cover page clean-up (2026-12-15)
+**Collapsed menu:** on hover or keyboard focus an icon gets a lighter tile, a teal icon that grows slightly and a teal bar on the outer edge; a navy label bubble (`navTip()` in `app.js`, `.nav-tip` in `app.css`) replaces the browser tooltip (the links' `title` attribute was removed). Hidden from screen readers (the link label is already read); hidden on leave, click, scroll, Escape and when the menu is expanded; border in forced-colours mode. Expanded menu and phone drawer unchanged.
+**Cover pages:** the fill-in lines (Prepared by, Student number, Course and section, Instructor, Date submitted) were removed from every document cover: `build-pdf.js` no longer makes them (code, styles and the `blanks: no` option removed; the line in DATABASE.md front matter removed). WEB.pdf, DATABASE.pdf, SYSADMIN.pdf and SECURITY.pdf rebuilt.
 **Commit:** (by the owner) | **Pushed:** by the owner
 
 ---

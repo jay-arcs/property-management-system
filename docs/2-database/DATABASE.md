@@ -2,7 +2,6 @@
 title: Haven Property Rental and Management System
 subtitle: Database Documentation
 subject: Database
-blanks: no
 ---
 
 # Haven: Database Documentation

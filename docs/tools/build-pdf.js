@@ -69,9 +69,6 @@ const body = marked.parse(src)
   .replace(/<table>(\s*<thead>\s*<tr>\s*<th>Method<\/th>)/g, '<table class="api">$1')
   .replace(/<td>((?:BR|R|A|ACT)-\d+)<\/td>/g, '<td class="nw">$1</td>');
 
-// "blanks: no" in the front matter leaves the fill-in lines off the cover.
-const blanks = meta.blanks === 'no' ? '' : ['Prepared by', 'Student number', 'Course and section', 'Instructor', 'Date submitted']
-  .map((b) => `<tr><th>${b}</th><td></td></tr>`).join('');
 const contents = toc.map((t) => `<li class="toc-${t.depth}"><a href="#${t.id}">${t.html}</a></li>`).join('\n');
 
 const html = `<!DOCTYPE html>
@@ -96,9 +93,6 @@ body { margin: 0; }
 .cover .subject { text-transform: uppercase; letter-spacing: .12em; font-size: 10pt; color: var(--teal-700); font-weight: 700; margin: 0 0 6px; }
 .cover h1 { font-size: 26pt; line-height: 1.2; color: var(--navy-900); margin: 0; }
 .cover .subtitle { font-size: 16pt; color: var(--navy-700); margin: 10px 0 0; }
-.cover table { margin-top: 60px; width: 100%; border-collapse: collapse; font-size: 11pt; }
-.cover th { text-align: left; width: 38%; padding: 14px 0 4px; font-weight: 600; border: 0; background: none; color: var(--text); }
-.cover td { background: none !important; border: 0; border-bottom: 1px solid var(--text); padding: 14px 0 4px; }
 nav.toc { break-after: page; }
 nav.toc h2 { break-before: auto; }
 nav.toc ol { list-style: none; padding: 0; margin: 0; }
@@ -146,7 +140,7 @@ h4 + p { margin-top: 0; }
   <p class="subject">${esc(meta.subject || '')}</p>
   <h1>${esc(meta.title || '')}</h1>
   <p class="subtitle">${esc(meta.subtitle || '')}</p>
-</div>${blanks ? `<table>${blanks}</table>` : ''}</section>
+</div></section>
 <nav class="toc"><h2 id="contents">Contents</h2><ol>${contents}</ol></nav>
 ${body}
 </body></html>`;
