@@ -2,7 +2,14 @@
 
 ![Haven database architecture](diagrams/db-architecture.svg)
 
-Haven's database is **PostgreSQL 18**. Read the diagram **from top to bottom**, in four parts:
+Haven's database is **PostgreSQL**. The same design runs in two places:
+
+- **Online:** at **Neon**, a hosted PostgreSQL service. This is the live site on Vercel that everyone uses.
+- **On the owner's PC:** PostgreSQL 18, where Haven is developed and tested.
+
+Both were built from the same SQL file, so the tables, rules and views are identical.
+
+Read the diagram **from top to bottom**, in four parts:
 
 1. **The users** (the three columns at the top)
 2. **The checks on the way in** (the light-teal row, inside the dashed PostgreSQL box)
@@ -37,7 +44,7 @@ Everything inside the **dashed box** is PostgreSQL. Before a request reaches the
 | **Access control** | Is this role allowed to do this? Is this staff member assigned to this property? PostgreSQL also checks the `pms_app` login's own password and rights. | `roles`, `property_staff`, and the rights in `database/roles.sql` |
 | **Notices and audit log** | Writes down **who did what and when**. The log can never be changed or deleted, not even by the website. | `audit_logs`, `notices`, `notice_recipients` |
 
-There is also a safety marker on each database (`PMS_INSTANCE=main` or `test`). The test server checks it when it starts, so it **can never open the real data** by mistake.
+There is also a safety marker on each database (`PMS_INSTANCE=main`, `test` or `cloud`). The server checks it when it starts, so the test server **can never open the real data** by mistake, and the online site can only open the online database.
 
 ---
 
@@ -69,7 +76,7 @@ The big box is the real database, **`property_mgmt`**: **32 tables in 6 groups, 
 |---|---|
 | **Rules in the database (210 rules)** | Checks that run **before anything is saved**: 114 keys, 73 CHECK rules and 23 triggers. If one fails, the whole change is cancelled. Because the rules live in the database, **they still hold even if the website has a bug.** The dotted arrow shows they guard every save. |
 | **Ready-made views (7 views)** | Saved queries that give summaries, for example bill balances, unit occupancy, deposit balances and leases about to expire. |
-| **Test database** | `property_mgmt_test`: exactly the same tables, but only test data. The automated tests use it, so they never touch real records. |
+| **Test database** | `property_mgmt_test`, on the PC only: exactly the same tables, but only test data. The automated tests use it, so they never touch real records. |
 
 **Examples of rules:**
 
@@ -88,10 +95,18 @@ Two more things happen inside the database on every request:
 
 ## 4. File storage and backups (green cylinder)
 
-- **Uploads folder:** property photos and signed contracts are stored as files. The database keeps each file's **SHA-256 checksum** (a fingerprint), so a changed file is detected on download.
-- **Change log first (WAL):** every change is written to the write-ahead log *before* it is saved. If the computer crashes, PostgreSQL replays this log, so no saved change is lost.
-- **Nightly backups to Google Drive:** a full backup every Sunday, and only the changes on the other nights. 4 weeks are kept.
-- **Restore tested:** a real restore was done, and it took **31 seconds**. This proves the backups actually work.
+This is the only part that differs between the PC and the online site:
+
+| | On the owner's PC | Online (Neon) |
+|---|---|---|
+| **Photos and contracts** | Files in the `uploads` folder | Stored inside the database (column `file_data`), because the online site has no folder of its own to keep files in |
+| **Backups** | Every night to Google Drive: a full backup on Sunday, only the changes on the other nights; 4 weeks kept | Neon's **restore history** (it can go back to any moment within its window), plus a **weekly dump** saved to Google Drive |
+
+The same on both:
+- **Fingerprints:** the database keeps each file's **SHA-256 checksum**, so a changed file is detected when it is read.
+- **Change log first (WAL):** every change is written to the write-ahead log *before* it is saved. If the server crashes, PostgreSQL replays this log, so no saved change is lost.
+
+**Restore tested:** a real restore of the PC database was done, and it took **31 seconds**. This proves the backups actually work. The online dump will be restore-tested the same way.
 
 ---
 
@@ -109,21 +124,21 @@ Two more things happen inside the database on every request:
 - **Rules in the database:** a trigger checks that the amount is above 0 and is not more than the lease's deposit.
 - **Notices and audit log:** the action is written to the audit log.
 - **Reports page:** the deposit now shows in the accountant's report and CSV export.
-- **Backups:** the change goes to the WAL first, and into that night's backup.
+- **Backups:** the change goes to the WAL first. Online it is in Neon's restore history at once; on the PC it goes into that night's backup.
 
 ---
 
 ## 6. Short script for presenting (about 1 minute)
 
-> "This is the database architecture of Haven. We use PostgreSQL 18. Read it from top to bottom.
+> "This is the database architecture of Haven. We use PostgreSQL: online at Neon for the live site, and PostgreSQL 18 on our PC for development and testing, with exactly the same design. Read it from top to bottom.
 >
 > At the top are our three kinds of users. Public users, the tenants, register and sign in with a password and an authenticator code. Staff users work in dashboards for their role. The accountant uses the reports page and can export it. Nobody talks to the database directly: everything goes through our server, using one login with limited rights.
 >
 > Inside PostgreSQL, the dashed box, every request first passes three checks: sign-in and sessions, access control by role and property, and the audit log, which records who did what and can never be changed.
 >
-> The data itself is in the database `property_mgmt`: 32 tables in six groups, accounts, properties, leasing, billing, maintenance and notices, linked to each other. Before anything is saved, 210 rules in the database are checked, for example two leases on the same unit can't overlap. These rules work even if the website has a bug. We also have seven ready-made views for reports, and a separate test database.
+> The data itself is in the database `property_mgmt`: 32 tables in six groups, accounts, properties, leasing, billing, maintenance and notices, linked to each other. Before anything is saved, 210 rules in the database are checked, for example two leases on the same unit can't overlap. These rules work even if the website has a bug. We also have seven ready-made views for reports, and a separate test database on the PC.
 >
-> At the bottom, photos and contracts are kept as files, every change goes to a write-ahead log first, and we back up to Google Drive every night. We tested a full restore, and it took 31 seconds."
+> At the bottom, every change goes to a write-ahead log first. Online, photos and contracts are stored inside the database, and Neon keeps a restore history, plus our weekly dump. On the PC they are files, backed up to Google Drive every night. We tested a full restore, and it took 31 seconds."
 
 ---
 
@@ -147,6 +162,8 @@ Two more things happen inside the database on every request:
 | Term | Meaning |
 |---|---|
 | DBMS | The software that manages the database (here, PostgreSQL). |
+| Neon | A company that runs PostgreSQL for you in the cloud; Haven's online database is there. |
+| Point-in-time restore | Putting a database back exactly as it was at a chosen moment. |
 | MFA | Multi-factor authentication: a password plus a 6-digit code from a phone app. |
 | Session | A record that you are signed in, so you don't have to sign in on every page. |
 | Foreign key | A link from one table to another, for example a bill points to its lease. |

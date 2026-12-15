@@ -1,7 +1,3 @@
--- 013: lease renewal as a normal draft (P6). Run as postgres with -v ON_ERROR_STOP=1 --single-transaction,
--- on property_mgmt and on property_mgmt_test. No tables are dropped; pms_app keeps its grants.
-
--- The lease this one renews (empty for an ordinary lease)
 ALTER TABLE leases ADD COLUMN IF NOT EXISTS renewal_of BIGINT REFERENCES leases(lease_id);
 
 -- At most one open renewal per lease (a cancelled renewal does not count)

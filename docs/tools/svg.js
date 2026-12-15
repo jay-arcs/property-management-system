@@ -59,6 +59,19 @@ function icon(kind, x, y, size = 36, color = COLOR.navy2) {
     case 'key': return g('<circle cx="12" cy="18" r="6"/><path d="M18 18h14M27 18v5M31 18v4"/>');
     case 'gear': return g('<circle cx="18" cy="18" r="5"/><path d="M18 4v5M18 27v5M4 18h5M27 18h5M8 8l3.5 3.5M24.5 24.5L28 28M8 28l3.5-3.5M24.5 11.5L28 8"/>');
     case 'log': return g('<rect x="7" y="4" width="22" height="28" rx="2"/><path d="M12 11h12M12 17h12M12 23h8"/>');
+    case 'building': return g('<path d="M6 32V8l12-4v28M18 12h12v20M4 32h28M10 12h4M10 18h4M10 24h4M22 18h4M22 24h4"/>');
+    case 'receipt': return g('<path d="M8 4h20v28l-4-3-3 3-3-3-3 3-3-3-4 3z"/><path d="M13 12h10M13 18h10M13 24h6"/>');
+    case 'wrench': return g('<path d="M22 6a7 7 0 0 0-6 10L6 26a3 3 0 0 0 4 4l10-10a7 7 0 0 0 10-6l-4 4-4-1-1-4z"/>');
+    case 'bell': return g('<path d="M9 25V16a9 9 0 0 1 18 0v9l3 3H6z"/><path d="M15 31a3 3 0 0 0 6 0"/>');
+    case 'chart': return g('<path d="M5 31h26M9 27V17M16 27V9M23 27V14M30 27V20"/>');
+    case 'contract': return g('<path d="M9 4h13l6 6v22H9z"/><path d="M22 4v6h6M13 16h11M13 21h11M13 27h6"/>');
+    case 'flask': return g('<path d="M14 4h8M15 4v10L7 29a2 2 0 0 0 2 3h18a2 2 0 0 0 2-3l-8-15V4"/><path d="M11 22h14"/>');
+    case 'calendar': return g('<rect x="5" y="7" width="26" height="24" rx="2"/><path d="M5 14h26M12 4v6M24 4v6M11 20h4M17 20h4M23 20h3M11 25h4M17 25h4"/>');
+    case 'code': return g('<path d="M13 10l-8 8 8 8M23 10l8 8-8 8M20 7l-4 22"/>');
+    case 'pen': return g('<path d="M24 5l7 7L13 30H6v-7z"/><path d="M20 9l7 7"/>');
+    case 'globe': return g('<circle cx="18" cy="18" r="13"/><path d="M5 18h26M18 5c-4 4-6 8.5-6 13s2 9 6 13c4-4 6-8.5 6-13s-2-9-6-13z"/>');
+    case 'triangle': return g('<path d="M18 6l14 24H4z"/>');
+    case 'branch': return g('<circle cx="10" cy="8" r="3.5"/><circle cx="10" cy="28" r="3.5"/><circle cx="26" cy="12" r="3.5"/><path d="M10 11.5v13M26 15.5c0 6-8 6-14 10"/>');
     default: return '';
   }
 }
@@ -73,6 +86,18 @@ function card(x, y, w, h, { title, sub = [], ic = null, fill = '#fff', stroke = 
   return s;
 }
 
+// Box with an icon on the left, a bold title and up to four short lines (layered architecture diagrams)
+function ibox(x, y, w, h, { title, sub = [], ic, fill = '#fff', stroke = COLOR.border, strip = null, titleFill = COLOR.navy, iconColor = COLOR.navy2 }) {
+  let s = rect(x, y, w, h, { fill, stroke, rx: 10, sw: 1.4 });
+  if (strip) s += `<rect x="${x}" y="${y}" width="7" height="${h}" rx="3.5" fill="${strip}"/>`;
+  const ix = x + (strip ? 18 : 14);
+  s += icon(ic, ix, y + (h - 32) / 2, 32, iconColor);
+  const tx = ix + 44, ty = y + h / 2 - (sub.length * 17) / 2 + 4;
+  s += text(tx, ty, title, { size: 14.5, bold: true, fill: titleFill });
+  s += sub.map((l, i) => text(tx, ty + 19 + i * 17, l, { size: 12, cls: 'm' })).join('');
+  return s;
+}
+
 // Band: coloured header strip with a title, used for layers and zones
 function band(x, y, w, h, title, { fill = COLOR.bg, head = COLOR.navy2, dash = '' } = {}) {
   return rect(x, y, w, h, { fill, stroke: head, dash, sw: 1.4 }) +
@@ -80,4 +105,4 @@ function band(x, y, w, h, title, { fill = COLOR.bg, head = COLOR.navy2, dash = '
     text(x + 12, y + 17, title, { size: 12.5, bold: true, cls: 'w' });
 }
 
-module.exports = { COLOR, esc, doc, rect, text, lines, arrow, icon, card, band };
+module.exports = { COLOR, esc, doc, rect, text, lines, arrow, icon, card, ibox, band };

@@ -1,10 +1,3 @@
--- 017: photo and contract files may be kept in the database (BR-44). Run as postgres with -v ON_ERROR_STOP=1 --single-transaction,
--- on property_mgmt and on property_mgmt_test (and on the cloud database, where haven_full.sql already includes it).
---
--- The main and test instances keep files on disk (FILE_STORAGE=disk, the default): file_data stays empty and nothing
--- changes for them. The cloud instance (Vercel) has no lasting disk, so it uses FILE_STORAGE=database and stores the
--- bytes here. The SHA-256 is still checked on every read. Adds one column to each table; no existing row is changed.
-
 ALTER TABLE property_photos ADD COLUMN IF NOT EXISTS file_data BYTEA;
 ALTER TABLE contracts       ADD COLUMN IF NOT EXISTS file_data BYTEA;
 

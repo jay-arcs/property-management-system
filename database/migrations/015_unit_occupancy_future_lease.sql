@@ -1,9 +1,3 @@
--- 015: a unit whose lease is approved (Active) but has not started yet shows as Reserved, not Vacant.
--- Before this, v_unit_occupancy only looked at leases covering today, so a lease approved ahead of
--- its move-in date left the unit showing "Vacant" to staff while the tenant already saw an active lease.
--- Run as postgres with -v ON_ERROR_STOP=1 --single-transaction, on property_mgmt and on property_mgmt_test.
--- Only the view is replaced (same columns, same order); no table or data is changed.
-
 CREATE OR REPLACE VIEW v_unit_occupancy AS
 SELECT un.unit_id, un.building_id, un.unit_number,
        CASE

@@ -7,59 +7,143 @@ const { COLOR } = S;
 const OUT = path.join(__dirname, '..', '3-sysadmin', 'diagrams');
 
 // ---------- 1. System architecture ----------
+// Left-to-right service view of the live site on Vercel (owner, 2026-12-16): coloured service tiles, the Vercel
+// runtime with the serverless function, source and deployment, and the Neon database.
+const TILE = { net: '#6B4FC0', sec: '#C0392B', app: '#D2691E', evt: '#C2287A', db: '#2F5FC4', store: '#3D8B27', ops: '#4A5568', web: COLOR.teal };
+
+// A coloured square with a white icon, a bold title under it and short grey lines
+function tile(cx, y, kind, color, title, sub = [], size = 56) {
+  let s = '<rect x="' + (cx - size / 2) + '" y="' + y + '" width="' + size + '" height="' + size + '" rx="9" fill="' + color + '"/>';
+  const k = size * 0.62;
+  s += S.icon(kind, cx - k / 2, y + (size - k) / 2, k, '#fff');
+  s += S.text(cx, y + size + 17, title, { size: 12.5, bold: true, anchor: 'middle' });
+  s += sub.map((l, i) => S.text(cx, y + size + 32 + i * 14, l, { size: 11, anchor: 'middle', cls: 'm' })).join('');
+  return s;
+}
+// Dashed boundary with a small coloured flag and a label (like a cloud "region")
+function region(x, y, w, h, label, { color = COLOR.teal, ic = 'server' } = {}) {
+  return S.rect(x, y, w, h, { fill: 'none', stroke: color, dash: '6 4', sw: 1.6, rx: 6 })
+    + '<rect x="' + (x + 8) + '" y="' + (y + 8) + '" width="20" height="20" rx="4" fill="' + color + '"/>' + S.icon(ic, x + 10, y + 10, 16, '#fff')
+    + S.text(x + 36, y + 23, label, { size: 12.5, bold: true, fill: color });
+}
+// Text turned 90 degrees, reading top to bottom
+const vtext = (x, y, t, { size = 12, fill = COLOR.navy2 } = {}) =>
+  '<text x="' + x + '" y="' + y + '" font-size="' + size + '" text-anchor="middle" class="b" transform="rotate(90 ' + x + ' ' + y + ')" style="fill:' + fill + '">' + S.esc(t) + '</text>';
+
 function architecture() {
-  const W = 1000;
-  let s = S.text(30, 36, 'Haven system architecture', { size: 22, bold: true });
-  s += S.text(30, 58, 'Who uses the system, what runs on the server PC, and where data, logs and backups go.', { size: 14, cls: 'm' });
+  const W = 1730, H = 1165;
+  let s = S.text(30, 36, 'Haven system architecture (online, on Vercel)', { size: 22, bold: true });
+  s += S.text(30, 58, 'How a request travels from the user to the data on the live site, and the services that build, run and store it.', { size: 13.5, cls: 'm' });
 
-  // Users
-  const users = [
-    ['users', 'Staff (5 roles)', ['Owner, Manager, Leasing Officer,', 'Accountant, Maintenance Staff']],
-    ['user', 'Tenants and applicants', ['own lease, bills and requests;', 'public registration form']],
-    ['shield', 'Administrator', ['accounts, roles, settings,', 'audit log, MFA resets']],
+  // ----- Outside service (top right) -----
+  s += S.rect(1440, 14, 270, 100, { fill: '#fff', stroke: COLOR.navy, sw: 1.6, rx: 4 });
+  s += S.icon('cloud', 1448, 18, 20, COLOR.navy) + S.text(1472, 33, 'Email service (outgoing)', { size: 12, bold: true, fill: COLOR.navy });
+  s += '<rect x="1494" y="44" width="48" height="48" rx="8" fill="' + TILE.evt + '"/>' + S.icon('mail', 1503, 53, 30, '#fff')
+    + S.text(1552, 62, 'Gmail SMTP', { size: 13, bold: true }) + S.text(1552, 79, 'smtp.gmail.com:465', { size: 11, cls: 'm' });
+
+  // ----- Users, browser and phone (left, on the internet) -----
+  s += S.icon('users', 88, 290, 64, COLOR.navy);
+  s += S.text(120, 374, 'Users (anywhere)', { size: 13, bold: true, anchor: 'middle' });
+  ['Tenants and applicants;', 'Owner, Property Manager,', 'Leasing Officer, Accountant,', 'Maintenance Staff,', 'Administrator'].forEach((l, i) => { s += S.text(120, 391 + i * 14, l, { size: 10.5, anchor: 'middle', cls: 'm' }); });
+  s += S.arrow([[120, 462], [120, 498]]);
+  const RY = 500, mid = RY + 28;
+  s += tile(120, RY, 'browser', TILE.web, 'Web browser', ['phone or computer,', 'the site address']);
+  s += S.rect(40, 700, 160, 160, { fill: '#fff', stroke: COLOR.navy, sw: 1.6, rx: 2 });
+  s += S.icon('phone', 46, 705, 18, COLOR.navy) + S.text(66, 719, "On the user's phone", { size: 11, bold: true, fill: COLOR.navy });
+  s += tile(120, 740, 'key', TILE.net, 'Authenticator app', ['6-digit code (TOTP),', 'new every 30 seconds']);
+  s += S.arrow([[120, 698], [120, 644]], { dash: '5 4', label: 'code typed', at: [120, 676] });
+  s += S.arrow([[150, mid], [353, mid]], { label: 'HTTPS', at: [205, mid] });
+
+  // ----- Vercel (runtime) -----
+  const PX = 250, PY = 150;
+  s += S.rect(PX, PY, 1450, 600, { fill: 'none', stroke: COLOR.navy, sw: 1.6, rx: 2 });
+  s += '<rect x="' + PX + '" y="' + PY + '" width="46" height="46" fill="' + COLOR.navy + '"/>' + S.icon('triangle', PX + 8, PY + 8, 30, '#fff');
+  s += S.text(PX + 56, PY + 20, 'Vercel', { size: 14, bold: true, fill: COLOR.navy });
+  s += S.text(PX + 56, PY + 37, 'Hobby plan  ·  region Singapore (sin1)  ·  production = the main branch', { size: 11.5, cls: 'm' });
+
+  // Left column: platform parts
+  s += tile(385, 230, 'clock', TILE.ops, 'Vercel Cron', ['once a day,', '00:05 Manila time']);
+  s += S.arrow([[415, 258], [760, 258], [760, 318], [790, 318]], { label: '/api/cron/daily + secret', at: [650, 258] });
+  s += tile(385, 365, 'lock', TILE.ops, 'Environment variables', ['settings and secrets,', 'PMS_INSTANCE=cloud']);
+  s += tile(385, RY, 'globe', TILE.net, 'Edge network', ['HTTPS certificate;', 'every path → function']);
+  s += S.arrow([[415, mid], [558, mid]]);
+  s += tile(385, 630, 'log', TILE.ops, 'Function logs', ['errors, start-up', 'checks, daily job']);
+
+  // Serverless function
+  s += region(520, 200, 1160, 535, 'Serverless function  ·  api/index.js  ·  Express 5, the same code as on the PC  ·  up to 30 s a request');
+  const pipe = [
+    [590, 'shield', 'Security headers', ['Helmet: CSP, HSTS,', 'nosniff, frame ban']],
+    [705, 'key', 'Session', ['30 minutes; stored', 'in the database']],
+    [820, 'lock', 'CSRF check', ['token on every', 'change request']],
+    [935, 'users', 'Role checks', ['7 roles + assigned', 'properties only']],
   ];
-  users.forEach(([ic, t, sub], i) => { s += S.card(30 + i * 320, 76, 300, 84, { title: t, sub, ic, size: 14 }); });
-  users.forEach((u, i) => {
-    const x = 180 + i * 320;
-    s += S.arrow([[x, 160], [x, 212]], i === 1 ? { label: 'web browser, HTTPS (TLS), port 3000', at: [x, 186] } : {});
+  pipe.forEach(([cx, ic, t, sub], i) => {
+    s += tile(cx, RY, ic, TILE.sec, t, sub);
+    if (i) s += S.arrow([[pipe[i - 1][0] + 30, mid], [cx - 32, mid]]);
   });
+  s += S.arrow([[965, mid], [1078, mid]], { label: '/api/...', at: [1022, mid] });
+  s += tile(590, 290, 'code', TILE.web, 'Frontend pages', ['HTML, CSS, JS;', 'sent by Express']);
+  s += S.arrow([[590, RY - 2], [590, 408]], { label: 'pages', at: [590, 455] });
+  s += tile(820, 290, 'clock', TILE.app, 'Daily job', ['lease expiry, reminders,', 'old sessions removed']);
+  s += S.arrow([[852, 318], [1000, 318], [1000, 282], [1078, 282]], { label: 'notices', at: [940, 318] });
 
-  // Server PC frame
-  s += S.rect(20, 214, 960, 498, { fill: COLOR.bg, stroke: COLOR.navy2, dash: '6 4', sw: 1.6 });
-  s += S.icon('server', 32, 222, 28, COLOR.navy) + S.text(68, 242, 'Haven server PC   ·   Windows 10 Pro 64-bit   ·   firewall on, no inbound rules', { size: 15.5, bold: true });
+  // Notices and audit
+  s += S.rect(1080, 235, 400, 95, { fill: '#fff', stroke: COLOR.border, sw: 1.4, rx: 2 });
+  const evt = (x, ic, t, l1, l2) => '<rect x="' + x + '" y="252" width="48" height="48" rx="9" fill="' + TILE.evt + '"/>' + S.icon(ic, x + 9, 261, 30, '#fff')
+    + S.text(x + 60, 270, t, { size: 13, bold: true }) + S.text(x + 60, 286, l1, { size: 11, cls: 'm' }) + S.text(x + 60, 300, l2, { size: 11, cls: 'm' });
+  s += evt(1096, 'bell', 'Notices', 'announcements, reminders,', 'who has read them');
+  s += evt(1296, 'log', 'Audit log', 'who did what and when;', 'can never be changed');
 
-  // Web application
-  s += S.band(40, 262, 600, 150, 'Haven web server   ·   Node.js 24 + Express 5   ·   port 3000, HTTPS', { head: COLOR.navy2, fill: COLOR.white });
-  s += S.card(55, 296, 280, 104, { title: 'Frontend', sub: ['HTML, CSS, vanilla JavaScript', 'one set of pages, menus', 'shown per role'], size: 14 });
-  s += S.card(345, 296, 280, 104, { title: 'API  /api/...', sub: ['sessions, CSRF, rate limits,', 'role checks (RBAC), audit log,', 'input validation'], size: 14 });
-  s += S.card(660, 262, 300, 150, { title: 'Keeper (run-server.js)', ic: 'gear', sub: ['started by Task Scheduler at', 'log on; restarts the server', 'after a crash; writes', 'logs\\app-YYYY-MM-DD.log'], size: 14 });
-  s += S.arrow([[660, 337], [642, 337]], { label: 'starts', at: [651, 322] });
+  // Logic layer
+  s += S.rect(1080, 360, 530, 340, { fill: '#fff', stroke: COLOR.border, sw: 1.4, rx: 2 });
+  s += S.esc ? '' : '';
+  s += '<text x="1596" y="530" font-size="11.5" text-anchor="middle" class="b" transform="rotate(90 1596 530)" style="fill:' + COLOR.navy2 + '">Logic layer  ·  /api routes</text>';
+  const mods = [
+    ['key', 'Sign-in, MFA', ['auth.js, mfa.js', 'rate-limited']], ['contract', 'Registrations', ['registrations.js', 'public form']],
+    ['building', 'Properties', ['properties.js', 'photos.js']], ['pen', 'Leasing', ['leasing.js', 'contracts.js']],
+    ['receipt', 'Billing', ['finance.js: bills,', 'payments, deposits']], ['wrench', 'Maintenance', ['operations.js', 'complaints.js']],
+    ['bell', 'Notices', ['notices.js', 'dashboard.js']], ['gear', 'Administration', ['admin.js: users,', 'settings, audit']],
+  ];
+  mods.forEach(([ic, t, sub], i) => { s += tile(1148 + (i % 4) * 128, 380 + Math.floor(i / 4) * 150, ic, TILE.app, t, sub, 50); });
+  s += S.arrow([[1200, 358], [1200, 332]]);
+  s += S.text(1208, 349, 'audit events, notices', { size: 10.5, cls: 'm' });
+  s += S.arrow([[1524, 358], [1524, 116]], { label: 'temporary password email · TLS', at: [1524, 134] });
 
-  // Data, files, logs
-  s += S.card(40, 452, 290, 120, { title: 'PostgreSQL 18 service', ic: 'db', sub: ['localhost:5432 only', 'property_mgmt (main data)', 'property_mgmt_test (tests)', 'login pms_app (SCRAM)'], size: 14 });
-  s += S.card(350, 452, 290, 120, { title: 'File storage', ic: 'folder', sub: ['uploads\\ (property photos,', 'signed contracts)', 'SHA-256 checked on', 'every download'], size: 14 });
-  s += S.card(660, 452, 300, 120, { title: 'Logs', ic: 'log', sub: ['logs\\app-*.log, monitor-*.log', 'PostgreSQL log (data\\log)', 'audit_logs table', 'backup.log (on G:)'], size: 14 });
-  s += S.arrow([[185, 412], [185, 450]], { label: 'SQL, parameterised', at: [185, 432] });
-  s += S.arrow([[495, 412], [495, 450]], { label: 'read / write files', at: [495, 432] });
-  s += S.arrow([[810, 412], [810, 450]], { label: 'log lines', at: [810, 432] });
+  // ----- Source and deployment (bottom left) -----
+  s += S.rect(PX, 790, 480, 350, { fill: 'none', stroke: COLOR.navy, sw: 1.6, rx: 2 });
+  s += '<rect x="' + PX + '" y="790" width="46" height="46" fill="' + COLOR.navy + '"/>' + S.icon('branch', PX + 8, 798, 30, '#fff');
+  s += S.text(PX + 56, 810, 'Source and deployment', { size: 14, bold: true, fill: COLOR.navy });
+  s += S.text(PX + 56, 827, 'the owner develops and tests on the PC first', { size: 11.5, cls: 'm' });
+  s += tile(330, 870, 'server', TILE.ops, "Owner's PC", ['main + test instances,', 'all tests run here']);
+  s += S.arrow([[360, 898], [458, 898]], { label: 'git push', at: [409, 898] });
+  s += tile(490, 870, 'branch', TILE.ops, 'GitHub', ['repository,', 'main branch']);
+  s += S.arrow([[520, 898], [618, 898]], { label: 'build', at: [569, 898] });
+  s += tile(650, 870, 'triangle', TILE.ops, 'Deployment', ['function + pages,', 'new version live']);
+  s += S.arrow([[650, 868], [650, 752]], { label: 'deploys', at: [650, 770] });
+  s += S.arrow([[330, 978], [330, 1100], [788, 1100]], { dash: '5 4', label: 'copy-to-cloud.js: records copied once (SSL)', at: [560, 1100] });
 
-  // Scheduled jobs
-  s += S.band(40, 592, 920, 104, 'Task Scheduler (runs as the Admin account, at Limited rights)', { head: COLOR.teal2, fill: COLOR.white });
-  const jobs = [['Haven web server', 'at log on, always running'], ['Haven health check', 'every hour'], ['Daily incremental backup', 'Monday to Saturday, 20:00'], ['Weekly full backup', 'Sunday, 20:00']];
-  jobs.forEach(([t, w], i) => { s += S.card(54 + i * 226, 626, 216, 58, { title: t, sub: [w], size: 13.5 }); });
+  // ----- Neon (bottom right) -----
+  const NX = 760;
+  s += S.rect(NX, 790, 940, 350, { fill: 'none', stroke: COLOR.navy, sw: 1.6, rx: 2 });
+  s += '<rect x="' + NX + '" y="790" width="46" height="46" fill="' + COLOR.navy + '"/>' + S.icon('db', NX + 8, 798, 30, '#fff');
+  s += S.text(NX + 56, 810, 'Neon (hosted PostgreSQL)', { size: 14, bold: true, fill: COLOR.navy });
+  s += S.text(NX + 56, 827, 'free plan  ·  Singapore (ap-southeast-1)', { size: 11.5, cls: 'm' });
+  s += S.rect(790, 850, 700, 270, { fill: 'none', stroke: '#E0A526', dash: '4 3', sw: 1.4, rx: 2 });
+  s += S.text(1482, 1110, 'database property_mgmt  ·  marked PMS_INSTANCE=cloud  ·  time zone Asia/Manila  ·  login pms_app over SSL, pooled, 3 connections per copy', { size: 10, anchor: 'end', fill: '#7A4B00' });
+  s += '<text x="1676" y="955" font-size="11.5" text-anchor="middle" class="b" transform="rotate(90 1676 955)" style="fill:' + COLOR.navy2 + '">Data layer</text>';
+  const data = [[880, 'db', 'Tables and views', ['32 tables, 7 views,', 'rules and triggers']], [1050, 'key', 'Sessions', ['session table,', '30-minute expiry']],
+    [1220, 'folder', 'Photos and contracts', ['bytes in file_data,', 'SHA-256 checked']], [1390, 'log', 'Audit log', ['audit_logs,', 'append only']]];
+  data.forEach(([cx, ic, t, sub]) => { s += tile(cx, 900, ic, TILE.db, t, sub); });
+  s += S.text(1140, 1070, 'Same structure as the PC database (haven_full.sql); uploads limited to 4 MB online.', { size: 11, anchor: 'middle', cls: 'm' });
+  s += tile(1580, 900, 'clock', TILE.store, 'Restore history', ["Neon's own", 'point-in-time restore']);
+  s += S.arrow([[1492, 928], [1548, 928]], { dash: '5 4' });
 
-  // Outside the PC
-  s += S.card(40, 740, 450, 92, { title: 'Backup storage: G:\\My Drive\\PMS-Backups', ic: 'cloud', sub: ['weekly full + daily incremental, 4 weeks kept;', 'Google Drive copies every file off this PC'], fill: COLOR.tealSoft, stroke: COLOR.teal, size: 14 });
-  s += S.card(510, 740, 450, 92, { title: 'Gmail SMTP (outbound only)', ic: 'mail', sub: ['emails each new user a temporary', 'password (TLS, app password)'], size: 14 });
-  s += S.arrow([[600, 684], [600, 725], [265, 725], [265, 738]], { color: COLOR.teal, marker: 'arrT', label: 'pg_basebackup as pms_backup', at: [430, 725] });
-  s += S.arrow([[630, 412], [630, 441], [975, 441], [975, 790], [962, 790]], { label: 'email: SMTP 465', at: [712, 441] });
+  // Requests from the function to the database
+  s += S.arrow([[1150, 702], [1150, 848]], { label: 'SQL over SSL, as pms_app', at: [1150, 770] });
+  s += S.arrow([[1400, 702], [1400, 872], [1220, 872], [1220, 896]], { both: true, label: 'photos, contracts (max 4 MB)', at: [1400, 770] });
+  s += S.arrow([[705, 610], [705, 660], [1050, 660], [1050, 896]], { label: 'session', at: [880, 660] });
 
-  // Security controls across all layers
-  s += S.band(20, 856, 960, 112, 'Security controls across every layer', { head: COLOR.navy, fill: COLOR.white });
-  const sec = [['Authenticate', 'password + TOTP MFA, lockout'], ['Authorize', '7 roles, checked on the server'], ['Detect', 'audit log, hourly health check'], ['Recover', 'tested backups, RTO 31 s']];
-  sec.forEach(([t, w], i) => { s += S.card(34 + i * 236, 890, 224, 64, { title: t, sub: [w], size: 14 }); });
-
-  return S.doc(W, 990, s, 'Haven system architecture');
+  return S.doc(W, H, s, 'Haven system architecture (online, on Vercel)');
 }
 
 // ---------- 2. Network and ports ----------

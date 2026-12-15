@@ -19,36 +19,13 @@ const triggers = cat.tables.reduce((n, t) => n + t.triggers.length, 0);
 // ---------- 1. Database architecture ----------
 // Layered (chosen by the owner, 2026-12-15): users at the top, the PostgreSQL boundary with the checks on the way in,
 // the table groups and their main links, and file storage and backups at the bottom.
-// Extra icons for the table groups, in the same 36 x 36 style as svg.js
-function icon2(kind, x, y, size = 30, color = COLOR.navy2) {
-  const k = size / 36, g = (b) => `<g transform="translate(${x},${y}) scale(${k})" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${b}</g>`;
-  switch (kind) {
-    case 'building': return g('<path d="M6 32V8l12-4v28M18 12h12v20M4 32h28M10 12h4M10 18h4M10 24h4M22 18h4M22 24h4"/>');
-    case 'receipt': return g('<path d="M8 4h20v28l-4-3-3 3-3-3-3 3-3-3-4 3z"/><path d="M13 12h10M13 18h10M13 24h6"/>');
-    case 'wrench': return g('<path d="M22 6a7 7 0 0 0-6 10L6 26a3 3 0 0 0 4 4l10-10a7 7 0 0 0 10-6l-4 4-4-1-1-4z"/>');
-    case 'bell': return g('<path d="M9 25V16a9 9 0 0 1 18 0v9l3 3H6z"/><path d="M15 31a3 3 0 0 0 6 0"/>');
-    case 'chart': return g('<path d="M5 31h26M9 27V17M16 27V9M23 27V14M30 27V20"/>');
-    case 'contract': return g('<path d="M9 4h13l6 6v22H9z"/><path d="M22 4v6h6M13 16h11M13 21h11M13 27h6"/>');
-    case 'flask': return g('<path d="M14 4h8M15 4v10L7 29a2 2 0 0 0 2 3h18a2 2 0 0 0 2-3l-8-15V4"/><path d="M11 22h14"/>');
-    default: return S.icon(kind, x, y, size, color);
-  }
-}
-// Box with an icon on the left, a bold title and up to three short lines
-function ibox(x, y, w, h, { title, sub = [], ic, fill = '#fff', stroke = COLOR.border, strip = null, titleFill = COLOR.navy, iconColor = COLOR.navy2 }) {
-  let s = S.rect(x, y, w, h, { fill, stroke, rx: 10, sw: 1.4 });
-  if (strip) s += `<rect x="${x}" y="${y}" width="7" height="${h}" rx="3.5" fill="${strip}"/>`;
-  const ix = x + (strip ? 18 : 14);
-  s += icon2(ic, ix, y + (h - 32) / 2, 32, iconColor);
-  const tx = ix + 44, ty = y + h / 2 - (sub.length * 17) / 2 + 4;
-  s += S.text(tx, ty, title, { size: 14.5, bold: true, fill: titleFill });
-  s += sub.map((l, i) => S.text(tx, ty + 19 + i * 17, l, { size: 12, cls: 'm' })).join('');
-  return s;
-}
+// Icons and icon boxes shared with the system architecture diagram (svg.js)
+const icon2 = S.icon, ibox = S.ibox;
 
 function architecture() {
   const W = 1200, BW = 300, CX = [270, 625, 980], L = (i) => CX[i] - BW / 2;
   let s = S.text(30, 36, 'Haven database architecture', { size: 22, bold: true });
-  s += S.text(30, 58, `PostgreSQL ${cat.server.version.split('.')[0]}: who uses the data, the checks on the way in, the ${cat.tables.length} tables, and where files and backups are kept.`, { size: 13.5, cls: 'm' });
+  s += S.text(30, 58, `PostgreSQL: who uses the data, the checks on the way in, the ${cat.tables.length} tables, and where files and backups are kept. The same design runs on the owner's PC and online (Neon).`, { size: 13.5, cls: 'm' });
 
   // Users at the top, each with two steps
   const users = [
@@ -83,7 +60,7 @@ function architecture() {
   // The database and its table groups
   s += S.rect(100, innerTop, W - 150, innerBot - innerTop, { fill: COLOR.bg, stroke: COLOR.navy2, sw: 1.4, rx: 12 });
   s += S.text(118, innerTop + 26, `property_mgmt  ·  ${cat.tables.length} tables in 6 groups  ·  ${cat.views.length} views`, { size: 13, bold: true, fill: COLOR.navy2 });
-  s += S.text(W - 68, innerTop + 26, `PostgreSQL ${cat.server.version} database`, { size: 13, bold: true, anchor: 'end', fill: COLOR.navy2 });
+  s += S.text(W - 68, innerTop + 26, `PC: PostgreSQL ${cat.server.version}  ·  online: Neon`, { size: 13, bold: true, anchor: 'end', fill: COLOR.navy2 });
   s += S.arrow([[CX[1], 428], [CX[1], rows[0] - 2]]);
 
   const n = (id) => GROUPS.find((g) => g.id === id).tables.length;
@@ -96,7 +73,7 @@ function architecture() {
     [['wrench', 'Maintenance and complaints', `${n('operations')} tables`, ['repair requests, inspections,', 'complaints, change history']],
      ['contract', 'Tenants and leasing', `${n('leasing')} tables`, ['tenants, applications, leases,', 'amendments, signed contracts']],
      ['receipt', 'Billing and payments', `${n('billing')} tables`, ['rent and utility bills, payments,', 'security deposits']]],
-    [['flask', 'Test database', 'same tables', ['property_mgmt_test: test data', 'only, never the real records']],
+    [['flask', 'Test database', 'same tables', ['property_mgmt_test, on the PC', 'only: test data, never real records']],
      ['shield', 'Rules in the database', `${rules + triggers} rules`, [`${rules} keys and CHECKs, ${triggers} triggers;`, 'e.g. no overlapping leases']],
      ['chart', 'Ready-made views', `${cat.views.length} views`, ['bill balances, occupancy,', 'deposits, expiring leases']]],
   ];
@@ -116,15 +93,16 @@ function architecture() {
   s += S.arrow([[CX[1], rows[2] - 2], [CX[1], rows[1] + RH + 2]], { dash: '5 4' });            // rules check every save
 
   // Files and backups (cylinder)
-  const cyT = bot + 56, cyW = 460, cyH = 112, cx = CX[1], rx = cyW / 2, ry = 18;
+  const cyT = bot + 56, cyW = 560, cyH = 122, cx = CX[1], rx = cyW / 2, ry = 18;
   s += S.arrow([[cx, innerBot + 2], [cx, cyT - ry - 3]], { both: true });
   s += `<path d="M${cx - rx},${cyT} v${cyH} a${rx},${ry} 0 0 0 ${cyW},0 v-${cyH}" fill="${COLOR.ok}" stroke="${COLOR.okFg}" stroke-width="1.6"/>`
     + `<ellipse cx="${cx}" cy="${cyT}" rx="${rx}" ry="${ry}" fill="${COLOR.ok}" stroke="${COLOR.okFg}" stroke-width="1.6"/>`;
   s += S.icon('cloud', cx - rx + 34, cyT + 42, 40, COLOR.okFg);
   s += S.text(cx - rx + 92, cyT + 50, 'File storage and backups', { size: 15.5, bold: true, fill: COLOR.okFg });
-  s += S.text(cx - rx + 92, cyT + 72, 'uploads folder: property photos, signed contracts', { size: 12.5, cls: 'm' });
-  s += S.text(cx - rx + 92, cyT + 91, 'Google Drive: nightly backups, 4 weeks kept', { size: 12.5, cls: 'm' });
-  s += S.text(cx - rx + 92, cyT + 110, 'restore tested (31 seconds)', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 72, 'PC: photos and contracts in the uploads folder; nightly', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 89, 'backups to Google Drive, 4 weeks kept, restore tested (31 s)', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 108, 'Online (Neon): files in the database (file_data);', { size: 12.5, cls: 'm' });
+  s += S.text(cx - rx + 92, cyT + 125, "Neon's restore history plus a weekly dump", { size: 12.5, cls: 'm' });
   return S.doc(W, cyT + cyH + ry + 30, s, 'Haven database architecture');
 }
 

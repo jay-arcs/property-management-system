@@ -14,7 +14,7 @@ function architecture() {
   s += S.text(30, 58, 'What is protected, the three core controls, how risk is managed, and how Haven prevents, detects and recovers.', { size: 14, cls: 'm' });
 
   s += S.band(20, 76, 960, 96, 'Assets protected', { head: COLOR.navy, fill: COLOR.white });
-  const assets = ['Tenant personal data', 'Payments and bills', 'Leases and contracts', 'Accounts and secrets', 'Server and database', 'Backups'];
+  const assets = ['Tenant personal data', 'Payments and bills', 'Leases and contracts', 'Accounts and secrets', 'Site, servers, databases', 'Backups'];
   assets.forEach((a, i) => {
     const x = 34 + i * 157;
     s += S.rect(x, 112, 146, 44, { fill: COLOR.tealSoft, stroke: COLOR.teal });
@@ -43,9 +43,9 @@ function architecture() {
   });
 
   const cols = [
-    ['Prevent', COLOR.info, COLOR.infoFg, ['parameterised SQL, safe rendering', 'CSRF tokens, security headers', 'file type and size checks', 'locked records, no deletes', 'firewall, database on localhost']],
-    ['Detect', COLOR.warn, COLOR.warnFg, ['audit log of every sign-in', 'and change', 'hourly health check', 'backup.log, app log', 'weekly log review']],
-    ['Recover', COLOR.ok, COLOR.okFg, ['daily and weekly backups', 'off-site copy (Google Drive)', 'tested restore: 31.4 s', 'incident response plan', 'disaster recovery plan']],
+    ['Prevent', COLOR.info, COLOR.infoFg, ['parameterised SQL, safe rendering', 'CSRF tokens, security headers', 'file type and size checks', 'locked records, no deletes', 'firewall; SSL to the database']],
+    ['Detect', COLOR.warn, COLOR.warnFg, ['audit log of every sign-in', 'and change', 'health checks, Vercel logs', 'backup.log, app log', 'weekly log review']],
+    ['Recover', COLOR.ok, COLOR.okFg, ['Neon restore history, weekly dump', 'PC backups to Google Drive', 'tested restore (PC): 31.4 s', 'incident response plan', 'disaster recovery plan']],
   ];
   cols.forEach(([t, fill, fg, items], i) => {
     const x = 20 + i * 326;

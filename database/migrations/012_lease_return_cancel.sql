@@ -1,6 +1,3 @@
--- 012: lease return and cancel draft, amendment reject and cancel (P5). Run as postgres with -v ON_ERROR_STOP=1 --single-transaction,
--- on property_mgmt and on property_mgmt_test. No tables are dropped; pms_app keeps its grants.
-
 -- 1. Leases: new final status Cancelled (drafts only) ---------------------------------------
 ALTER TABLE leases ADD COLUMN IF NOT EXISTS cancelled_at        TIMESTAMPTZ;
 ALTER TABLE leases ADD COLUMN IF NOT EXISTS cancelled_by        BIGINT REFERENCES users(user_id);

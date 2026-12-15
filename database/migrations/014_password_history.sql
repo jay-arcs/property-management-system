@@ -1,6 +1,3 @@
--- 014: password history (users cannot reuse their last 5 passwords). Run as postgres with
--- -v ON_ERROR_STOP=1 --single-transaction, on property_mgmt and on property_mgmt_test. No table is changed or dropped.
-
 CREATE TABLE IF NOT EXISTS password_history (
     history_id    BIGSERIAL PRIMARY KEY,
     user_id       BIGINT NOT NULL REFERENCES users(user_id),

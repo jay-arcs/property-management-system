@@ -115,6 +115,7 @@ tbody tr:nth-child(even) td { background: var(--row); }
 figure { margin: 10px 0 14px; text-align: center; break-inside: avoid; }
 figure img { max-width: 100%; max-height: 225mm; }
 .wide { page: wide; }
+figure.wide img { max-height: 165mm; }
 .wide figure img { max-height: 135mm; }
 .wide h3 { margin-top: 0; }
 .wide p { margin: 4px 0 0; }
