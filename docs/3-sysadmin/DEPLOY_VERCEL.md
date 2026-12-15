@@ -84,6 +84,29 @@ node backend/db/create-initial-accounts.js
 ```
 Close the window afterwards. Each person gets an email with a temporary password and the cloud address, then sets a new password and enrolls in two-factor sign-in.
 
+## 4b. Or: copy the records from this PC (instead of section 4)
+
+The professor uses the online address, so the cloud database can get the same records as the main instance:
+users with their passwords and authenticator setup, properties, leases, bills, payments, deposits, history, and
+photos and contracts (loaded into the database from `uploads/`, each checked by SHA-256). Sessions are not copied.
+
+1. Back up the main database first, as usual (`G:\My Drive\PMS-Backups`). The script only reads it, but keep the habit.
+2. In a new PowerShell window in the project folder, give the Neon **owner** connection string (database `property_mgmt`, **pooling off**):
+   ```
+   $env:NEON_OWNER_URL = '<Neon owner connection string>'
+   node scripts/copy-to-cloud.js
+   ```
+   This is a check only. It compares the two databases (marks, tables, columns), checks every file and lists the rows. Nothing is changed.
+3. If the check shows no problem, copy:
+   ```
+   node scripts/copy-to-cloud.js --copy
+   ```
+   Every row of the cloud database is replaced in one transaction. On any error, nothing in the cloud changes. The script refuses if the cloud database already has users, so work done online cannot be wiped by accident (`--copy --overwrite` forces it).
+4. In Vercel, set **`MFA_ENCRYPTION_KEY`** to the value in `.env`, then **Redeploy**. The copied authenticator secrets were encrypted with that key; with a different key, no copied user can finish signing in.
+5. Close the PowerShell window (it holds the owner password).
+
+After the copy the two databases are separate again: changes made online do not appear on this PC, and the other way round. Running the copy again later replaces the online records (with `--overwrite`).
+
 ## 5. Check the daily job
 
 Vercel → project → Settings → **Cron Jobs** → `/api/cron/daily` → **Run**. The log shows the leases expired and notices created. Without the secret, the address answers 401.
