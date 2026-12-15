@@ -767,6 +767,14 @@ Findings, recommendations and the phase plan P1 to P6 were reported to the owner
 
 ---
 
+## New database architecture diagram (2026-12-15)
+**Request:** easier architecture diagrams; for the database, a layout like the owner's example (users on top, the database boundary, table groups, storage), in Haven's colours with icons and short descriptions. The owner compared three versions and chose the layered one.
+**Changed:** `docs/tools/diagrams-db.js` now draws the layered design as `db-architecture.svg` (users and their two steps; PostgreSQL boundary with sign-in and sessions, access control, notices and audit log; `property_mgmt` as a grid of the 6 table groups plus rules, views and the test database, linked by the main foreign keys; file storage and backups). Counts come from `catalog.json`. `db-architecture.png` re-exported from it. The billing ERD layout now includes `deposit_transactions` (all database diagrams regenerated). DATABASE.md section 2 and `DB_ARCHITECTURE_EXPLAINED.md` rewritten to follow the new diagram; DATABASE.pdf rebuilt. The two comparison files (`db-architecture-simple.svg`, `db-architecture-layered.svg`) removed.
+**Waiting for the owner:** the system architecture. `docs/tools/diagrams-simple.js` still draws the comparison `system-architecture-simple.svg`; SYSADMIN.md still uses the current `system-architecture.svg`.
+**Commit:** (by the owner) | **Pushed:** by the owner
+
+---
+
 ## Online copy on Vercel (2026-12-15)
 **Request:** deploy the system online on Vercel. Owner chose: Vercel (not Render or Railway), with photos and contracts kept in Postgres.
 **Problem:** Vercel runs short-lived serverless functions. The server needed a `.env` file, a port, local HTTPS certificates and an `uploads/` folder, ran an hourly `setInterval` job, and accepted 5 and 10 MB uploads. Vercel has none of these and refuses bodies over 4.5 MB.

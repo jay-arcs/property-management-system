@@ -51,9 +51,41 @@ Haven keeps the records of a rental business with several properties:
 
 ![Database architecture](diagrams/db-architecture.svg)
 
-Read the figure from top to bottom: who connects, the checks every request passes, and where the data is kept.
+Read the figure from top to bottom: who uses the data, the checks on the way in, the tables inside the database, and where files and backups are kept.
 
-**Who connects.** Four kinds of program connect to the database server, each with its own login:
+**1. Users (top).** Three kinds of user reach the data through the Haven website:
+
+- **Public users** (tenants and applicants) register online and sign in with a password and a 6-digit authenticator code (MFA).
+- **Staff users** (Administrator, Property Owner, Property Manager, Leasing Officer, Maintenance Staff) work in role dashboards. Every request goes to the Haven API (Node.js), which sends parameterised SQL (`$1`, `$2`…) through the `pms_app` login, so SQL injection is not possible.
+- **The Accountant** uses the Reports page (collections, overdue bills, payments and security deposits) and exports it as CSV or prints it.
+
+**2. Checks on the way in (inside the PostgreSQL boundary).** The security data the website relies on is kept in the database itself:
+
+- **Sign-in and sessions:** `users` (bcrypt password hashes), `mfa_recovery_codes`, `password_history` and `session` (signed-in sessions are stored in the database, not in memory).
+- **Access control:** the role of every request is checked against `roles`, and staff see only the properties they are assigned to (`property_staff`). PostgreSQL also checks the login itself: its password (SCRAM-SHA-256) and what it may do on each table (`database/roles.sql`).
+- **Notices and audit log:** `audit_logs` records who did what and when, and a trigger stops anyone from changing or deleting it; `notices` and `notice_recipients` hold announcements.
+
+Each database also carries a marker (`PMS_INSTANCE=main` or `test`) that the website checks at start-up, so the test server can never open the real data.
+
+**3. The database `property_mgmt` (the grid).** 32 tables in six groups, plus 7 views. The arrows are the main links (foreign keys) between the groups: users become tenants, units are leased, leases are billed, and maintenance requests and complaints refer to units and tenants (section 4 has the full ERDs).
+
+| Box | What it holds |
+|---|---|
+| Accounts and security | Users, roles, MFA codes, password history, sessions, registrations, settings, audit log |
+| Properties and units | Properties, buildings, units, assigned staff, photos |
+| Tenants and leasing | Tenants, rental applications, leases, amendments, signed contracts |
+| Billing and payments | Rent and utility bills, payments and how they are split, security deposits |
+| Maintenance and complaints | Repair requests, assignments, notes, inspections, complaints, change history |
+| Notices | Notices and who has read them |
+| Rules in the database | Keys, CHECK rules, the exclusion rule and triggers, checked before every save (section 3). If one fails, the whole transaction is undone, so the rules hold even if the website has a bug. |
+| Ready-made views | Summaries such as bill balances, unit occupancy, deposit balances and expiring leases |
+| Test database | `property_mgmt_test`: the same structure with test data only, used by the automated tests |
+
+A change made of several steps runs in one transaction (saved completely or not at all), and indexes let PostgreSQL find rows without reading whole tables.
+
+**4. File storage and backups (bottom).** Property photos and signed contracts are files in the `uploads` folder; the database keeps each file's SHA-256 checksum, checked on every download. Every change is first written to the write-ahead log (WAL), so a crash loses no saved change. Backups run every night (full on Sunday, incremental on other nights) to Google Drive, 4 weeks are kept, and a full restore has been tested (section 9).
+
+**Logins.** Each program that connects has its own login with only the rights it needs:
 
 | Login | Used by | What it may do |
 |---|---|---|
@@ -63,13 +95,6 @@ Read the figure from top to bottom: who connects, the checks every request passe
 | `pms_app` on `property_mgmt_test` | The automated tests | Same rights, but on the separate test database, so tests never touch real records. |
 
 Passwords for these logins are kept outside the project (`.env`, which is not in Git, and the owner's `pgpass.conf`).
-
-**The four layers inside the server.**
-
-1. **Security check.** PostgreSQL checks the login and its password (stored as SCRAM-SHA-256, never as plain text), then checks what that login may do on each table. Each database also carries a marker (`PMS_INSTANCE=main` or `test`) that the website checks at start-up, so the test server can never open the real data.
-2. **Running the request.** The website always sends values as parameters (`$1`, `$2`…), never joined into the SQL text, so SQL injection is not possible. The planner uses indexes to find rows without reading the whole table. A change made of several steps runs in one transaction: it is saved completely or not at all.
-3. **Rule check before saving.** Keys, CHECK rules, the exclusion rule and triggers are checked before any change is saved. If a rule fails, the whole transaction is undone. These rules hold even if the website has a bug. Section 3 lists them in plain words.
-4. **Where the data is kept.** `property_mgmt` holds the 32 tables and 7 views in six groups (section 4); `property_mgmt_test` has the same structure. Every change is first written to the write-ahead log (WAL), so a crash loses no saved change, and incremental backups are possible (section 9).
 
 **The three levels of the database (ANSI/SPARC).**
 

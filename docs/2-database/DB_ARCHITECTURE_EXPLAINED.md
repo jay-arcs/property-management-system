@@ -2,117 +2,155 @@
 
 ![Haven database architecture](diagrams/db-architecture.svg)
 
-Haven's database is **PostgreSQL 18**. Read the diagram **from top to bottom**:
+Haven's database is **PostgreSQL 18**. Read the diagram **from top to bottom**, in four parts:
 
-1. **Who connects** (the four boxes at the top)
-2. **The checks every request passes** (layers 1 to 3 inside the dashed box)
-3. **Where the data is kept** (layer 4, and the backups at the bottom)
+1. **The users** (the three columns at the top)
+2. **The checks on the way in** (the light-teal row, inside the dashed PostgreSQL box)
+3. **The database and its tables** (the grid of boxes)
+4. **File storage and backups** (the green cylinder at the bottom)
 
 ---
 
-## 1. Who connects (top row)
+## 1. The users (top)
 
-Four programs talk to the database. Each one has **its own login** with only the rights it needs.
+Three kinds of people use the data. Each column shows **what they do first**, then **what happens next**.
 
-| Box | Who | Login | What it may do |
+| Column | Who | Step 1 | Step 2 |
 |---|---|---|---|
-| Haven website | The 7 roles, using the browser | `pms_app` | Read, add and update data. It **cannot** create or remove tables. |
-| Database administrator | You (the owner) | `postgres` | Everything. Used only for setup and changes to the tables. |
-| Backup scripts | Run by themselves every night at 20:00 | `pms_backup` | Take backups only. It cannot even read the tables. |
-| Automated tests | Programs that check the system works | `pms_app` | Same as the website, but only on the separate **test** database. |
+| **Public users** | Tenants and people applying to register | **Registration and sign-in:** register online, then sign in with a password | **Authenticator code (MFA):** a 6-digit code from a phone app, at every sign-in |
+| **Staff users** | Administrator, Property Owner, Property Manager, Leasing Officer, Maintenance Staff | **Role dashboards:** each role sees only its own menus and records | **Haven API (Node.js):** the server sends the request to the database through one limited login, `pms_app` |
+| **Accountant** | The person who handles billing | **Reports page:** collections, overdue bills, payments and security deposits | **CSV export and print:** downloads for the chosen period |
 
-> **Key idea:** this is the *least privilege* rule. Every login gets only the rights it needs, so a mistake or an attack through the website can't destroy the tables.
+The two-way arrow between the **Haven API** and **CSV export** shows that the reports are built from the same database the API uses.
+
+> **Key idea:** nobody talks to the database directly. Every request goes through the Haven website, and the website uses **one login with limited rights** (`pms_app`).
 
 ---
 
-## 2. Inside the database server (the dashed box)
+## 2. The checks on the way in (light-teal row)
 
-Every request passes through these layers, in order.
+Everything inside the **dashed box** is PostgreSQL. Before a request reaches the tables, three things are checked. The information these checks need is kept **in the database itself**.
 
-### Layer 1: Security check (who is allowed in)
-- **Password check:** every login needs its own password. PostgreSQL stores it scrambled (SCRAM-SHA-256), never as plain text.
-- **Permissions:** PostgreSQL checks what the login may do on each table (`GRANT` / `REVOKE` in `database/roles.sql`).
-- **Right database:** each database has a marker (`PMS_INSTANCE=main` or `test`). The test server checks it at start-up, so it can never open the real data by mistake.
-
-### Layer 2: Running the request
-- **Read the SQL safely:** the website sends values separately from the SQL (`$1`, `$2`). Because of this, **SQL injection is not possible**.
-- **Find the data fast:** indexes work like the index at the back of a book. The database jumps straight to the right rows instead of reading the whole table.
-- **All or nothing (transactions):** a change with several steps is saved completely, or not at all. *Example:* when a payment is recorded and split across bills, either everything is saved or nothing is.
-
-### Layer 3: Rule check before saving
-The database checks its own rules before it saves anything, **so the rules still hold even if the website has a bug**.
-
-| Rule type | What it does | Example in Haven |
+| Box | What it checks | Tables it uses |
 |---|---|---|
-| **114 keys** | No duplicate rows, and every link points to a record that exists | A lease must point to a real unit and a real tenant |
-| **73 CHECK rules** | Values must make sense | Amounts above 0; end date after start date |
-| **23 triggers** | Small programs that run automatically when data changes | The audit log can never be changed or deleted; a payment can't pay more than the bill |
-| **1 exclusion rule** | Blocks overlapping records | Two leases on the same unit can't overlap in dates |
+| **Sign-in and sessions** | Is the password right (stored scrambled with bcrypt, never as plain text)? Is the 6-digit code right? Is the person still signed in? | `users`, `mfa_recovery_codes`, `password_history`, `session` |
+| **Access control** | Is this role allowed to do this? Is this staff member assigned to this property? PostgreSQL also checks the `pms_app` login's own password and rights. | `roles`, `property_staff`, and the rights in `database/roles.sql` |
+| **Notices and audit log** | Writes down **who did what and when**. The log can never be changed or deleted, not even by the website. | `audit_logs`, `notices`, `notice_recipients` |
 
-If any rule fails, the whole change is cancelled.
-
-### Layer 4: Where the data is kept
-- **property_mgmt:** the real data, **32 tables and 7 views** in 6 groups (accounts, properties, leasing, billing, operations, notices).
-- **property_mgmt_test:** the same tables, used only by the automated tests, so tests never touch real records.
-- **Change log (WAL, write-ahead log):** every change is written here *first*. If the computer crashes, PostgreSQL replays this log, so no saved change is lost.
+There is also a safety marker on each database (`PMS_INSTANCE=main` or `test`). The test server checks it when it starts, so it **can never open the real data** by mistake.
 
 ---
 
-## 3. Backups (bottom box)
-- A **full** backup every Sunday, and on the other nights only **what changed** (incremental), so the nightly backups stay small.
-- Kept in a Google Drive folder, so a copy lives off the computer. 4 weeks are kept.
-- A real **restore test** was done, which proves the backups actually work.
+## 3. The database and its tables (the grid)
+
+The big box is the real database, **`property_mgmt`**: **32 tables in 6 groups, plus 7 views**. The arrows show how the groups are **linked** (foreign keys).
+
+### The six groups of tables (top two rows)
+
+| Box | Tables | What it holds |
+|---|---|---|
+| **Accounts and security** | 8 | Users, roles, MFA codes, password history, sessions, registrations, settings, audit log |
+| **Properties and units** | 5 | Properties, buildings, units, the staff assigned to them, photos |
+| **Notices** | 2 | Announcements, and who has read them |
+| **Tenants and leasing** | 5 | Tenants, rental applications, leases, lease changes (amendments), signed contracts |
+| **Billing and payments** | 5 | Rent and utility bills, payments and how each one is split over bills, security deposits |
+| **Maintenance and complaints** | 7 | Repair requests, who is assigned, notes, inspections, complaints and replies, change history |
+
+**How to read the arrows:**
+- **Accounts → Tenants and leasing:** every tenant is a user account.
+- **Properties and units → Tenants and leasing:** a lease is always for one unit.
+- **Tenants and leasing ↔ Billing and payments:** bills, payments and deposits always belong to a lease.
+- **Tenants and leasing ↔ Maintenance and complaints:** requests and complaints refer to a unit and a tenant.
+- **Accounts ↔ Notices** and **Accounts ↔ Properties:** notices go to users; owners and staff are users linked to properties.
+
+### The bottom row
+
+| Box | What it is |
+|---|---|
+| **Rules in the database (210 rules)** | Checks that run **before anything is saved**: 114 keys, 73 CHECK rules and 23 triggers. If one fails, the whole change is cancelled. Because the rules live in the database, **they still hold even if the website has a bug.** The dotted arrow shows they guard every save. |
+| **Ready-made views (7 views)** | Saved queries that give summaries, for example bill balances, unit occupancy, deposit balances and leases about to expire. |
+| **Test database** | `property_mgmt_test`: exactly the same tables, but only test data. The automated tests use it, so they never touch real records. |
+
+**Examples of rules:**
+
+| Rule type | Example in Haven |
+|---|---|
+| Keys | A lease must point to a real unit and a real tenant; no duplicate rows |
+| CHECK rules | Amounts must be above 0; a lease's end date must be after its start date |
+| Triggers | The audit log can never be changed; a payment can't pay more than the bill; a deposit can't be refunded twice |
+| Exclusion rule | Two active leases on the same unit can't overlap in dates |
+
+Two more things happen inside the database on every request:
+- **All or nothing (transactions):** a change with several steps is saved completely, or not at all. *Example:* when a payment is split across three bills, either all three are updated or none are.
+- **Indexes:** like the index at the back of a book, they let the database jump straight to the right rows instead of reading the whole table.
 
 ---
 
-## 4. One example from start to finish (good for the presentation)
+## 4. File storage and backups (green cylinder)
+
+- **Uploads folder:** property photos and signed contracts are stored as files. The database keeps each file's **SHA-256 checksum** (a fingerprint), so a changed file is detected on download.
+- **Change log first (WAL):** every change is written to the write-ahead log *before* it is saved. If the computer crashes, PostgreSQL replays this log, so no saved change is lost.
+- **Nightly backups to Google Drive:** a full backup every Sunday, and only the changes on the other nights. 4 weeks are kept.
+- **Restore tested:** a real restore was done, and it took **31 seconds**. This proves the backups actually work.
+
+---
+
+## 5. One example from start to finish (good for the presentation)
 
 **"A tenant opens their bills page."**
 
-1. **Who connects:** the tenant clicks *My Bills*. The Haven website connects as `pms_app`.
-2. **Layer 1:** PostgreSQL checks the password and confirms that `pms_app` may read the bills tables.
-3. **Layer 2:** the query arrives with the tenant's ID as `$1` (safe from SQL injection). An index finds the rows quickly.
-4. **Layer 4:** the rows are read from `property_mgmt` and sent back. The tenant sees only their own bills.
+1. **Users:** the tenant signs in with their password and the 6-digit code (public users column).
+2. **Sign-in and sessions:** the password and code are checked, and the session is saved in the `session` table.
+3. **Access control:** the role is *Tenant*, so only their own lease's bills may be read. The website asks the database through `pms_app`, with the tenant's ID sent separately as `$1` (safe from SQL injection).
+4. **The grid:** the rows come from **Billing and payments**, using the view for bill balances. An index finds them quickly.
 
-**"An accountant records a payment."** This follows the same path, plus:
-- **Layer 2:** the payment and its split across bills run in **one transaction**.
-- **Layer 3:** the rules check that the amount is above 0 and that it doesn't overpay the bill.
-- **Layer 4:** the change is written to the WAL first, so it survives even a power cut.
+**"An accountant records a security deposit."** This follows the same path, plus:
+- **Access control:** only the Accountant role may record money, and only for properties they are assigned to.
+- **Rules in the database:** a trigger checks that the amount is above 0 and is not more than the lease's deposit.
+- **Notices and audit log:** the action is written to the audit log.
+- **Reports page:** the deposit now shows in the accountant's report and CSV export.
+- **Backups:** the change goes to the WAL first, and into that night's backup.
 
 ---
 
-## 5. Short script for presenting (about 1 minute)
+## 6. Short script for presenting (about 1 minute)
 
 > "This is the database architecture of Haven. We use PostgreSQL 18. Read it from top to bottom.
 >
-> At the top are the four programs that connect: our website, the database administrator, the backup scripts and the automated tests. Each one has its own login with only the rights it needs. For example, the website can read and update data, but it can't delete tables.
+> At the top are our three kinds of users. Public users, the tenants, register and sign in with a password and an authenticator code. Staff users work in dashboards for their role. The accountant uses the reports page and can export it. Nobody talks to the database directly: everything goes through our server, using one login with limited rights.
 >
-> Every request then passes three layers. First, a **security check**: the password and the permissions. Second, **running the request**: values are sent separately, so SQL injection is impossible; indexes make searches fast; and transactions make every change all-or-nothing. Third, a **rule check before saving**: 73 CHECK rules, 23 triggers and an exclusion rule. For example, two leases on the same unit can't overlap, and the audit log can never be edited. These rules work even if the website has a bug.
+> Inside PostgreSQL, the dashed box, every request first passes three checks: sign-in and sessions, access control by role and property, and the audit log, which records who did what and can never be changed.
 >
-> Finally, the data is stored in 32 tables. Every change goes to a write-ahead log first, so a crash loses nothing. We take a full backup every week and smaller backups every night, and we have tested that a restore works."
+> The data itself is in the database `property_mgmt`: 32 tables in six groups, accounts, properties, leasing, billing, maintenance and notices, linked to each other. Before anything is saved, 210 rules in the database are checked, for example two leases on the same unit can't overlap. These rules work even if the website has a bug. We also have seven ready-made views for reports, and a separate test database.
+>
+> At the bottom, photos and contracts are kept as files, every change goes to a write-ahead log first, and we back up to Google Drive every night. We tested a full restore, and it took 31 seconds."
 
 ---
 
-## 6. If your professor asks about the textbook DBMS components
+## 7. If your professor asks about the textbook DBMS components
 
 | Textbook component | Where it is in this diagram |
 |---|---|
-| Authorization Control | Layer 1 (password check, permissions) |
-| Data Dictionary Manager | PostgreSQL's system catalog, plus the database marker in layer 1 |
-| DDL Compiler | Database administrator → `CREATE` / `ALTER TABLE` |
-| Query Processor, DML Compiler, Query Optimizer | Layer 2 (read the SQL, find the data fast) |
-| Transaction Manager, Scheduler | Layer 2 (all or nothing, plus row locks) |
-| Integrity Checker | Layer 3 |
-| Buffer Manager, Recovery Manager | Layer 4 (data files cached in memory, WAL) and the backups |
-| Data Files + Data Dictionary | Layer 4 (`property_mgmt`) |
+| Authorization Control | Sign-in and sessions, and Access control (teal row); PostgreSQL's login and table rights |
+| Data Dictionary Manager | PostgreSQL's system catalog (the description of all 32 tables), plus the database marker |
+| DDL Compiler | The database administrator (`postgres` login) running `CREATE` / `ALTER TABLE` in the migrations |
+| Query Processor, DML Compiler, Query Optimizer | The Haven API's parameterised SQL, planned by PostgreSQL using the indexes |
+| Transaction Manager, Scheduler | All-or-nothing transactions and row locks, for example when recording a payment |
+| Integrity Checker | Rules in the database (keys, CHECK rules, triggers, exclusion rule) |
+| Buffer Manager, Recovery Manager | Data cached in memory, the WAL, and the backups (green cylinder) |
+| Data Files + Data Dictionary | The `property_mgmt` box and its 32 tables |
 
 ---
 
-## 7. Words to know
+## 8. Words to know
 
 | Term | Meaning |
 |---|---|
 | DBMS | The software that manages the database (here, PostgreSQL). |
+| MFA | Multi-factor authentication: a password plus a 6-digit code from a phone app. |
+| Session | A record that you are signed in, so you don't have to sign in on every page. |
+| Foreign key | A link from one table to another, for example a bill points to its lease. |
+| View | A saved query that works like a ready-made table of results. |
 | Index | Like a book's index: it finds rows fast without reading the whole table. |
 | Trigger | A rule that runs automatically when a row is added, changed or deleted. |
 | Transaction | A group of steps that succeed together or fail together. |
