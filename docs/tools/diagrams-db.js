@@ -17,75 +17,62 @@ const count = (type) => cat.tables.reduce((n, t) => n + t.constraints.filter((k)
 const triggers = cat.tables.reduce((n, t) => n + t.triggers.length, 0);
 
 // ---------- 1. Database architecture ----------
+// Kept simple on purpose: who connects, the three checks every request passes, and where the data is kept.
 function architecture() {
   const W = 1240, x0 = 30, iw = W - 60;
   let s = S.text(x0, 36, 'Haven database architecture (PostgreSQL ' + cat.server.version + ')', { size: 20, bold: true });
-  s += S.text(x0, 58, 'Who connects, through which checks a request passes, and where the data and its backups are kept.', { size: 13, cls: 'm' });
+  s += S.text(x0, 58, 'Read from top to bottom: who connects, the checks every request passes, and where the data is kept.', { size: 13, cls: 'm' });
 
-  // Clients
-  const cy = 80, cw = 280, gap = (iw - 4 * cw) / 3;
+  // Who connects
+  const cy = 80, ch = 84, cw = 280, gap = (iw - 4 * cw) / 3;
   const clients = [
-    ['server', 'Haven web server', ['Node.js / Express (port 3000)', 'login: pms_app', 'read, add, update; almost no delete']],
-    ['user', 'Database administrator', ['psql, by the owner only', 'login: postgres (superuser)', 'migrations, setup, restore']],
-    ['clock', 'Backup scripts', ['Task Scheduler, daily 20:00', 'pms_backup: physical backups', 'pms_app: pg_dump of property_mgmt']],
-    ['gear', 'Automated tests', ['test server (port 3100)', 'login: pms_app', 'only property_mgmt_test']],
+    ['users', 'Haven website', ['used by the 7 roles in the browser', 'login: pms_app (limited)']],
+    ['user', 'Database administrator', ['builds and changes the tables', 'login: postgres (full control)']],
+    ['clock', 'Backup scripts', ['run every night at 20:00', 'login: pms_backup (backups only)']],
+    ['gear', 'Automated tests', ['check that the system works', 'use the separate test database']],
   ];
-  clients.forEach(([ic, t, sub], i) => { s += S.card(x0 + i * (cw + gap), cy, cw, 96, { title: t, sub, ic }); });
-  // Server frame (drawn last-known height after the layers are placed)
-  const fy = 232;
-  clients.forEach((c, i) => {
-    const ax = x0 + i * (cw + gap) + cw / 2;
-    s += S.arrow([[ax, cy + 96], [ax, fy - 2]], { label: i === 2 ? 'TCP, replication protocol' : 'TCP, SCRAM-SHA-256', at: [ax, cy + 116] });
-  });
-  let inner = S.icon('db', x0 + 4, fy + 10, 30, COLOR.navy) + S.text(x0 + 42, fy + 31, 'PostgreSQL 18 server   ·   Windows service postgresql-x64-18   ·   localhost:5432', { size: 14.5, bold: true });
+  clients.forEach(([ic, t, sub], i) => { s += S.card(x0 + i * (cw + gap), cy, cw, ch, { title: t, sub, ic }); });
+  const fy = 200;
+  clients.forEach((c, i) => { const ax = x0 + i * (cw + gap) + cw / 2; s += S.arrow([[ax, cy + ch], [ax, fy - 2]]); });
+  let inner = S.icon('db', x0 + 4, fy + 10, 30, COLOR.navy) + S.text(x0 + 42, fy + 31, 'PostgreSQL ' + cat.server.version.split('.')[0] + ' database server', { size: 15, bold: true });
 
-  // Layers, stacked with a cursor
+  // Layers, stacked with a cursor; every layer has three cards
   let y = fy + 50;
-  const L = (h, title, items, head) => {
+  const L = (title, items, head) => {
+    const h = 116;
     let r = S.band(x0 + 10, y, iw - 20, h, title, { head });
     const n = items.length, w = (iw - 40 - (n - 1) * 14) / n;
-    items.forEach(([t, sub], i) => { r += S.card(x0 + 20 + i * (w + 14), y + 34, w, h - 44, { title: t, sub, size: 12 }); });
+    items.forEach(([t, sub], i) => { r += S.card(x0 + 20 + i * (w + 14), y + 34, w, h - 44, { title: t, sub, size: 12.5 }); });
     y += h + 12;
     return r;
   };
-  inner += L(112, '1  Access control: who may connect, and what each login may do', [
-    ['pg_hba.conf', ['which hosts and logins may connect', 'passwords stored and checked as scram-sha-256']],
-    ['Logins and privileges', ['pms_app: SELECT/INSERT/UPDATE; DELETE only', 'on 4 tables; no DDL; audit log add-only']],
-    ['Instance marker', ['database comment PMS_INSTANCE=main/test,', 'settable only by postgres; checked at start']],
+  inner += L('1  Security check: who is allowed in, and what they may do', [
+    ['Password check', ['every login needs its own password', '(stored scrambled, never as plain text)']],
+    ['Permissions', ['the website may read, add and update data,', 'but may not create or remove tables']],
+    ['Right database', ['a marker on each database stops the', 'test server from opening the real data']],
   ], COLOR.navy2);
-  inner += L(112, '2  Query processing and transactions', [
-    ['Parser and planner', ['parameterised SQL from the server', '($1, $2 ...): no SQL injection']],
-    ['Executor', ['uses indexes: primary, unique,', 'partial and expression indexes']],
-    ['Transaction manager (MVCC)', ['BEGIN ... COMMIT, row locks FOR UPDATE,', 'all-or-nothing changes (ACID)']],
+  inner += L('2  Running the request', [
+    ['Read the SQL safely', ['values are sent apart from the SQL ($1, $2),', 'so SQL injection is not possible']],
+    ['Find the data fast', ['indexes work like the index of a book:', 'no need to read the whole table']],
+    ['All or nothing', ['a change is saved completely or not at all', '(transactions: BEGIN ... COMMIT)']],
   ], COLOR.navy3);
-  inner += L(112, '3  Integrity rules inside the database (they hold even if the application has a bug)', [
-    [`${count('PRIMARY KEY') + count('FOREIGN KEY') + count('UNIQUE')} keys`, [`${count('PRIMARY KEY')} primary, ${count('FOREIGN KEY')} foreign, ${count('UNIQUE')} unique`, 'plus unique indexes (email, cover photo ...)']],
-    [`${count('CHECK')} CHECK rules`, ['allowed values, amounts > 0, dates in order,', 'status and its dates always agree']],
-    ['1 exclusion rule', ['no two Active leases on the same unit', 'for overlapping dates (btree_gist)']],
-    [`${triggers} triggers`, ['locks, add-only records, workflows,', 'renewal and age checks']],
+  inner += L('3  Rule check before saving (works even if the website has a bug)', [
+    [`${count('PRIMARY KEY') + count('FOREIGN KEY') + count('UNIQUE')} keys`, ['no duplicate rows, and every link', 'points to a record that exists']],
+    [`${count('CHECK')} CHECK rules`, ['e.g. amounts above 0,', 'end date after start date']],
+    [`${triggers} triggers + 1 exclusion rule`, ['e.g. leases on one unit cannot overlap;', 'the audit log can never be changed']],
   ], COLOR.teal);
-  // Databases
-  inner += S.band(x0 + 10, y, iw - 20, 150, '4  Databases (same structure, separate data)', { head: COLOR.teal2 });
-  inner += S.rect(x0 + 20, y + 34, 760, 106, { fill: COLOR.tealSoft, stroke: COLOR.teal }) + S.icon('db', x0 + 30, y + 44, 32);
-  inner += S.text(x0 + 72, y + 58, 'property_mgmt  (main, real data)', { size: 14, bold: true });
-  inner += S.text(x0 + 72, y + 76, `${cat.tables.length} tables in 6 groups, ${cat.views.length} views, ${cat.functions.length} functions:`, { size: 12, cls: 'm' });
-  GROUPS.forEach((g, i) => {
-    const gx = x0 + 72 + (i % 2) * 340, gy = y + 96 + Math.floor(i / 2) * 17;
-    inner += S.text(gx, gy, '• ' + g.title + ` (${g.tables.length})`, { size: 11.5 });
-  });
-  inner += S.card(x0 + 796, y + 34, iw - 836, 106, { title: 'property_mgmt_test', sub: ['copy of the structure for the', 'automated tests; never holds', 'real data'], ic: 'db' });
-  y += 162;
-  inner += L(112, '5  Storage on disk (C:\\Program Files\\PostgreSQL\\18\\data)', [
-    ['Data files and indexes', ['base/: one file per table and index;', 'shared buffers cache them in memory']],
-    ['Write-ahead log (WAL)', ['pg_wal/: every change is written here', 'first, so a crash loses no commit']],
-    ['WAL summaries', ['summarize_wal = on: records changed', 'blocks for incremental backups']],
+  inner += L('4  Where the data is kept', [
+    ['property_mgmt (real data)', [`${cat.tables.length} tables and ${cat.views.length} views in 6 groups:`, 'accounts, properties, leasing, billing ...']],
+    ['property_mgmt_test', ['same tables, used only by the', 'automated tests; never real data']],
+    ['Change log (WAL)', ['every change is written here first,', 'so a crash loses no saved change']],
   ], COLOR.navy2);
   const fh = y - fy;
   s += S.rect(x0 - 10, fy, iw + 20, fh, { fill: '#fff', stroke: COLOR.navy, dash: '7 5', sw: 1.6, rx: 12 }) + inner;
+
   // Backups
-  const by = fy + fh + 50;
-  s += S.arrow([[W / 2, fy + fh - 12], [W / 2, by]], { label: 'pg_basebackup (full / incremental)  ·  pg_dump', at: [W / 2, fy + fh + 22], color: COLOR.teal, marker: 'arrT' });
-  s += S.card(x0 + 250, by, iw - 500, 74, { title: 'Backups: G:\\My Drive\\PMS-Backups\\scheduled', sub: ['weekly full + daily incremental, checksums, 4 weeks kept;', 'synced off this PC by Google Drive; restore tested by the drill'], ic: 'cloud', fill: COLOR.ok, stroke: COLOR.okFg });
+  const by = fy + fh + 40;
+  s += S.arrow([[W / 2, fy + fh - 12], [W / 2, by]], { color: COLOR.teal, marker: 'arrT' });
+  s += S.card(x0 + 250, by, iw - 500, 74, { title: 'Backups (Google Drive folder)', sub: ['full copy every Sunday, only the changes on other nights;', '4 weeks kept, and a full restore has been tested'], ic: 'cloud', fill: COLOR.ok, stroke: COLOR.okFg });
   return S.doc(W, by + 94, s, 'Haven database architecture');
 }
 

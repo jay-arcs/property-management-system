@@ -20,7 +20,8 @@ if (!process.argv[2] || !fs.existsSync(input)) {
   console.error('Usage: node docs/tools/build-pdf.js <file.md>');
   process.exit(2);
 }
-const browser = BROWSERS.find((b) => fs.existsSync(b));
+// PDF_BROWSER may name another Chrome/Chromium (for example on Linux); the Windows paths are tried otherwise.
+const browser = [process.env.PDF_BROWSER, ...BROWSERS].find((b) => b && fs.existsSync(b));
 if (!browser) { console.error('Microsoft Edge or Google Chrome was not found.'); process.exit(2); }
 
 // Front matter: simple "key: value" lines between --- markers.
@@ -68,7 +69,8 @@ const body = marked.parse(src)
   .replace(/<table>(\s*<thead>\s*<tr>\s*<th>Method<\/th>)/g, '<table class="api">$1')
   .replace(/<td>((?:BR|R|A|ACT)-\d+)<\/td>/g, '<td class="nw">$1</td>');
 
-const blanks = ['Prepared by', 'Student number', 'Course and section', 'Instructor', 'Date submitted']
+// "blanks: no" in the front matter leaves the fill-in lines off the cover.
+const blanks = meta.blanks === 'no' ? '' : ['Prepared by', 'Student number', 'Course and section', 'Instructor', 'Date submitted']
   .map((b) => `<tr><th>${b}</th><td></td></tr>`).join('');
 const contents = toc.map((t) => `<li class="toc-${t.depth}"><a href="#${t.id}">${t.html}</a></li>`).join('\n');
 
@@ -144,7 +146,7 @@ h4 + p { margin-top: 0; }
   <p class="subject">${esc(meta.subject || '')}</p>
   <h1>${esc(meta.title || '')}</h1>
   <p class="subtitle">${esc(meta.subtitle || '')}</p>
-</div><table>${blanks}</table></section>
+</div>${blanks ? `<table>${blanks}</table>` : ''}</section>
 <nav class="toc"><h2 id="contents">Contents</h2><ol>${contents}</ol></nav>
 ${body}
 </body></html>`;
@@ -157,6 +159,7 @@ fs.writeFileSync(printPage, html);
 try {
   const r = spawnSync(browser, [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-pdf-header-footer', '--allow-file-access-from-files',
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
     `--user-data-dir=${profile}`, `--print-to-pdf=${output}`, new URL('file:///' + printPage.replace(/\\/g, '/')).href,
   ], { stdio: 'ignore', timeout: 120000 });
   if (r.error) throw r.error;

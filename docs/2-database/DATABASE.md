@@ -2,6 +2,7 @@
 title: Haven Property Rental and Management System
 subtitle: Database Documentation
 subject: Database
+blanks: no
 ---
 
 # Haven: Database Documentation
@@ -51,33 +52,32 @@ Haven keeps the records of a rental business with several properties:
 
 ![Database architecture](diagrams/db-architecture.svg)
 
-The figure shows how the parts of the database work together, from the programs that connect at the top to the files on disk at the bottom.
+Read the figure from top to bottom: who connects, the checks every request passes, and where the data is kept.
 
-**Clients.** Four kinds of program connect to the database server, each with its own login:
+**Who connects.** Four kinds of program connect to the database server, each with its own login:
 
 | Login | Used by | What it may do |
 |---|---|---|
-| `pms_app` | The Haven web server | Read and add rows; change rows only where the business rules allow; delete rows in 4 tables only (`session`, `notice_recipients`, `property_staff`, `mfa_recovery_codes`). It cannot create or drop tables. |
-| `pms_backup` | The backup scripts | Take backups only (REPLICATION). It cannot read or change any table. |
-| `postgres` | The database administrator | Full control. Used only for setup, migrations and restores, never by the web server. |
+| `pms_app` | The Haven website (all 7 roles) | Read and add rows; change rows only where the business rules allow; delete rows in 4 tables only (`session`, `notice_recipients`, `property_staff`, `mfa_recovery_codes`). It cannot create or drop tables. |
+| `postgres` | The database administrator | Full control. Used only for setup, migrations and restores, never by the website. |
+| `pms_backup` | The backup scripts | Take backups only. It cannot read or change any table. |
 | `pms_app` on `property_mgmt_test` | The automated tests | Same rights, but on the separate test database, so tests never touch real records. |
 
 Passwords for these logins are kept outside the project (`.env`, which is not in Git, and the owner's `pgpass.conf`).
 
-**Server layers.**
+**The four layers inside the server.**
 
-1. **Access control.** PostgreSQL checks the login, its password (stored and checked as SCRAM-SHA-256) and its privileges on each table before any query runs.
-2. **Query processing.** Each SQL statement is parsed, planned (using the indexes listed in the data dictionary) and run. The web server always sends values as parameters (`$1`, `$2`…), never as text joined into the SQL, so SQL injection is not possible.
-3. **Integrity rules.** Before a change is saved, PostgreSQL checks the primary keys, foreign keys, unique and CHECK constraints, the exclusion constraint and the triggers. If any rule fails, the whole transaction is undone. Section 3 lists these rules in plain words.
-4. **Databases.** `property_mgmt` holds the 31 tables and 6 views in six groups (section 4). `property_mgmt_test` has the same structure. Each database carries a marker comment (`PMS_INSTANCE=main` or `PMS_INSTANCE=test`) that the web server checks at start-up, so the test server can never open the real database by mistake.
-5. **Storage.** Table and index files, and the write-ahead log (WAL), which records every change before it is written to the table files. The WAL makes the database crash-safe and makes incremental backups possible (section 9).
+1. **Security check.** PostgreSQL checks the login and its password (stored as SCRAM-SHA-256, never as plain text), then checks what that login may do on each table. Each database also carries a marker (`PMS_INSTANCE=main` or `test`) that the website checks at start-up, so the test server can never open the real data.
+2. **Running the request.** The website always sends values as parameters (`$1`, `$2`…), never joined into the SQL text, so SQL injection is not possible. The planner uses indexes to find rows without reading the whole table. A change made of several steps runs in one transaction: it is saved completely or not at all.
+3. **Rule check before saving.** Keys, CHECK rules, the exclusion rule and triggers are checked before any change is saved. If a rule fails, the whole transaction is undone. These rules hold even if the website has a bug. Section 3 lists them in plain words.
+4. **Where the data is kept.** `property_mgmt` holds the 32 tables and 7 views in six groups (section 4); `property_mgmt_test` has the same structure. Every change is first written to the write-ahead log (WAL), so a crash loses no saved change, and incremental backups are possible (section 9).
 
 **The three levels of the database (ANSI/SPARC).**
 
 | Level | In Haven |
 |---|---|
-| External (what each user sees) | The web pages per role, and the 6 views (`v_rent_bill_balances`, `v_unit_occupancy`, …) that give ready-made summaries. Each role sees only its own records (for example, a tenant sees only their own bills). |
-| Conceptual (the whole logical design) | The 31 tables, their keys and rules (sections 4 to 6). |
+| External (what each user sees) | The web pages per role, and the 7 views (`v_rent_bill_balances`, `v_unit_occupancy`, …) that give ready-made summaries. Each role sees only its own records (for example, a tenant sees only their own bills). |
+| Conceptual (the whole logical design) | The 32 tables, their keys and rules (sections 4 to 6). |
 | Internal (how data is stored) | PostgreSQL data files, B-tree and GiST indexes, and the WAL in the data folder. |
 
 ## 3. Business rules
@@ -155,7 +155,7 @@ Each rule below is enforced by the database itself, so it holds even if a page o
 
 ## 4. Entity relationship diagram
 
-The ERD uses crow's-foot notation. A line with a single bar ends at the "one" side; a crow's foot ends at the "many" side; a circle means the link is optional. Because the design has 31 tables and 68 foreign keys, the ERD is shown first as an overview of the six groups, then one diagram per group. In the group diagrams, a dashed box is a table from another group, drawn only to show the link.
+The ERD uses crow's-foot notation. A line with a single bar ends at the "one" side; a crow's foot ends at the "many" side; a circle means the link is optional. Because the design has 32 tables and 71 foreign keys, the ERD is shown first as an overview of the six groups, then one diagram per group. In the group diagrams, a dashed box is a table from another group, drawn only to show the link.
 
 ### 4.1 Overview
 
@@ -1094,7 +1094,7 @@ A few values look duplicated but record a fact at a point in time, so changing t
 
 ### 7.6 Result
 
-All 31 tables are in 3NF. The only stored values that could be calculated from others are the point-in-time copies in 7.5, which are kept on purpose and protected from change by triggers.
+All 32 tables are in 3NF. The only stored values that could be calculated from others are the point-in-time copies in 7.5, which are kept on purpose and protected from change by triggers.
 
 ## 8. SQL scripts
 
