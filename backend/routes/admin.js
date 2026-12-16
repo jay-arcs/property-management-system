@@ -241,10 +241,16 @@ router.post('/admin/property-staff', async (req, res, next) => {
     if (errors.length) return bad(res, errors);
     const u = await loadUser(v.user_id);
     if (!u || !u.is_active || !STAFF_ROLES.includes(u.role)) return bad(res, ['Only active property managers, leasing officers, accountants and maintenance staff can be assigned to properties.']);
-    const p = await pool.query('SELECT 1 FROM properties WHERE property_id = $1 AND archived_at IS NULL', [v.property_id]);
+    const p = await pool.query('SELECT name, city FROM properties WHERE property_id = $1 AND archived_at IS NULL', [v.property_id]);
     if (!p.rowCount) return notFound(res);
     const r = await pool.query('INSERT INTO property_staff (user_id, property_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [v.user_id, v.property_id]);
-    if (r.rowCount) await audit({ actorId: me(req).id, action: 'PROPERTY_STAFF_ASSIGNED', entityType: 'property', entityId: v.property_id, ip: req.ip, details: { user_id: v.user_id } });
+    if (r.rowCount) {
+      await audit({ actorId: me(req).id, action: 'PROPERTY_STAFF_ASSIGNED', entityType: 'property', entityId: v.property_id, ip: req.ip, details: { user_id: v.user_id } });
+      // Property name only, as with owner notices.
+      await notifySafe({ type: 'General', title: 'You were assigned to a property',
+        body: `An administrator assigned you to ${p.rows[0].name}, ${p.rows[0].city} as ${u.role}. You can now see it in your work lists.`,
+        recipientIds: [v.user_id], createdBy: me(req).id });
+    }
     res.status(r.rowCount ? 201 : 200).json({ ok: true });
   } catch (e) { next(e); }
 });
@@ -256,11 +262,14 @@ router.delete('/admin/property-staff', async (req, res, next) => {
     await c.query('BEGIN');
     // Same property row lock as a tenant's application (leasing.js): once this commits, a property that lost its
     // last manager accepts no new applications. Existing applications are not touched.
-    await c.query('SELECT 1 FROM properties WHERE property_id = $1 FOR UPDATE', [v.property_id]);
+    const prop = (await c.query('SELECT name, city FROM properties WHERE property_id = $1 FOR UPDATE', [v.property_id])).rows[0];
     const r = await c.query('DELETE FROM property_staff WHERE user_id = $1 AND property_id = $2', [v.user_id, v.property_id]);
     if (!r.rowCount) { await c.query('ROLLBACK'); return notFound(res); }
     await c.query('COMMIT');
     await audit({ actorId: me(req).id, action: 'PROPERTY_STAFF_REMOVED', entityType: 'property', entityId: v.property_id, ip: req.ip, details: { user_id: v.user_id } });
+    if (prop) await notifySafe({ type: 'General', title: 'You were removed from a property',
+      body: `An administrator removed you from ${prop.name}, ${prop.city}. It no longer appears in your work lists.`,
+      recipientIds: [v.user_id], createdBy: me(req).id });
     res.json({ ok: true });
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); next(e); }
   finally { c.release(); }
